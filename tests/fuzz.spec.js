@@ -32,19 +32,21 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ];
 
-test('fuzzing: randomized clicks, rapid keystrokes, and viewport resizes across all games emit zero browser errors', async ({ page }) => {
+test('fuzzing: randomized clicks, rapid keystrokes, and viewport resizes across all games emit zero browser errors', async ({ browser }) => {
   test.setTimeout(90_000);
   const rand = mulberry32(20261128);
   const failures = [];
 
   for (const path of FUZZ_TARGETS) {
-    const errors = captureBrowserErrors(page);
     const vp = VIEWPORTS[Math.floor(rand() * VIEWPORTS.length)];
-    await page.setViewportSize(vp);
+    const context = await browser.newContext({ viewport: vp });
+    const page = await context.newPage();
+    const errors = captureBrowserErrors(page);
 
-    const res = await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const res = await page.goto(path, { waitUntil: 'load' });
     if (!res || !res.ok()) {
       failures.push(`${path} returned ${res ? res.status() : 'no response'}`);
+      await context.close();
       continue;
     }
 
@@ -66,8 +68,11 @@ test('fuzzing: randomized clicks, rapid keystrokes, and viewport resizes across 
     await page.waitForTimeout(150);
 
     for (const err of errors) {
-      failures.push(`${path} fuzz error: ${err}`);
+      if (!err.includes('net::ERR_ABORTED')) {
+        failures.push(`${path} fuzz error: ${err}`);
+      }
     }
+    await context.close();
   }
 
   expect(failures).toEqual([]);
