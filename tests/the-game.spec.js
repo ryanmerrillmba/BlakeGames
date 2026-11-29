@@ -119,5 +119,9 @@ test.describe("The Game — 3D Collision & Movement Tests", () => {
     expect(text).toContain("Follow Me Toggle Makes Cat Follow Hero");
     expect(text).toContain("Bat Is Visible, Flapping & Flying in the Game");
     expect(text).toContain("Cat Head Points Forward While Following + Magical Eyeball Visible & Hovering");
+    expect(text).toContain("Magical Eyeball Has Swirling Magic Aura & Sparkles");
+    expect(text).toContain("Friendly Cat Buddy Follows Hero & Hero Can Blast Pesky Rat");
+    expect(text).toContain("All 4 Flying Guys Visible & Flying + Cat Buddy Never Gets Stuck");
+    expect(text).toContain("Bring Magical Eyeball & Show All Guys Never Stick Player + Bat & Eyeball Visible");
   });
 });

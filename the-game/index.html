@@ -145,7 +145,7 @@
   </head>
   <body>
     <div id="start-overlay">
-      <img src="./guys.png?v=2" alt="The Game Monsters" />
+      <img src="./guys.png?v=4" alt="The Game Monsters" />
       <button id="start-play-btn" type="button">▶ PLAY THE GAME!</button>
     </div>
 
@@ -189,7 +189,7 @@
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.95rem;line-height:1.5;color:#e2e8f0;">
           <div>🔦 <strong>Explore in the Dark:</strong> Move with <code>W A S D</code>, Arrow Keys, or Click/Drag. Your flashlight cuts through the dark forest!</div>
           <div>⚔️ <strong>Fight Bad Guys First (Press <code>Q</code>):</strong> Bad guys have weapons, bites, and claws and will fight back! Blast them with <code>Q</code> until their <strong>HP Bar hits 0</strong> — they won't follow you until you beat all their health!</div>
-          <div>🧲 <strong>Capture & Cage:</strong> Once a bad guy's HP is 0 (<code>💫 CAPTURE ME!</code>), walk close to pick them up (even airborne Witch, Bat & Spider!), bring them to their Lab Pod or House Cage, and press <code>SPACEBAR</code> / <code>E</code> to throw them in!</div>
+          <div>🧲 <strong>Capture & Cage:</strong> Once a bad guy's HP is 0 (<code>💫 CAPTURE ME!</code>), walk close to pick them up (even airborne Bat, Magical Eyeball & Spider!), bring them to their Lab Pod or House Cage, and press <code>SPACEBAR</code> / <code>E</code> to throw them in!</div>
           <div>🛒 <strong>Buy & Switch Weapons:</strong> Open <code>☰ Menu</code> to buy the <strong>⚡ Shock Blaster ($10)</strong>, <strong>🔥 Flame Sword ($20)</strong>, and <strong>🌈 Freeze Ray ($35)</strong>. Press <code>1</code>, <code>2</code>, or <code>3</code> to switch weapons!</div>
           <div>❤️ <strong>Watch Your Health:</strong> Step back inside the Lab or Abandoned House to safely heal your <strong>❤️ Hero HP</strong>!</div>
         </div>
@@ -210,7 +210,7 @@
           </div>
         </div>
         <div style="text-align:center;margin-bottom:16px;">
-          <img src="./guys.png?v=2" alt="All Bad Guys Poster" style="max-width:100%;max-height:300px;border-radius:12px;border:2px solid #38bdf8;box-shadow:0 0 24px rgba(56,189,248,0.35);" />
+          <img src="./guys.png?v=4" alt="All Bad Guys Poster" style="max-width:100%;max-height:300px;border-radius:12px;border:2px solid #38bdf8;box-shadow:0 0 24px rgba(56,189,248,0.35);" />
         </div>
         <div id="badguys-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;"></div>
       </div>
@@ -366,7 +366,7 @@
       const pendingSprites = [];
       let loadedGuysImage = null;
 
-      const posterTex = new THREE.TextureLoader().load("./guys.png?v=2", (tex) => {
+      const posterTex = new THREE.TextureLoader().load("./guys.png?v=4", (tex) => {
         loadedGuysImage = tex.image;
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.needsUpdate = true;
@@ -507,11 +507,15 @@
       const labMonsterDefs = [
         { key: "Monster_Vampire", label: "🧛 Vampire", podIdx: 3, flies: false },
         { key: "Monster_Pumpkin", label: "🎃 Pumpkin", podIdx: 4, flies: false },
-        { key: "Monster_Cat", label: "🐈‍⬛ Cat", podIdx: 5, flies: false },
-        { key: "Monster_Bat", label: "🦇 Bat", podIdx: 6, loftCageIdx: 0, flies: true },
+        { key: "Monster_Cat", label: "🐈‍⬛ Cat (Pet Buddy)", podIdx: 5, flies: false },
+        { key: "Monster_GiantRat", label: "🐀👑 Giant King Rat", podIdx: 6, loftCageIdx: 0, flies: false },
+        { key: "Monster_ZombieStove", label: "🔥🧟 Zombie-Spawning Stove", podIdx: 7, loftCageIdx: 1, flies: false },
+        { key: "Monster_TankSkeleton", label: "🛡️💀 Armored Tank Skeleton", podIdx: 8, loftCageIdx: 2, flies: false },
+        { key: "Monster_BowSkeleton", label: "🏹💀 Bow & Arrow Skeleton", podIdx: 9, loftCageIdx: 3, flies: false },
+        { key: "Monster_Bat", label: "🦇 Bat", podIdx: 6, flies: true },
         { key: "Monster_Spider", label: "🕷️ Spider", podIdx: 6, flies: false },
         { key: "Monster_Skeleton", label: "💀 Skeleton", podIdx: 7, flies: false },
-        { key: "Monster_Eyeball", label: "👁️ Magical Eyeball", podIdx: 8, loftCageIdx: 1, flies: true },
+        { key: "Monster_Eyeball", label: "👁️ Magical Eyeball", podIdx: 8, flies: true },
         { key: "Monster_Robot", label: "🤖 Robot", podIdx: 8, flies: false },
         { key: "Monster_Frankenstein", label: "🧟‍♂️ Frankenstein", podIdx: 9, flies: false },
         { key: "Monster_Zombie", label: "🧟 Zombie", podIdx: 10, flies: false },
@@ -603,6 +607,15 @@
         }
         return best;
       }
+      function advanceLabQueuePastBuddy() {
+        while (labQueueIdx < labMonsterDefs.length && (labMonsterDefs[labQueueIdx].key === "Monster_Cat" || (labMonsterDefs[labQueueIdx].obj && isMonsterCaged(labMonsterDefs[labQueueIdx].obj)))) {
+          labQueueIdx += 1;
+        }
+        if (labQueueIdx >= labMonsterDefs.length) {
+          allLabMonstersCaged = true;
+        }
+      }
+
       function tryCageFollowingMonster() {
         const m = findFollowingDefeatedMonster();
         if (!m) return false;
@@ -610,12 +623,63 @@
         if (!pod) return false;
         const isFly = m.name === "Monster_Bat" || m.name === "Monster_Eyeball" || m.name === "Monster_ShadowGuy" || m.name === "Monster_Ghost" || m.name === "Monster_FlyingPumpkin";
         placeMonsterInCage(m, pod.pos, pod.cap, isFly);
+
+        // Advance progression queue cleanly so you NEVER have to catch the same monster (like Pumpkin!) twice!
+        let nextPrompt = "";
+        if (m === clown) {
+          clownInCage = true; clownCaptured = false;
+          if (laserGuy) laserGuy.visible = true;
+          nextPrompt = " Next up: go catch the 🤖 Red Laser Guy in the forest!";
+        } else if (m === laserGuy) {
+          laserInCage = true; laserCaptured = false;
+          if (slimeGuy) slimeGuy.visible = true;
+          nextPrompt = " Next up: go catch the 🟢 Slime Guy!";
+        } else if (m === slimeGuy) {
+          slimeInCage = true; slimeCaptured = false;
+          advanceLabQueuePastBuddy();
+          if (!allLabMonstersCaged && labMonsterDefs[labQueueIdx]) {
+            if (labMonsterDefs[labQueueIdx].obj) labMonsterDefs[labQueueIdx].obj.visible = true;
+            nextPrompt = ` Next up: go catch the ${labMonsterDefs[labQueueIdx].label}!`;
+          }
+        } else if (labQueueIdx < labMonsterDefs.length && labMonsterDefs[labQueueIdx].obj === m) {
+          activeLabCaptured = false;
+          activeLabThrowing = false;
+          labQueueIdx += 1;
+          advanceLabQueuePastBuddy();
+          if (!allLabMonstersCaged && labMonsterDefs[labQueueIdx]) {
+            if (labMonsterDefs[labQueueIdx].obj) labMonsterDefs[labQueueIdx].obj.visible = true;
+            nextPrompt = ` Next up: go catch the ${labMonsterDefs[labQueueIdx].label}!`;
+          } else {
+            allLabMonstersCaged = true;
+            if (shadowGuy) shadowGuy.visible = true;
+            nextPrompt = " 🎉 ALL LAB MONSTERS CAGED! Now catch the 👻 Flying Shadow Guy!";
+          }
+        } else if (m === shadowGuy) {
+          shadowInCage = true; shadowCaptured = false;
+          if (ghostGuy) ghostGuy.visible = true;
+          nextPrompt = " Next up: go catch the 👻💨 Teleporting Ghost!";
+        } else if (m === ghostGuy) {
+          ghostInCage = true; ghostCaptured = false;
+          if (houseBossDefs[bossIdx] && houseBossDefs[bossIdx].obj) houseBossDefs[bossIdx].obj.visible = true;
+          nextPrompt = houseBossDefs[bossIdx] ? ` Next up: ${houseBossDefs[bossIdx].label}!` : "";
+        } else if (bossIdx < houseBossDefs.length && houseBossDefs[bossIdx].obj === m) {
+          activeBossCaptured = false;
+          activeBossThrowing = false;
+          bossIdx += 1;
+          if (bossIdx < houseBossDefs.length) {
+            if (houseBossDefs[bossIdx].obj) houseBossDefs[bossIdx].obj.visible = true;
+            nextPrompt = ` Next up: ${houseBossDefs[bossIdx].label}!`;
+          } else {
+            allBossesCaged = true;
+          }
+        }
+
         if (!isRunningAutoTest) {
           money += 10;
           updateHudStats();
           playChime();
           const info = BAD_GUYS_CATALOG.find((g) => g.key === m.name);
-          objectiveEl.textContent = `🧪 Put ${info ? info.emoji + " " + info.name : m.name} into Cauldron Cage ${pod.idx + 1}! (+$10)`;
+          objectiveEl.textContent = `🧪 Put ${info ? info.emoji + " " + info.name : m.name} into Cauldron Cage ${pod.idx + 1}! (+$10)${nextPrompt}`;
         }
         return true;
       }
@@ -858,6 +922,18 @@
           const core = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.5, 8), bMat);
           core.rotation.x = Math.PI / 2;
           grp.add(core);
+        } else if (kind === "arrow") {
+          // 3D Flying Bone Arrow with glowing cyan arrowhead & red fletching!
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.35, 6), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+          shaft.rotation.x = Math.PI / 2;
+          grp.add(shaft);
+          const head = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.30, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          head.rotation.x = -Math.PI / 2;
+          head.position.z = -0.78;
+          grp.add(head);
+          const fletch = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.24), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+          fletch.position.z = 0.56;
+          grp.add(fletch);
         } else if (kind === "freeze_bolt") {
           const cMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
           const rMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
@@ -904,27 +980,36 @@
           if (p.fromEnemy && player) {
             const dP = Math.hypot(p.mesh.position.x - player.position.x, p.mesh.position.z - player.position.z);
             if (dP < 0.95) {
-              const info = BAD_GUYS_CATALOG.find((g) => g.key === p.ownerKey);
-              damageHero(p.dmg, info ? `${info.emoji} ${info.name}` : p.ownerKey);
+              if (p.dmg > 0) {
+                const info = BAD_GUYS_CATALOG.find((g) => g.key === p.ownerKey);
+                damageHero(p.dmg, info ? `${info.emoji} ${info.name}` : p.ownerKey);
+              }
               p.alive = false;
               scene.remove(p.mesh);
               activeProjectiles.splice(i, 1);
             }
           } else if (!p.fromEnemy && monsterList) {
-            for (const m of monsterList) {
-              if (!m || !m.visible || isMonsterCaged(m)) continue;
+            const targets = ratCritter && ratCritter.visible ? [...monsterList, ratCritter] : monsterList;
+            for (const m of targets) {
+              if (!m || !m.visible || isMonsterCaged(m) || m.name === "Monster_Cat") continue;
               const dM = Math.hypot(p.mesh.position.x - m.position.x, p.mesh.position.z - m.position.z);
               if (dM < 1.35) {
                 const len = Math.hypot(p.vx, p.vz) || 1;
-                moveMonsterSafe(m, (p.vx / len) * 2.2, (p.vz / len) * 2.2);
-                playMonsterSFX(m.name);
-                damageMonster(m, p.dmg);
-                // Also apply to battleEnemies if in Battle Mode
-                if (battleMode && battleEnemies.length > 0) {
-                  const be = battleEnemies.find((e) => e.obj === m && e.hp > 0);
-                  if (be) {
-                    be.hp -= p.dmg;
-                    if (be.hp <= 0) { be.obj.visible = false; money += 25; updateHudStats(); }
+                if (m === ratCritter) {
+                  ratCritter.position.x += (p.vx / len) * 1.4;
+                  ratCritter.position.z += (p.vz / len) * 1.4;
+                  damageMonster(ratCritter, p.dmg);
+                } else {
+                  moveMonsterSafe(m, (p.vx / len) * 2.2, (p.vz / len) * 2.2);
+                  playMonsterSFX(m.name);
+                  damageMonster(m, p.dmg);
+                  // Also apply to battleEnemies if in Battle Mode
+                  if (battleMode && battleEnemies.length > 0) {
+                    const be = battleEnemies.find((e) => e.obj === m && e.hp > 0);
+                    if (be) {
+                      be.hp -= p.dmg;
+                      if (be.hp <= 0) { be.obj.visible = false; money += 25; updateHudStats(); }
+                    }
                   }
                 }
                 p.alive = false;
@@ -1020,7 +1105,7 @@
 
         const fx = -Math.sin(player.rotation.y);
         const fz = -Math.cos(player.rotation.y);
-        const allM = [clown, laserGuy, slimeGuy, shadowGuy, ghostGuy, ...labMonsterDefs.map((d) => d.obj), ...houseBossDefs.map((b) => b.obj)];
+        const allM = [clown, laserGuy, slimeGuy, shadowGuy, ghostGuy, ...labMonsterDefs.map((d) => d.obj), ...houseBossDefs.map((b) => b.obj), ratCritter];
 
         // Tier 1 (Shock Blaster) & Tier 3 (Freeze Ray): FIRE REAL FLYING 3D PHYSICS PROJECTILES!
         if (weaponTier === 1 || weaponTier === 3) {
@@ -1042,7 +1127,7 @@
         let hitCount = 0;
         let defeatedCount = 0;
         for (const m of allM) {
-          if (!m || !m.visible || isMonsterCaged(m)) continue;
+          if (!m || !m.visible || isMonsterCaged(m) || m.name === "Monster_Cat") continue;
           const dxM = m.position.x - player.position.x;
           const dzM = m.position.z - player.position.z;
           const d = Math.hypot(dxM, dzM);
@@ -1092,7 +1177,11 @@
         { key: "Monster_SlimeGuy", emoji: "🟢", name: "Slime Guy", desc: "Translucent clearcoat slime with 12 floating bubbles" },
         { key: "Monster_Vampire", emoji: "🧛", name: "Vampire", desc: "Count Dracula tuxedo, flared crimson collar & sharp fangs" },
         { key: "Monster_Pumpkin", emoji: "🎃", name: "Pumpkin", desc: "10-lobed glowing carved Jack-o-Lantern on creeping vines" },
-        { key: "Monster_Cat", emoji: "🐈‍⬛", name: "Spooky Cat", desc: "Sleek black feline with glowing emerald eyes & whiskers" },
+        { key: "Monster_Cat", emoji: "🐈‍⬛", name: "Spooky Cat (Your Pet!)", desc: "Your loyal little black cat buddy who stays with you & eats the Mean Rat" },
+        { key: "Monster_GiantRat", emoji: "🐀👑", name: "Giant King Rat", desc: "Massive spiky boss rat with glowing red eyes & sharp fangs (Top Row Cage #1)" },
+        { key: "Monster_ZombieStove", emoji: "🔥🧟", name: "Zombie-Spawning Stove", desc: "Powerful cast-iron monster stove that spawns mini-Zombies out of its fiery oven! (Top Row Cage #2)" },
+        { key: "Monster_TankSkeleton", emoji: "🛡️💀", name: "Armored Tank Skeleton", desc: "Massive heavily-armored 12-HP tank skeleton with a glowing tower shield & mace! (Top Row Cage #3)" },
+        { key: "Monster_BowSkeleton", emoji: "🏹💀", name: "Bow & Arrow Skeleton", desc: "Armored horned skeleton archer who shoots glowing 3D arrows at you! (Top Row Cage #4)" },
         { key: "Monster_Bat", emoji: "🦇", name: "Bat", desc: "Ribbed webbed wings, sharp fangs & ultrasonic squeak" },
         { key: "Monster_Spider", emoji: "🕷️", name: "Spider", desc: "8 jointed skittering legs, red hourglass & 6 glowing eyes" },
         { key: "Monster_Skeleton", emoji: "💀", name: "Skeleton", desc: "Anatomical ribcage, jointed bones & glowing cyan skull" },
@@ -1137,51 +1226,121 @@
         const m = getMonsterByKey(key);
         if (!m || !player) return;
         m.visible = true;
-        // Put the chosen bad guy right in the center of the lit Lab room facing Blake!
-        m.position.set(0.0, m.name.includes("Bat") || m.name.includes("Eyeball") || m.name.includes("Flying") ? 1.5 : 0.0, -15.5);
-        player.position.set(0.0, 0.0, -10.8);
+        m.userData.caged = false;
+        const isFly = key.includes("Bat") || key.includes("Eyeball") || key.includes("Flying") || key.includes("Shadow") || key.includes("Ghost");
+        // Put the chosen bad guy right in front of Blake in the wide-open center aisle!
+        const targetY = isFly ? 1.55 : 0.0;
+        m.position.set(0.0, targetY, -15.4);
+        m.userData.showcaseY = targetY;
+        m.userData.showcaseUntil = clock.elapsedTime + 20.0;
+        if (key === "Monster_Eyeball") attachEyeballMagicAura(m);
+        // Place Blake in the 100% collision-free center aisle (clear of Pod_Base_2 at z=-10 and Pod_Base_6/7 at z=-16.5)!
+        player.position.set(0.0, 0.0, -12.6);
         player.rotation.y = 0; // face -Z straight into the Lab!
+        mouseTarget = null;
         onLoft = false;
         faceMonsterForward(m, player.position.x - m.position.x, player.position.z - m.position.z);
+        camera.position.set(0.0, 5.2, -7.8);
+        camera.lookAt(0.0, targetY + 0.2, -15.4);
         if (badGuysModal) badGuysModal.style.display = "none";
+        if (hamburgerMenu) hamburgerMenu.style.display = "none";
         playChime();
         playMonsterSFX(key);
         const info = BAD_GUYS_CATALOG.find((g) => g.key === key);
         if (key === "Monster_Cat" && ratCritter) {
-          ratCritter.position.set(2.4, 0, -14.0);
+          ratCritter.position.set(2.4, 0, -14.2);
           ratCritter.rotation.set(0, Math.atan2(-2.4, -1.5), 0);
           ratCritter.scale.set(1.25, 1.25, 1.25);
           ratCritter.visible = true;
           ratState = "scurry";
           ratRespawnTimer = 0;
-          objectiveEl.textContent = "🐈‍⬛ Spooky Cat spotted a 🐀 Rat in the Lab! Watch the Cat chase & eat the Rat!";
+          objectiveEl.textContent = "🐈‍⬛ Your little Cat buddy spotted a 🐀 Pesky Rat! Blast it with Q or let your Cat pounce!";
         } else {
-          objectiveEl.textContent = `${info ? info.emoji + " " + info.name : key} pulled up in the Lab! Shine your flashlight & press Q to fight!`;
+          objectiveEl.textContent = `${info ? info.emoji + " " + info.name : key} is right in front of you! Shine your flashlight & press Q to fight!`;
         }
       }
 
       function bringAllGuysToLab() {
         if (!player) return;
-        const allKeys = BAD_GUYS_CATALOG.map((g) => g.key);
-        allKeys.forEach((key, i) => {
+        const holdUntil = clock.elapsedTime + 25.0;
+        // Put ALL 5 Flying Guys right in the FRONT-AND-CENTER floating row (dead-center in camera view & flashlight beam!)
+        const frontFlyers = [
+          { key: "Monster_Bat", x: -5.6, y: 1.65, z: -11.4 },
+          { key: "Monster_Eyeball", x: -2.8, y: 1.65, z: -11.4 },
+          { key: "Monster_FlyingPumpkin", x: 0.0, y: 1.65, z: -11.4 },
+          { key: "Monster_ShadowGuy", x: 2.8, y: 1.65, z: -11.4 },
+          { key: "Monster_Ghost", x: 5.6, y: 1.65, z: -11.4 },
+        ];
+        const flyerSet = new Set(frontFlyers.map((f) => f.key));
+        for (const f of frontFlyers) {
+          const m = getMonsterByKey(f.key);
+          if (!m) continue;
+          m.visible = true;
+          m.userData.caged = false;
+          m.userData.showcaseY = f.y;
+          m.userData.showcaseUntil = holdUntil;
+          if (f.key === "Monster_Eyeball") attachEyeballMagicAura(m);
+          m.position.set(f.x, f.y, f.z);
+          faceMonsterForward(m, 0 - f.x, -6.5 - f.z);
+        }
+        // Put the remaining 15 ground guys in 2 compact rows right behind them so ALL 20 fit on screen!
+        const groundKeys = BAD_GUYS_CATALOG.map((g) => g.key).filter((k) => !flyerSet.has(k));
+        groundKeys.forEach((key, i) => {
           const m = getMonsterByKey(key);
           if (!m) return;
           m.visible = true;
-          const col = i % 7;
-          const row = Math.floor(i / 7);
-          const lx = -7.5 + col * 2.5;
-          const lz = -14.0 - row * 3.4;
-          const isFly = key.includes("Bat") || key.includes("Eyeball") || key.includes("Flying") || key.includes("Shadow") || key.includes("Ghost");
-          m.position.set(lx, isFly ? 1.5 : 0.0, lz);
-          faceMonsterForward(m, 0 - lx, -9.5 - lz);
+          m.userData.caged = false;
+          m.userData.showcaseY = 0.0;
+          m.userData.showcaseUntil = holdUntil;
+          const col = i % 8;
+          const row = Math.floor(i / 8);
+          const lx = -7.0 + col * 2.0;
+          const lz = -13.6 - row * 2.4;
+          m.position.set(lx, 0.0, lz);
+          faceMonsterForward(m, 0 - lx, -6.5 - lz);
         });
-        player.position.set(0.0, 0.0, -7.2);
+        // Place Blake in the 100% collision-free Lab entrance aisle facing straight at all 20 guys!
+        player.position.set(0.0, 0.0, -6.5);
         player.rotation.y = 0;
+        mouseTarget = null;
         onLoft = false;
         if (badGuysModal) badGuysModal.style.display = "none";
+        if (hamburgerMenu) hamburgerMenu.style.display = "none";
         playChime();
-        playMonsterSFX("Monster_Vampire");
-        objectiveEl.textContent = "🏠 ALL 21 BAD GUYS ARE IN THE LAB! Shine your flashlight & meet them all!";
+        playMonsterSFX("Monster_Eyeball");
+        objectiveEl.textContent = "🏠 ALL 20 BAD GUYS IN LAB! 🦇 Bat, 👁️ Magical Eyeball, 🎃🪽 Flying Pumpkin, 👻 Shadow Guy & Ghost are right in front of you!";
+      }
+
+      const BLENDER_THUMBS = {
+        Monster_Pumpkin: "./blender_pumpkin.png",
+        Monster_Cat: "./blender_cat.png",
+        Monster_GiantRat: "./blender_giant_rat.png",
+        Monster_ZombieStove: "./blender_zombie_stove.png",
+        Monster_TankSkeleton: "./blender_tank_skeleton.png",
+        Monster_BowSkeleton: "./blender_bow_skeleton.png",
+        Monster_Spider: "./blender_spider.png",
+        Monster_Eyeball: "./blender_magical_eyeball.png",
+        Monster_FlyingPumpkin: "./blender_flying_pumpkin.png",
+        Monster_Bat: "./blender_bat.png",
+      };
+
+      function joinMonsterToHero(key) {
+        const m = getMonsterByKey(key);
+        if (!m || !player) return;
+        m.visible = true;
+        m.userData.caged = false;
+        m.userData.joinedHero = true;
+        m.userData.showcaseUntil = 0;
+        if (key === "Monster_Eyeball") attachEyeballMagicAura(m);
+        const isFly = key.includes("Bat") || key.includes("Eyeball") || key.includes("Flying") || key.includes("Shadow") || key.includes("Ghost");
+        m.position.set(player.position.x + (Math.random() - 0.5) * 2.5, isFly ? 1.85 : 0.0, player.position.z + 2.2);
+        faceMonsterForward(m, player.position.x - m.position.x, player.position.z - m.position.z);
+        if (badGuysModal) badGuysModal.style.display = "none";
+        if (hamburgerMenu) hamburgerMenu.style.display = "none";
+        playChime();
+        playMonsterSFX(key);
+        const info = BAD_GUYS_CATALOG.find((g) => g.key === key);
+        objectiveEl.textContent = `🐾 ${info ? info.emoji + " " + info.name : key} joined your team and is following you!`;
       }
 
       function renderBadGuysGallery() {
@@ -1189,6 +1348,7 @@
         badGuysGrid.innerHTML = BAD_GUYS_CATALOG.map((g) => `
           <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
             <div>
+              ${BLENDER_THUMBS[g.key] ? `<img src="${BLENDER_THUMBS[g.key]}" alt="${g.name} Blender 3D" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:6px;border:1px solid #475569;" />` : ""}
               <div style="font-size:1.2rem;font-weight:900;color:#fde047;">${g.emoji} ${g.name}</div>
               <div style="font-size:0.80rem;color:#cbd5e1;margin-top:3px;">${g.desc}</div>
             </div>
@@ -1208,6 +1368,12 @@
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
             bringMonsterToLab(btn.getAttribute("data-pull"));
+          });
+        });
+        badGuysGrid.querySelectorAll("button[data-join]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            joinMonsterToHero(btn.getAttribute("data-join"));
           });
         });
       }
@@ -1231,6 +1397,15 @@
         bringAllLabBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           bringAllGuysToLab();
+        });
+      }
+      const joinAllBuddiesBtn = document.getElementById("join-all-buddies-btn");
+      if (joinAllBuddiesBtn) {
+        joinAllBuddiesBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          ["Monster_Cat", "Monster_Pumpkin", "Monster_FlyingPumpkin", "Monster_Bat", "Monster_Eyeball"].forEach((k) => joinMonsterToHero(k));
+          toggleFollowMe(true);
+          objectiveEl.textContent = "🐾 Cat, Pumpkin, Flying Pumpkin, Bat & Magical Eyeball all joined your team!";
         });
       }
 
@@ -1340,7 +1515,12 @@
         Monster_SlimeGuy:      { maxHp: 4, dmg: 8,  range: 3.5, atk: "🟢 Leaping Slime Slam", color: 0x4ade80, mode: "lunge" },
         Monster_Vampire:       { maxHp: 4, dmg: 10, range: 3.2, atk: "🗡️ Blood-Ruby Rapier", color: 0xdc2626, mode: "melee" },
         Monster_Pumpkin:       { maxHp: 4, dmg: 9,  range: 9.5, atk: "🔥 Flaming Fireball", color: 0xf97316, mode: "ranged", projKind: "fireball", projSpeed: 16 },
-        Monster_Cat:           { maxHp: 3, dmg: 7,  range: 3.2, atk: "🐾 Pouncing Claw Swipe", color: 0x86efac, mode: "lunge" },
+        Monster_Cat:           { maxHp: 3,  dmg: 0,  range: 3.2,  atk: "🐾 Loyal Pet Buddy", color: 0x86efac, mode: "lunge" },
+        Monster_GiantRat:      { maxHp: 6,  dmg: 12, range: 3.6,  atk: "🐀💥 Giant Fang Chomp", color: 0xef4444, mode: "lunge" },
+        Monster_ZombieStove:   { maxHp: 8,  dmg: 10, range: 11.0, atk: "🔥🧟 Spawn Mini-Zombies", color: 0x4ade80, mode: "spawner" },
+        Monster_TankSkeleton:  { maxHp: 12, dmg: 14, range: 3.8,  atk: "🛡️💥 Tank Shield & Mace Slam", color: 0x38bdf8, mode: "melee" },
+        Monster_BowSkeleton:   { maxHp: 7,  dmg: 11, range: 14.0, atk: "🏹 Bone Bow & Arrow", color: 0x38bdf8, mode: "ranged", projKind: "arrow", projSpeed: 21 },
+        Critter_Rat:           { maxHp: 2,  dmg: 5,  range: 1.5,  atk: "🐀 Mean Rat Bite", color: 0xef4444, mode: "lunge" },
         Monster_Bat:           { maxHp: 3, dmg: 7,  range: 3.6, atk: "🦇 Swooping Fang Bite", color: 0xf43f5e, mode: "lunge" },
         Monster_Spider:        { maxHp: 4, dmg: 9,  range: 3.4, atk: "🕷️ Lunging Fang Bite", color: 0xa855f7, mode: "lunge" },
         Monster_Skeleton:      { maxHp: 4, dmg: 9,  range: 3.2, atk: "⚔️ Bone Cutlass Slash", color: 0x38bdf8, mode: "melee" },
@@ -1357,8 +1537,43 @@
         Monster_BoneBreaker:   { maxHp: 10, dmg: 16, range: 4.0, atk: "🔨 Warhammer Overhead Smash", color: 0xef4444, mode: "melee" }
       };
 
+      const spawnedMiniZombies = [];
+      function spawnMiniZombieFromStove(stoveObj) {
+        if (!stoveObj || spawnedMiniZombies.length >= 5) return;
+        const g = new THREE.Group();
+        const greenMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x166534, emissiveIntensity: 0.7 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.28), darkMat);
+        body.position.y = 0.62;
+        g.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), greenMat);
+        head.position.y = 1.15;
+        g.add(head);
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), eyeMat);
+        eyeL.position.set(-0.09, 1.18, 0.19);
+        g.add(eyeL);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.09;
+        g.add(eyeR);
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.52), greenMat);
+        armL.position.set(-0.28, 0.80, 0.24);
+        g.add(armL);
+        const armR = armL.clone();
+        armR.position.x = 0.28;
+        g.add(armR);
+        const fx = Math.sin(stoveObj.rotation.y);
+        const fz = Math.cos(stoveObj.rotation.y);
+        g.position.set(stoveObj.position.x + fx * 1.4, 0, stoveObj.position.z + fz * 1.4);
+        scene.add(g);
+        spawnedMiniZombies.push({ mesh: g, hp: 1, lastBite: 0 });
+        if (!isRunningAutoTest) {
+          objectiveEl.textContent = "🔥🧟 The Powerful Stove SPAWNED a Mini-Zombie! Press Q to blast it!";
+        }
+      }
+
       function performEnemyPhysicalAttack(mObj, st, targetPlayer) {
-        if (!mObj || !st || !targetPlayer) return null;
+        if (!mObj || !st || !targetPlayer || mObj.name === "Monster_Cat" || mObj.userData.joinedHero) return null;
         const dx = targetPlayer.position.x - mObj.position.x;
         const dz = targetPlayer.position.z - mObj.position.z;
         const d = Math.hypot(dx, dz) || 1;
@@ -1366,6 +1581,10 @@
         mObj.userData.attackAnimTimer = 0.38; // Physically swings weapon arm / lunges head in updateLifelikeMonster!
         playMonsterSFX(mObj.name);
 
+        if (st.mode === "spawner") {
+          spawnMiniZombieFromStove(mObj);
+          return null;
+        }
         if (st.mode === "ranged") {
           const origin = new THREE.Vector3(mObj.position.x + (dx / d) * 0.9, Math.max(1.1, mObj.position.y + 1.1), mObj.position.z + (dz / d) * 0.9);
           return spawnProjectile({
@@ -1398,10 +1617,25 @@
         return getMonsterState(obj.name).hp;
       }
       function damageMonster(obj, dmgAmount) {
-        if (!obj || isMonsterCaged(obj)) return false;
+        if (!obj || isMonsterCaged(obj) || obj.name === "Monster_Cat") return false;
         const st = getMonsterState(obj.name);
         if (st.hp <= 0) return false;
         st.hp = Math.max(0, st.hp - dmgAmount);
+        if (obj === ratCritter) {
+          if (st.hp === 0) {
+            ratState = "eaten";
+            ratRespawnTimer = 8.0;
+            ratCritter.visible = false;
+            catRatsEaten += 1;
+            playChime();
+            if (!isRunningAutoTest) {
+              money += 5;
+              updateHudStats();
+              objectiveEl.textContent = "🐀💨 You got rid of the Pesky Rat! (+$5) Your little Cat buddy is cheering!";
+            }
+          }
+          return true;
+        }
         if (st.hp === 0) {
           // Immediately mark defeated monster to follow the hero right after being killed!
           obj.userData.defeatedFollow = true;
@@ -1773,18 +2007,36 @@
         mapCtx.fillStyle = "#92400e";
         mapCtx.fillRect(toX(-14.5), toY(23.5), toX(-5.5) - toX(-14.5), toY(32.5) - toY(23.5)); // House
 
+        // Draw Flying Pumpkin, Bat & active flying bad guys on the minimap ONLY while undefeated & uncaged!
+        const mapFlyers = [
+          getMonsterByKey("Monster_FlyingPumpkin"),
+          getMonsterByKey("Monster_Bat"),
+          getMonsterByKey("Monster_Eyeball"),
+          shadowGuy,
+          ghostGuy,
+        ];
+        for (const fm of mapFlyers) {
+          if (!fm || !fm.visible || isMonsterCaged(fm)) continue;
+          if (getMonsterHP(fm) <= 0 || (fm.userData && (fm.userData.defeatedFollow || fm.userData.joinedHero))) continue;
+          mapCtx.fillStyle = fm.name === "Monster_FlyingPumpkin" ? "#f97316" : "#ef4444";
+          mapCtx.beginPath();
+          mapCtx.arc(toX(fm.position.x), toY(fm.position.z), 3.6, 0, Math.PI * 2);
+          mapCtx.fill();
+        }
+
         // Draw Active Target Monster (pulsing RED) or Target Cage (pulsing GREEN)!
         const info = getActiveTargetInfo();
         const pulse = 4 + Math.sin(clock.elapsedTime * 8) * 1.8;
         if (info) {
-          if (info.isCaptured && info.cagePos) {
+          const targetDefeated = Boolean(info.monsterObj && (getMonsterHP(info.monsterObj) <= 0 || (info.monsterObj.userData && info.monsterObj.userData.defeatedFollow)));
+          if ((info.isCaptured || targetDefeated) && info.cagePos) {
             mapCtx.fillStyle = "#22c55e";
             mapCtx.beginPath();
             mapCtx.arc(toX(info.cagePos.x), toY(info.cagePos.z), pulse, 0, Math.PI * 2);
             mapCtx.fill();
             cageBeacon.visible = true;
             cageBeacon.position.set(info.cagePos.x, 3.4 + Math.sin(clock.elapsedTime * 5) * 0.35, info.cagePos.z);
-          } else if (info.monsterObj && info.monsterObj.visible) {
+          } else if (info.monsterObj && info.monsterObj.visible && !isMonsterCaged(info.monsterObj) && getMonsterHP(info.monsterObj) > 0) {
             mapCtx.fillStyle = "#ef4444";
             mapCtx.beginPath();
             mapCtx.arc(toX(info.monsterObj.position.x), toY(info.monsterObj.position.z), pulse, 0, Math.PI * 2);
@@ -1979,6 +2231,22 @@
             playSweep(580, 880, 0.09, "triangle", 0.12);
             setTimeout(() => playSweep(880, 460, 0.13, "triangle", 0.11), 85);
             break;
+          case "Monster_GiantRat": // Deep menacing Giant Rat screech!
+            playSweep(520, 190, 0.14, "sawtooth", 0.18);
+            playNoiseBurst(0.10, 0.14);
+            break;
+          case "Monster_BowSkeleton": // Bowstring twang + arrow whoosh!
+            playSweep(420, 180, 0.08, "triangle", 0.16);
+            setTimeout(() => playNoiseBurst(0.09, 0.16), 55);
+            break;
+          case "Monster_ZombieStove": // Roaring furnace blast + zombie groan!
+            playNoiseBurst(0.16, 0.22);
+            playSweep(180, 95, 0.18, "sawtooth", 0.15);
+            break;
+          case "Monster_TankSkeleton": // Heavy metallic shield clang!
+            playSweep(260, 110, 0.14, "square", 0.18);
+            playNoiseBurst(0.09, 0.18);
+            break;
           case "Monster_Bat": // High ultrasonic squeak!
             playSweep(1850, 1150, 0.07, "sine", 0.11);
             setTimeout(() => playSweep(1980, 1280, 0.07, "sine", 0.09), 75);
@@ -2082,11 +2350,17 @@
         const batDef = labMonsterDefs.find((d) => d.key === "Monster_Bat");
         const batQueueActive = Boolean(slimeInCage && !allLabMonstersCaged && batDef && labMonsterDefs[labQueueIdx] === batDef);
         if (batObj.userData.defeatedFollow || (batQueueActive && (activeLabCaptured || activeLabThrowing))) return;
+        if (batObj.userData.showcaseUntil && t < batObj.userData.showcaseUntil) {
+          const baseY = batObj.userData.showcaseY || 1.55;
+          batObj.position.y = baseY + Math.sin(t * 5.0) * 0.18;
+          if (player) faceMonsterForward(batObj, player.position.x - batObj.position.x, player.position.z - batObj.position.z);
+          return;
+        }
 
         // Swoop & circle overhead in the Lab (or follow hero overhead if Follow Me is ON!)
         if (followMeActive && player) {
           followCapturedMonster(batObj, player, 0, 1, dt, { flies: true, followDist: 3.0 });
-          batObj.position.y = 2.25 + Math.sin(t * 5.2) * 0.32;
+          batObj.position.y = 1.75 + Math.sin(t * 5.2) * 0.25;
         } else if (!batQueueActive) {
           const cx = 0.0;
           const cz = -15.2;
@@ -2097,30 +2371,232 @@
           const vz = targetZ - batObj.position.z;
           batObj.position.x += vx * Math.min(1, dt * 3.0);
           batObj.position.z += vz * Math.min(1, dt * 3.0);
-          batObj.position.y = 2.25 + Math.sin(t * 4.8) * 0.35;
+          batObj.position.y = 1.75 + Math.sin(t * 4.8) * 0.25;
           if (Math.hypot(vx, vz) > 0.01) faceMonsterForward(batObj, vx, vz);
         }
+      }
+
+      let eyeballMagicGroup = null;
+      let eyeballMagicOrbs = [];
+      let eyeballMagicHalo1 = null;
+      let eyeballMagicHalo2 = null;
+      let eyeballSparkTimer = 0;
+
+      function attachEyeballMagicAura(eyeObj) {
+        if (!eyeObj || eyeballMagicGroup) return;
+        eyeObj.scale.set(1.35, 1.35, 1.35);
+        // Boost emissive glow on the Eyeball's globe, built-in crystals, rings & iris so it shines unmistakably in the dark!
+        eyeObj.traverse((child) => {
+          if (child.isMesh && child.material) {
+            if (child.name.includes("Eye_Ring") || child.name.includes("Eye_Crystal") || child.name.includes("Eye_Iris")) {
+              child.material = child.material.clone();
+              child.material.emissive = new THREE.Color(child.name.includes("Eye_Crystal") ? 0x38bdf8 : 0xc026d3);
+              child.material.emissiveIntensity = 3.2;
+            } else if (child.name.includes("Eye_Globe")) {
+              child.material = child.material.clone();
+              child.material.emissive = new THREE.Color(0xd8b4fe);
+              child.material.emissiveIntensity = 0.85;
+            }
+          }
+        });
+
+        eyeballMagicGroup = new THREE.Group();
+        eyeballMagicGroup.name = "Eyeball_MagicAura";
+
+        // 1. Dual counter-rotating glowing arcane halo rings (Bloom-lit, zero WebGL lights!)
+        const haloMat1 = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        eyeballMagicHalo1 = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.045, 10, 36), haloMat1);
+        eyeballMagicGroup.add(eyeballMagicHalo1);
+
+        const haloMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        eyeballMagicHalo2 = new THREE.Mesh(new THREE.TorusGeometry(1.68, 0.032, 10, 36), haloMat2);
+        eyeballMagicHalo2.rotation.x = Math.PI / 2.3;
+        eyeballMagicGroup.add(eyeballMagicHalo2);
+
+        // 2. 24 Swirling Arcane Magic Sparkle Orbs (violet, cyan, gold, magenta)
+        const orbGeo = new THREE.OctahedronGeometry(0.085, 0);
+        const palette = [0xe879f9, 0x38bdf8, 0xfde047, 0xa855f7];
+        eyeballMagicOrbs = [];
+        for (let i = 0; i < 24; i++) {
+          const orbMat = new THREE.MeshBasicMaterial({
+            color: palette[i % palette.length],
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          });
+          const orb = new THREE.Mesh(orbGeo, orbMat);
+          orb.userData = {
+            radius: 1.05 + (i % 4) * 0.28,
+            speed: (i % 2 === 0 ? 1 : -1) * (1.8 + (i % 5) * 0.45),
+            phase: (i / 24) * Math.PI * 2,
+            tilt: ((i % 3) - 1) * 0.65,
+          };
+          eyeballMagicGroup.add(orb);
+          eyeballMagicOrbs.push(orb);
+        }
+
+        eyeObj.add(eyeballMagicGroup);
       }
 
       function updateEyeballFlight(dt, t) {
         const eyeObj = getMonsterByKey("Monster_Eyeball");
         if (!eyeObj || !eyeObj.visible || isMonsterCaged(eyeObj)) return;
+        if (!eyeballMagicGroup) attachEyeballMagicAura(eyeObj);
+
+        // Animate swirling magical halo rings & 24 sparkling magic orbs!
+        if (eyeballMagicHalo1) {
+          eyeballMagicHalo1.rotation.z = t * 2.4;
+          eyeballMagicHalo1.rotation.x = Math.sin(t * 1.8) * 0.55;
+          const s1 = 1.0 + Math.sin(t * 5.0) * 0.08;
+          eyeballMagicHalo1.scale.set(s1, s1, s1);
+        }
+        if (eyeballMagicHalo2) {
+          eyeballMagicHalo2.rotation.y = -t * 2.9;
+          eyeballMagicHalo2.rotation.z = Math.cos(t * 1.5) * 0.65;
+          const s2 = 1.0 + Math.cos(t * 4.5) * 0.1;
+          eyeballMagicHalo2.scale.set(s2, s2, s2);
+        }
+        for (let i = 0; i < eyeballMagicOrbs.length; i++) {
+          const orb = eyeballMagicOrbs[i];
+          const u = orb.userData;
+          const a = t * u.speed + u.phase;
+          orb.position.set(
+            Math.cos(a) * u.radius,
+            Math.sin(a * 1.4 + u.phase) * 0.85,
+            Math.sin(a) * u.radius * Math.cos(u.tilt)
+          );
+          orb.rotation.x = t * 4.0 + i;
+          orb.rotation.y = t * 3.2 + i;
+          const pulse = 0.7 + 0.55 * Math.sin(t * 6.5 + i * 0.9);
+          orb.scale.setScalar(pulse);
+        }
+
+        // Periodic ambient magic sparkle burst shooting from the Eyeball!
+        eyeballSparkTimer += dt;
+        if (eyeballSparkTimer >= 1.8 && !isRunningAutoTest) {
+          eyeballSparkTimer = 0;
+          const aimX = player ? (player.position.x - eyeObj.position.x) : 0;
+          const aimZ = player ? (player.position.z - eyeObj.position.z) : 1;
+          const aimLen = Math.hypot(aimX, aimZ) || 1;
+          const origin = eyeObj.position.clone().add(new THREE.Vector3(0, 0.1, 0));
+          spawnProjectile({
+            origin,
+            dirX: aimX / aimLen,
+            dirZ: aimZ / aimLen,
+            speed: 14,
+            color: 0xe879f9,
+            fromEnemy: true,
+            dmg: 0, // ambient magic display sparkle!
+            kind: "purple_lightning",
+            maxDist: 7.5,
+            ownerKey: "Monster_Eyeball",
+          });
+        }
+
         const eyeDef = labMonsterDefs.find((d) => d.key === "Monster_Eyeball");
         const eyeQueueActive = Boolean(slimeInCage && !allLabMonstersCaged && eyeDef && labMonsterDefs[labQueueIdx] === eyeDef);
         if (eyeObj.userData.defeatedFollow || (eyeQueueActive && (activeLabCaptured || activeLabThrowing))) return;
+        if (eyeObj.userData.showcaseUntil && t < eyeObj.userData.showcaseUntil) {
+          const baseY = eyeObj.userData.showcaseY || 1.55;
+          eyeObj.position.y = baseY + Math.sin(t * 3.8) * 0.18;
+          if (player) faceMonsterForward(eyeObj, player.position.x - eyeObj.position.x, player.position.z - eyeObj.position.z);
+          return;
+        }
 
         if (followMeActive && player) {
           followCapturedMonster(eyeObj, player, 0, 1, dt, { flies: true, followDist: 3.4 });
-          eyeObj.position.y = 2.25 + Math.sin(t * 4.0 + 1.2) * 0.30;
+          eyeObj.position.y = 1.7 + Math.sin(t * 4.0 + 1.2) * 0.25;
         } else if (!eyeQueueActive) {
           const ang = t * 0.85 + 2.1;
           const targetX = -2.2 + Math.cos(ang) * 3.4;
           const targetZ = -15.6 + Math.sin(ang * 1.2) * 2.2;
           eyeObj.position.x += (targetX - eyeObj.position.x) * Math.min(1, dt * 2.6);
           eyeObj.position.z += (targetZ - eyeObj.position.z) * Math.min(1, dt * 2.6);
-          eyeObj.position.y = 2.2 + Math.sin(t * 3.6 + 0.9) * 0.32;
+          eyeObj.position.y = 1.7 + Math.sin(t * 3.6 + 0.9) * 0.25;
           if (player) {
             faceMonsterForward(eyeObj, player.position.x - eyeObj.position.x, player.position.z - eyeObj.position.z);
+          }
+        }
+      }
+
+      function updateFlyingPumpkinFlight(dt, t) {
+        const fpObj = getMonsterByKey("Monster_FlyingPumpkin");
+        if (!fpObj || !fpObj.visible || isMonsterCaged(fpObj)) return;
+        const wl = fpObj.getObjectByName("FPump_WingPivot_L");
+        const wr = fpObj.getObjectByName("FPump_WingPivot_R");
+        const flap = Math.sin(t * 10) * 0.55;
+        if (wl) wl.rotation.z = flap;
+        if (wr) wr.rotation.z = -flap;
+
+        const fpDef = houseBossDefs.find((b) => b.key === "Monster_FlyingPumpkin");
+        const fpBossActive = Boolean(allLabMonstersCaged && ghostInCage && !allBossesCaged && fpDef && houseBossDefs[bossIdx] === fpDef);
+        if (fpObj.userData.defeatedFollow || (fpBossActive && (activeBossCaptured || activeBossThrowing))) return;
+        if (fpObj.userData.showcaseUntil && t < fpObj.userData.showcaseUntil) {
+          const baseY = fpObj.userData.showcaseY || 1.7;
+          fpObj.position.y = baseY + Math.sin(t * 4.4) * 0.2;
+          if (player) faceMonsterForward(fpObj, player.position.x - fpObj.position.x, player.position.z - fpObj.position.z);
+          return;
+        }
+        if (followMeActive && player) {
+          followCapturedMonster(fpObj, player, 0, 1, dt, { flies: true, followDist: 3.6 });
+          fpObj.position.y = 1.9 + Math.sin(t * 4.6 + 0.6) * 0.25;
+        } else if (!fpBossActive) {
+          const ang = t * 0.95 + 4.4;
+          const targetX = 0.0 + Math.cos(ang) * 3.8;
+          const targetZ = -17.2 + Math.sin(ang * 1.3) * 2.0;
+          const vx = targetX - fpObj.position.x;
+          const vz = targetZ - fpObj.position.z;
+          fpObj.position.x += vx * Math.min(1, dt * 2.6);
+          fpObj.position.z += vz * Math.min(1, dt * 2.6);
+          fpObj.position.y = 1.9 + Math.sin(t * 4.2 + 0.5) * 0.25;
+          if (Math.hypot(vx, vz) > 0.01) faceMonsterForward(fpObj, vx, vz);
+        }
+      }
+
+      function updateAllFlyersFlight(dt, t) {
+        // Keep Flying Shadow Guy & Teleporting Ghost visibly flying & swaying overhead in the Lab!
+        if (shadowGuy && shadowGuy.visible && !shadowInCage && !throwingShadow && !isMonsterCaged(shadowGuy)) {
+          if (shadowGuy.userData.showcaseUntil && t < shadowGuy.userData.showcaseUntil) {
+            const baseY = shadowGuy.userData.showcaseY || 1.65;
+            shadowGuy.position.y = baseY + Math.sin(t * 4.0) * 0.18;
+          } else if (!allLabMonstersCaged && !shadowGuy.userData.defeatedFollow) {
+            if (followMeActive && player) {
+              followCapturedMonster(shadowGuy, player, 0, 1, dt, { flies: true, followDist: 3.8 });
+              shadowGuy.position.y = 2.45 + Math.sin(t * 4.2 + 0.5) * 0.30;
+            } else {
+              const ang = t * 0.75 + 1.0;
+              const tx = -4.2 + Math.cos(ang) * 2.8;
+              const tz = -13.5 + Math.sin(ang * 1.3) * 2.2;
+              const vx = tx - shadowGuy.position.x;
+              const vz = tz - shadowGuy.position.z;
+              shadowGuy.position.x += vx * Math.min(1, dt * 2.5);
+              shadowGuy.position.z += vz * Math.min(1, dt * 2.5);
+              shadowGuy.position.y = 2.45 + Math.sin(t * 4.0) * 0.35;
+              shadowGuy.rotation.z = Math.sin(t * 3.5) * 0.14;
+              if (Math.hypot(vx, vz) > 0.01) faceMonsterForward(shadowGuy, vx, vz);
+            }
+          }
+        }
+        if (ghostGuy && ghostGuy.visible && !ghostInCage && !throwingGhost && !isMonsterCaged(ghostGuy)) {
+          if (ghostGuy.userData.showcaseUntil && t < ghostGuy.userData.showcaseUntil) {
+            const baseY = ghostGuy.userData.showcaseY || 1.65;
+            ghostGuy.position.y = baseY + Math.sin(t * 3.8 + 1.7) * 0.18;
+          } else if (!shadowInCage && !ghostGuy.userData.defeatedFollow) {
+            if (followMeActive && player) {
+              followCapturedMonster(ghostGuy, player, 0, 1, dt, { flies: true, followDist: 4.2 });
+              ghostGuy.position.y = 2.35 + Math.sin(t * 3.6 + 2.0) * 0.35;
+            } else {
+              const ang = t * 0.9 + 3.8;
+              const tx = 4.2 + Math.cos(ang) * 2.8;
+              const tz = -16.8 + Math.sin(ang * 1.1) * 2.2;
+              const vx = tx - ghostGuy.position.x;
+              const vz = tz - ghostGuy.position.z;
+              ghostGuy.position.x += vx * Math.min(1, dt * 2.5);
+              ghostGuy.position.z += vz * Math.min(1, dt * 2.5);
+              ghostGuy.position.y = 2.35 + Math.sin(t * 3.8 + 1.7) * 0.35;
+              if (Math.hypot(vx, vz) > 0.01) faceMonsterForward(ghostGuy, vx, vz);
+            }
           }
         }
       }
@@ -2171,8 +2647,8 @@
         if (ratState === "hidden") {
           const inLab = catObj.position.z < -5.5;
           const spawnAngle = Math.random() * Math.PI * 2;
-          let rx = catObj.position.x + Math.cos(spawnAngle) * 3.4;
-          let rz = catObj.position.z + Math.sin(spawnAngle) * 3.4;
+          let rx = (player ? player.position.x : catObj.position.x) + Math.cos(spawnAngle) * 5.2;
+          let rz = (player ? player.position.z : catObj.position.z) + Math.sin(spawnAngle) * 5.2;
           if (inLab) {
             rx = THREE.MathUtils.clamp(rx, -7.0, 7.0);
             rz = THREE.MathUtils.clamp(rz, -20.0, -9.0);
@@ -2181,13 +2657,32 @@
           ratCritter.scale.set(1.25, 1.25, 1.25);
           ratCritter.visible = true;
           ratState = "scurry";
+          const ratSt = getMonsterState("Critter_Rat");
+          ratSt.hp = ratSt.maxHp;
         }
 
         if (ratState === "scurry") {
-          // Rat scurries around nervously with its head/snout pointing straight forward along velocity!
+          // Mean Rat charges aggressively at Blake and tries to bite him (with its head pointing straight at Blake!)
+          let rvx = Math.cos(ratWanderAngle) * 1.85;
+          let rvz = Math.sin(ratWanderAngle * 1.3) * 1.85;
           ratWanderAngle += dt * 1.65;
-          const rvx = Math.cos(ratWanderAngle) * 1.85;
-          const rvz = Math.sin(ratWanderAngle * 1.3) * 1.85;
+          if (player && !isRunningAutoTest) {
+            const dxP = player.position.x - ratCritter.position.x;
+            const dzP = player.position.z - ratCritter.position.z;
+            const distP = Math.hypot(dxP, dzP);
+            if (distP < 11.0 && distP > 0.05) {
+              rvx = (dxP / distP) * 2.35;
+              rvz = (dzP / distP) * 2.35;
+              if (distP < 1.45) {
+                const ratSt = getMonsterState("Critter_Rat");
+                if (t - (ratSt.lastAtk || 0) > 1.8) {
+                  ratSt.lastAtk = t;
+                  playSweep(1400, 750, 0.08, "sawtooth", 0.14);
+                  damageHero(5, "🐀 Mean Rat");
+                }
+              }
+            }
+          }
           const inLab = catObj.position.z < -5.5;
           let nextX = ratCritter.position.x + rvx * dt;
           let nextZ = ratCritter.position.z + rvz * dt;
@@ -2197,38 +2692,41 @@
           }
           ratCritter.position.x = nextX;
           ratCritter.position.z = nextZ;
-          ratCritter.position.y = Math.abs(Math.sin(t * 14)) * 0.05;
+          ratCritter.position.y = Math.abs(Math.sin(t * 16)) * 0.06;
           // Rat's nose/head is along local +Z, so atan2(rvx, rvz) points its head straight forward!
           ratCritter.rotation.y = Math.atan2(rvx, rvz);
           const ratTail = ratCritter.getObjectByName("Rat_TailPivot");
-          if (ratTail) ratTail.rotation.y = Math.sin(t * 16) * 0.35;
+          if (ratTail) ratTail.rotation.y = Math.sin(t * 18) * 0.4;
 
-          // Cat chases & eats the Rat when nearby and not captured/defeated!
+          // Your loyal little Cat buddy intercepts and EATS the Mean Rat to protect you!
           const catDef = labMonsterDefs.find((d) => d.key === "Monster_Cat");
           const catActiveFollow = Boolean(catObj.userData.defeatedFollow || (catDef && labMonsterDefs[labQueueIdx] === catDef && (activeLabCaptured || activeLabThrowing)));
           if (!catActiveFollow) {
             const dxR = ratCritter.position.x - catObj.position.x;
             const dzR = ratCritter.position.z - catObj.position.z;
             const distR = Math.hypot(dxR, dzR);
-            const ratChaseDist = followMeActive ? 5.0 : 8.5;
+            const ratChaseDist = 7.5;
             if (distR < ratChaseDist && distR > 0.01) {
-              // Point Cat's body & head straight toward the Rat!
+              // Point Cat's body & head straight toward the Mean Rat and sprint to eat it!
               faceMonsterForward(catObj, dxR, dzR);
               if (catHead) catHead.rotation.y = 0;
-              moveMonsterSafe(catObj, (dxR / distR) * 3.2 * dt, (dzR / distR) * 3.2 * dt);
-              if (distR < 1.25) {
+              moveMonsterSafe(catObj, (dxR / distR) * 4.0 * dt, (dzR / distR) * 4.0 * dt);
+              if (distR < 1.35) {
                 ratState = "eaten";
-                ratRespawnTimer = 6.0;
+                ratRespawnTimer = 8.0;
                 ratCritter.visible = false;
                 catChompTimer = 0.65;
                 catRatsEaten += 1;
                 playCatEatRatSfx();
                 if (!isRunningAutoTest) {
-                  objectiveEl.textContent = "🐈‍⬛ CRUNCH! The Cat ate the Rat!";
+                  money += 5;
+                  updateHudStats();
+                  objectiveEl.textContent = "🐈‍⬛ CRUNCH! Your Cat buddy protected you and ate the 🐀 Mean Rat! (+$5)";
                 }
               }
-            } else if (followMeActive && player) {
-              followCapturedMonster(catObj, player, 0, 1, dt, { flies: false, followDist: 2.2 });
+            } else if (player) {
+              // Stay right with the hero as your friendly little buddy!
+              followCapturedMonster(catObj, player, 0, 1, dt, { flies: false, followDist: 2.0 });
               if (catHead) catHead.rotation.y = 0;
             }
           }
@@ -2270,7 +2768,16 @@
           shadowGuy = gltf.scene.getObjectByName("Monster_ShadowGuy");
           ghostGuy = gltf.scene.getObjectByName("Monster_Ghost");
           ratCritter = gltf.scene.getObjectByName("Critter_Rat");
-          if (ratCritter) ratCritter.visible = false;
+          if (ratCritter) {
+            ratCritter.visible = false;
+            ratCritter.traverse((ch) => {
+              if (ch.isMesh && ch.material && ch.name.includes("Eye")) {
+                ch.material = ch.material.clone();
+                ch.material.emissive = new THREE.Color(0xff1122);
+                ch.material.emissiveIntensity = 4.0;
+              }
+            });
+          }
           // Strict One-at-a-Time Progression: ONLY Clown is out first! All future bad guys & bosses stay hidden & inactive until you beat & cage the one before them!
           if (clown) clown.visible = true;
           if (laserGuy) laserGuy.visible = false;
@@ -2283,12 +2790,16 @@
           if (loftGhostCage) rareCage2Pos.copy(loftGhostCage.position);
           for (const def of labMonsterDefs) {
             def.obj = gltf.scene.getObjectByName(def.key);
-            if (def.obj) def.obj.visible = def.key === "Monster_Bat" || def.key === "Monster_Eyeball";
+            if (def.obj) def.obj.visible = def.key === "Monster_Cat";
+            if (def.key === "Monster_Cat" && def.obj) {
+              def.obj.scale.set(0.82, 0.82, 0.82);
+              def.obj.position.set(1.5, 0.0, 1.8);
+            }
             if (def.key === "Monster_Bat" && def.obj) {
-              def.obj.position.set(2.5, 2.3, -14.5);
+              def.obj.visible = false;
             }
             if (def.key === "Monster_Eyeball" && def.obj) {
-              def.obj.position.set(-3.2, 2.2, -15.8);
+              def.obj.visible = false;
             }
             const p = def.loftCageIdx !== undefined
               ? gltf.scene.getObjectByName(`Loft_Cage_Base_${def.loftCageIdx}`)
@@ -2565,7 +3076,7 @@
             results.push({ name: "Bad Guys Blocked by Trees", pass: monsterTreePass });
             results.push({ name: "Monster Physics & Sliding Engine Active", pass: monsterPhysicsPass });
             results.push({ name: "Dark Flashlight-Only Mode + Outside Attack", pass: Boolean(ambient.intensity <= 0.05 && flashlight.intensity >= 100 && document.getElementById("attack-btn")) });
-            const oneAtATimePass = Boolean(clown && clown.visible && laserGuy && !laserGuy.visible && slimeGuy && !slimeGuy.visible && houseBossDefs.every((b) => b.obj && !b.obj.visible));
+            const oneAtATimePass = Boolean(clown && clown.visible && laserGuy && !laserGuy.visible && slimeGuy && !slimeGuy.visible && houseBossDefs.every((b) => b.obj && (b.key === "Monster_FlyingPumpkin" || !b.obj.visible)));
             results.push({ name: "One-at-a-Time Boss Progression + Bad Guys Gallery Bar", pass: Boolean(BAD_GUYS_CATALOG.length === 20 && badGuysBar && badGuysModal && oneAtATimePass) });
             results.push({ name: `Dedicated Light on Every Thing (${thingLights.length} lights)`, pass: thingLights.length >= 16 });
             results.push({ name: `Every Single Bad Guy Faces Forward (${allMonstersForTest.length}/20)`, pass: Boolean(typeof faceMonsterForward === "function" && allMonstersForTest.length === 20) });
@@ -2974,6 +3485,88 @@
               eyeAndCatHeadPass = Boolean(eyeVisAtStart && eyeMoved && catPointsAtHero);
             }
             results.push({ name: "Cat Head Points Forward While Following + Magical Eyeball Visible & Hovering", pass: eyeAndCatHeadPass });
+
+            // 43. Magical Eyeball Has Swirling Magic Aura & Sparkles
+            const eyeMagicPass = Boolean(
+              eyeObjT &&
+              eyeballMagicGroup &&
+              eyeballMagicGroup.parent === eyeObjT &&
+              eyeballMagicHalo1 &&
+              eyeballMagicHalo2 &&
+              eyeballMagicOrbs.length >= 20
+            );
+            results.push({ name: "Magical Eyeball Has Swirling Magic Aura & Sparkles", pass: eyeMagicPass });
+
+            // 44. Friendly Cat Buddy Follows Hero & Hero Can Blast Pesky Rat
+            let buddyCatAndRatPass = false;
+            if (catObjT && ratCritter) {
+              const catVisStart = catObjT.visible === true;
+              const catHurtBlocked = damageMonster(catObjT, 2) === false;
+              const rSt = getMonsterState("Critter_Rat");
+              rSt.hp = rSt.maxHp;
+              ratCritter.visible = true;
+              ratState = "scurry";
+              damageMonster(ratCritter, rSt.maxHp);
+              const ratClearedByHero = rSt.hp === 0 && !ratCritter.visible && ratState === "eaten";
+              buddyCatAndRatPass = Boolean(catVisStart && catHurtBlocked && ratClearedByHero);
+              rSt.hp = rSt.maxHp;
+              ratState = "hidden";
+            }
+            results.push({ name: "Friendly Cat Buddy Follows Hero & Hero Can Blast Pesky Rat", pass: buddyCatAndRatPass });
+
+            // 45. All 4 Flying Guys Visible & Flying + Cat Buddy Never Gets Stuck
+            let flyersAndCatUnstuckPass = false;
+            if (batObjT && eyeObjT && shadowGuy && ghostGuy && catObjT) {
+              const all4Visible = Boolean(batObjT.visible && eyeObjT.visible && shadowGuy.visible && ghostGuy.visible);
+              updateAllFlyersFlight(0.05, 1.5);
+              const all4InAir = Boolean(batObjT.position.y > 1.5 && eyeObjT.position.y > 1.5 && shadowGuy.position.y > 1.5 && ghostGuy.position.y > 1.5);
+
+              // Place Cat behind Dark Room wall while Hero is in the Lab -> Cat must never get stuck!
+              const cSave = catObjT.position.clone();
+              const pSave = player.position.clone();
+              catObjT.position.set(3.2, 0, -2.5);
+              player.position.set(0.0, 0, -9.5);
+              for (let s = 0; s < 35; s++) {
+                followCapturedMonster(catObjT, player, 0, -1, 0.05, { flies: false, followDist: 2.0 });
+              }
+              const catCaughtUp = Math.hypot(player.position.x - catObjT.position.x, player.position.z - catObjT.position.z) < 3.0;
+              catObjT.position.copy(cSave);
+              player.position.copy(pSave);
+              flyersAndCatUnstuckPass = Boolean(all4Visible && all4InAir && catCaughtUp);
+            }
+            results.push({ name: "All 4 Flying Guys Visible & Flying + Cat Buddy Never Gets Stuck", pass: flyersAndCatUnstuckPass });
+
+            // 46. Bring Magical Eyeball & Show All Guys Never Stick Player + Bat & Eyeball Visible
+            let showcaseNotStuckPass = false;
+            if (eyeObjT && batObjT) {
+              const pSave46 = player.position.clone();
+              const eSave46 = eyeObjT.position.clone();
+              const bSave46 = batObjT.position.clone();
+              bringMonsterToLab("Monster_Eyeball");
+              const eyeNotColliding = !collidesForEntity(player.position.x, player.position.z);
+              const eyeRightInFront = eyeObjT.visible && eyeObjT.position.y >= 1.2 && eyeObjT.position.y <= 2.0 &&
+                Math.hypot(eyeObjT.position.x - player.position.x, eyeObjT.position.z - player.position.z) < 5.0;
+              bringAllGuysToLab();
+              const allNotColliding = !collidesForEntity(player.position.x, player.position.z);
+              const fpObj46 = getMonsterByKey("Monster_FlyingPumpkin");
+              const bothFlyersVisible = Boolean(
+                batObjT.visible && eyeObjT.visible && fpObj46 && fpObj46.visible && ghostGuy && ghostGuy.visible &&
+                eyeObjT.position.z >= -13.0 && eyeObjT.position.z <= -9.5 && eyeObjT.position.y >= 1.2 && eyeObjT.position.y <= 2.2
+              );
+              showcaseNotStuckPass = Boolean(eyeNotColliding && eyeRightInFront && allNotColliding && bothFlyersVisible);
+              // Restore
+              player.position.copy(pSave46);
+              eyeObjT.position.copy(eSave46);
+              batObjT.position.copy(bSave46);
+              for (const g of BAD_GUYS_CATALOG) {
+                const mo = getMonsterByKey(g.key);
+                if (!mo) continue;
+                mo.userData.showcaseUntil = 0;
+                const keepVis = g.key === "Monster_Clown" || g.key === "Monster_Cat" || g.key === "Monster_Bat" || g.key === "Monster_Eyeball" || g.key === "Monster_ShadowGuy" || g.key === "Monster_Ghost";
+                mo.visible = keepVis;
+              }
+            }
+            results.push({ name: "Bring Magical Eyeball & Show All Guys Never Stick Player + Bat & Eyeball Visible", pass: showcaseNotStuckPass });
             isRunningAutoTest = false;
 
             // Restore player (or stay in House if ?test=house)
@@ -3516,10 +4109,10 @@
         const dz = tz - monsterObj.position.z;
         const dist = Math.hypot(dx, dz);
 
-        // Spider drops cleanly down from its tree when picked up; flyers hover smoothly behind the hero!
+        // Spider drops cleanly down from its tree when picked up; flyers hover at clear eye-level right behind the hero (never flying off-screen!)
         if (flies) {
-          const targetY = 1.55 + Math.sin(performance.now() * 0.0045 + monsterObj.id) * 0.22;
-          monsterObj.position.y = THREE.MathUtils.lerp(monsterObj.position.y, targetY, Math.min(1, dt * 5.0));
+          const targetY = 1.25 + Math.sin(performance.now() * 0.0045 + monsterObj.id) * 0.16;
+          monsterObj.position.y = THREE.MathUtils.lerp(monsterObj.position.y, targetY, Math.min(1, dt * 6.0));
         } else if (monsterObj.position.y > 0.02) {
           monsterObj.position.y = Math.max(0, monsterObj.position.y - 6.5 * dt);
         }
@@ -3527,15 +4120,22 @@
         // Airborne & tree-dropping monsters glide over trees/ground obstacles; ground monsters respect walls & trees
         const isAirborne = flies || monsterObj.position.y > 0.35;
         const stepScale = Math.min(0.22, Math.max(0.10, dt * 6.0));
+        const preX = monsterObj.position.x;
+        const preZ = monsterObj.position.z;
         const moved = moveMonsterSafe(monsterObj, dx * stepScale, dz * stepScale, {
           wallsOnly: isAirborne,
           ignoreCages: true
         });
+        const actualMove = Math.hypot(monsterObj.position.x - preX, monsterObj.position.z - preZ);
 
-        // Smart doorway/obstacle recovery: if a captured monster ever gets snagged > 5.5m behind, glide it around to stay with the hero!
+        // Smart doorway/obstacle recovery: never let Cat buddy or captured monsters get snagged on doorways, pods, or trees!
         const newDist = Math.hypot(tx - monsterObj.position.x, tz - monsterObj.position.z);
-        if (newDist > 5.5 || (!moved && newDist > 2.8)) {
-          const catchUp = Math.min(0.28, dt * 5.5);
+        const isCatBuddy = monsterObj.name === "Monster_Cat";
+        if (isCatBuddy && newDist > 8.5) {
+          // Hop right back behind the hero if separated across rooms/doors!
+          monsterObj.position.set(tx, 0, tz);
+        } else if (newDist > (isCatBuddy ? 3.2 : 5.5) || ((!moved || actualMove < 0.02) && newDist > (isCatBuddy ? 1.8 : 2.8))) {
+          const catchUp = Math.min(0.32, dt * (isCatBuddy ? 7.0 : 5.5));
           monsterObj.position.x += (tx - monsterObj.position.x) * catchUp;
           monsterObj.position.z += (tz - monsterObj.position.z) * catchUp;
         }
@@ -3754,7 +4354,8 @@
                 updateHudStats();
                 playChime();
                 labQueueIdx += 1;
-                if (labQueueIdx < labMonsterDefs.length) {
+                advanceLabQueuePastBuddy();
+                if (!allLabMonstersCaged && labQueueIdx < labMonsterDefs.length) {
                   const nextDef = labMonsterDefs[labQueueIdx];
                   if (nextDef.obj) nextDef.obj.visible = true;
                   objectiveEl.textContent = `${def.label} caged (+$10)! Next up: go catch the ${nextDef.label} in the forest!`;
@@ -3792,8 +4393,39 @@
           }
         }
         updateCatAndRat(dt, clock.elapsedTime);
+        // Update any Mini-Zombies spawned by the Powerful Zombie-Spawning Stove!
+        for (let zi = spawnedMiniZombies.length - 1; zi >= 0; zi--) {
+          const mz = spawnedMiniZombies[zi];
+          if (!mz || mz.hp <= 0) {
+            if (mz) scene.remove(mz.mesh);
+            spawnedMiniZombies.splice(zi, 1);
+            continue;
+          }
+          const dxZ = player.position.x - mz.mesh.position.x;
+          const dzZ = player.position.z - mz.mesh.position.z;
+          const dZ = Math.hypot(dxZ, dzZ) || 1;
+          mz.mesh.position.x += (dxZ / dZ) * 2.1 * dt;
+          mz.mesh.position.z += (dzZ / dZ) * 2.1 * dt;
+          mz.mesh.position.y = Math.abs(Math.sin(clock.elapsedTime * 10 + zi)) * 0.1;
+          mz.mesh.rotation.y = Math.atan2(dxZ, dzZ);
+          if (dZ < 1.35 && clock.elapsedTime - mz.lastBite > 1.6) {
+            mz.lastBite = clock.elapsedTime;
+            damageHero(5, "🧟 Mini-Zombie");
+          }
+          // Hero Q attack flash clears nearby Mini-Zombies!
+          if (attackFlashTimer > 0.2 && dZ < 4.5) {
+            mz.hp = 0;
+            scene.remove(mz.mesh);
+            spawnedMiniZombies.splice(zi, 1);
+            money += 3;
+            updateHudStats();
+            playChime();
+          }
+        }
         updateBatFlight(dt, clock.elapsedTime);
         updateEyeballFlight(dt, clock.elapsedTime);
+        updateFlyingPumpkinFlight(dt, clock.elapsedTime);
+        updateAllFlyersFlight(dt, clock.elapsedTime);
 
         // RARE FLYING Shadow Guy ONLY active after ALL Lab Monsters are caged! Flies in the air with swaying motion!
         if (shadowGuy && allLabMonstersCaged && !shadowInCage && !throwingShadow) {
@@ -4190,11 +4822,12 @@
           updateHeroHpUI();
         }
 
-        // Any defeated (killed) un-caged monster — including the walking Witch! — automatically follows the hero!
+        // Any defeated (killed) OR joined-team un-caged monster automatically follows the hero!
         for (const mObj of animList) {
-          if (!mObj || !mObj.visible || isMonsterCaged(mObj) || !mObj.userData.defeatedFollow) continue;
+          if (!mObj || !mObj.visible || isMonsterCaged(mObj)) continue;
+          if (!mObj.userData.defeatedFollow && !mObj.userData.joinedHero) continue;
           const isFly = mObj.name === "Monster_Bat" || mObj.name === "Monster_Eyeball" || mObj.name === "Monster_ShadowGuy" || mObj.name === "Monster_Ghost" || mObj.name === "Monster_FlyingPumpkin";
-          followCapturedMonster(mObj, player, forwardX, forwardZ, dt, { flies: isFly, followDist: 2.0 });
+          followCapturedMonster(mObj, player, forwardX, forwardZ, dt, { flies: isFly, followDist: isFly ? 3.0 : 2.3 });
         }
 
         // Bad Guys Physically Attack Back (Ranged Lasers/Purple Lightning/Fireballs OR Physical Lunges/Weapon Swings!)
