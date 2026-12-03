@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { attachErrorCapture } = require('./browser-error-capture');
+const { captureBrowserErrors } = require('./browser-error-capture');
 
 const TOUCH_GAMES = [
   { id: 'the-game', path: '/the-game/index.html', expectedBtn: 'btn-action' },
@@ -19,7 +19,7 @@ test.describe('iPhone & Touch-Screen Controls E2E + Fuzzing', () => {
         isMobile: true,
       });
       const page = await context.newPage();
-      const capture = attachErrorCapture(page);
+      const capturedErrors = captureBrowserErrors(page);
 
       try {
         await page.goto(game.path, { waitUntil: 'domcontentloaded' });
@@ -116,7 +116,7 @@ test.describe('iPhone & Touch-Screen Controls E2E + Fuzzing', () => {
         const remainingKeys = await page.evaluate(() => window.BlakeTouchControls.getActiveKeys());
         expect(remainingKeys).toEqual([]);
 
-        const errors = capture.getErrors().filter((e) => !/ERR_ABORTED/i.test(e));
+        const errors = [...capturedErrors].filter((e) => !/ERR_ABORTED/i.test(e));
         expect(errors, `Unexpected mobile touch errors in ${game.id}: ${errors.join('\n')}`).toEqual([]);
       } finally {
         await context.close();
