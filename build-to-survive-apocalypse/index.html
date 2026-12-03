@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-game="build-to-survive-apocalypse">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Build to Survive Apocalypse</title>
   <script defer src="../telemetry.js"></script>
   <style>
@@ -643,4 +643,5 @@ hotelRoomButton.onclick=()=>openHubMessage('<b>🏨 HOTEL ROOM — BUILD BOX</b>
 requestAnimationFrame(function creatorGalaxyLoop(){let tray=document.querySelector('#dragCreatureTray');if(tray){newGalaxyNames.forEach(name=>{if(tray.querySelector('[data-name="'+name+'"]'))return;let b=document.createElement('button');b.draggable=true;b.dataset.name=name;b.textContent=(newGalaxyInfo[name][0]||'🌌')+' '+name;b.ondragstart=e=>e.dataTransfer.setData('text/plain',name);tray.appendChild(b)})}requestAnimationFrame(creatorGalaxyLoop)});
 let hotelOpenedAfterVictory=false;
 requestAnimationFrame(function hotelAfterVictory(){if(!hotelOpenedAfterVictory&&levelOrder[level-1]==='Armadillo King'&&monsters.length===0&&defeated>=1){hotelOpenedAfterVictory=true;hotelRoomButton.click()}requestAnimationFrame(hotelAfterVictory)});
-</script></main></body></html>
+</script></main>  <script src="../touch-controls.js" data-touch-game="build-to-survive-apocalypse"></script>
+</body></html>

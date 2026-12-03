@@ -73,6 +73,31 @@ canvas.addEventListener('mouseup', () => {
   mouse.down = false;
 });
 
+function updateTouchCoords(e) {
+  if (!e.touches || !e.touches.length) return;
+  const t = e.touches[0];
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = (t.clientX - rect.left) * (canvas.width / rect.width);
+  mouse.y = (t.clientY - rect.top) * (canvas.height / rect.height);
+}
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  updateTouchCoords(e);
+  mouse.down = true;
+  sounds.init();
+  handleScreenClick();
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  updateTouchCoords(e);
+}, { passive: false });
+canvas.addEventListener('touchend', () => {
+  mouse.down = false;
+});
+canvas.addEventListener('touchcancel', () => {
+  mouse.down = false;
+});
+
 // Game Entities
 let player = null;
 let bullets = [];

@@ -2,7 +2,7 @@
 <html lang="en" data-game="spooky-time">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Spooky Time!</title>
   <style>
     :root { --ink:#20152f; --paper:#fff6d9; --pink:#ff6b9d; --green:#55d38b; }
@@ -112,6 +112,7 @@ function startGhostHunt(){player.level=2;player.weapon=false;player.superWeapon=
   if(player.hp<=0){player.hp=15;message='You lost all your hearts! Back to the start!';player.x=start.x;player.y=start.y;updateScore();}if(!won&&items.filter(i=>i.hostile&&!i.got).length===0&&well.defeated){won=true;window.BlakeTelemetry?.track('game_complete',{costume:selectedCostume});message='YOU DID IT! You beat every boss!';}ctx.fillStyle='#20152fdd';ctx.fillRect(20,H-52,W-40,36);text(message,W/2,H-27,18,won?'#ffd36a':'#fff6d9');requestAnimationFrame(loop)}
 reset();requestAnimationFrame(loop);
 </script>
+  <script src="../touch-controls.js" data-touch-game="spooky-time"></script>
 </body>
 </html>
 
