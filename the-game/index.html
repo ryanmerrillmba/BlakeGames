@@ -330,11 +330,32 @@
       let musicStarted = false;
       const musicBtn = document.getElementById("music-btn");
 
+      let activeBgmTrack = null;
+      window.__blakeAudioTracks = [musicSpooky, musicBoss];
+
+      function switchBackgroundTrack(track) {
+        if (!musicEnabled) {
+          musicSpooky.pause();
+          musicBoss.pause();
+          activeBgmTrack = null;
+          return;
+        }
+        const other = (track === musicBoss) ? musicSpooky : musicBoss;
+        if (!other.paused) {
+          other.pause();
+        }
+        other.volume = 0.0;
+        track.volume = (track === musicBoss) ? 0.38 : 0.36;
+        if (activeBgmTrack !== track || track.paused) {
+          activeBgmTrack = track;
+          track.play().catch(() => { musicStarted = false; });
+        }
+      }
+
       function startBackgroundMusic() {
         if (!musicEnabled || musicStarted) return;
         musicStarted = true;
-        musicSpooky.play().catch(() => { musicStarted = false; });
-        musicBoss.play().catch(() => {});
+        switchBackgroundTrack(musicSpooky);
       }
 
       if (musicBtn) {
@@ -4242,13 +4263,10 @@
           }
         }
 
-        // Smooth dynamic music crossfade (Spooky Theme <-> Boss Battle Theme!)
+        // Exclusive single-track dynamic music switch (NEVER plays two BGM tracks simultaneously!)
         if (musicEnabled && musicStarted) {
           const bossAction = battleMode || (ghostInCage && !allHouseBossesCaged) || (allLabMonstersCaged && !ghostInCage);
-          const targetBossVol = bossAction ? 0.38 : 0.0;
-          const targetSpookyVol = bossAction ? 0.0 : 0.36;
-          musicBoss.volume = THREE.MathUtils.lerp(musicBoss.volume, targetBossVol, Math.min(1, dt * 2.5));
-          musicSpooky.volume = THREE.MathUtils.lerp(musicSpooky.volume, targetSpookyVol, Math.min(1, dt * 2.5));
+          switchBackgroundTrack(bossAction ? musicBoss : musicSpooky);
         }
 
         // Throttle 2D minimap redraw to every 4th frame (~15 FPS) for faster 3D frame rate!

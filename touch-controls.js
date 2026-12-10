@@ -65,6 +65,9 @@
   var cfg = GAME_CONFIGS[gameId] || GAME_CONFIGS['default'];
   var activeKeys = Object.create(null); // code -> { key, code, count }
   var joyPointerId = null;
+  var joyOriginX = 0;
+  var joyOriginY = 0;
+  var JOY_MAX_R = 48;
   var joyDirs = { up: false, down: false, left: false, right: false };
   var canvasFirePointerId = null;
 
@@ -173,30 +176,6 @@
       '  display: none;',
       '}',
       '#blake-touch-controls.is-visible { display: block; }',
-      '.btc-joy-zone {',
-      '  position: absolute;',
-      '  left: max(16px, env(safe-area-inset-left));',
-      '  bottom: max(18px, env(safe-area-inset-bottom));',
-      '  width: 124px; height: 124px;',
-      '  border-radius: 50%;',
-      '  background: radial-gradient(circle, rgba(255,255,255,0.16) 0%, rgba(15,23,42,0.52) 100%);',
-      '  border: 2px solid rgba(255,255,255,0.42);',
-      '  box-shadow: 0 6px 22px rgba(0,0,0,0.35);',
-      '  pointer-events: auto;',
-      '  touch-action: none;',
-      '}',
-      '.btc-joy-knob {',
-      '  position: absolute;',
-      '  left: 50%; top: 50%;',
-      '  width: 52px; height: 52px;',
-      '  margin-left: -26px; margin-top: -26px;',
-      '  border-radius: 50%;',
-      '  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.92), rgba(148,163,184,0.78));',
-      '  border: 2px solid rgba(255,255,255,0.85);',
-      '  box-shadow: 0 4px 12px rgba(0,0,0,0.4);',
-      '  pointer-events: none;',
-      '  transform: translate3d(0,0,0);',
-      '}',
       '.btc-btn-cluster {',
       '  position: absolute;',
       '  right: max(16px, env(safe-area-inset-right));',
@@ -225,8 +204,6 @@
       '.btc-btn.is-big { width: 76px; height: 76px; font-size: 14px; }',
       '.btc-btn.is-pressed { transform: scale(0.90); opacity: 1; }',
       '@media (max-width: 480px) {',
-      '  .btc-joy-zone { width: 112px; height: 112px; }',
-      '  .btc-joy-knob { width: 46px; height: 46px; margin-left: -23px; margin-top: -23px; }',
       '  .btc-btn { width: 56px; height: 56px; font-size: 12px; }',
       '  .btc-btn.is-big { width: 68px; height: 68px; font-size: 13px; }',
       '}'
@@ -243,14 +220,12 @@
     root.setAttribute('data-game', gameId);
     root.setAttribute('aria-label', 'Touch Controls');
 
-    // Left virtual joystick
-    var joyZone = document.createElement('div');
-    joyZone.className = 'btc-joy-zone';
-    joyZone.setAttribute('data-touch-control', 'joystick');
-    var joyKnob = document.createElement('div');
-    joyKnob.className = 'btc-joy-knob';
-    joyZone.appendChild(joyKnob);
-    root.appendChild(joyZone);
+    // Invisible "Touch Anywhere" Floating Joystick (NO visible joystick circle!)
+    // Touching anywhere on the screen that is NOT a button/control sets that exact spot as the joystick center.
+    function isInteractiveTarget(target) {
+      if (!target || !target.closest) return false;
+      return Boolean(target.closest('button, a, input, select, textarea, label, [role="button"], .btc-btn, #blake-touch-toggle'));
+    }
 
     function setJoyDir(dir, on) {
       if (joyDirs[dir] === on) return;
@@ -262,20 +237,15 @@
     }
 
     function updateJoyFromClient(clientX, clientY) {
-      var r = joyZone.getBoundingClientRect();
-      var cx = r.left + r.width * 0.5;
-      var cy = r.top + r.height * 0.5;
-      var maxR = r.width * 0.36;
-      var dx = clientX - cx;
-      var dy = clientY - cy;
+      var dx = clientX - joyOriginX;
+      var dy = clientY - joyOriginY;
       var dist = Math.hypot(dx, dy);
-      if (dist > maxR && dist > 0) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
+      if (dist > JOY_MAX_R && dist > 0) {
+        dx = (dx / dist) * JOY_MAX_R;
+        dy = (dy / dist) * JOY_MAX_R;
       }
-      joyKnob.style.transform = 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0)';
-      var nx = maxR > 0 ? dx / maxR : 0;
-      var ny = maxR > 0 ? dy / maxR : 0;
+      var nx = JOY_MAX_R > 0 ? dx / JOY_MAX_R : 0;
+      var ny = JOY_MAX_R > 0 ? dy / JOY_MAX_R : 0;
       var dead = 0.24;
       setJoyDir('left', nx < -dead);
       setJoyDir('right', nx > dead);
@@ -285,39 +255,32 @@
 
     function resetJoy() {
       joyPointerId = null;
-      joyKnob.style.transform = 'translate3d(0,0,0)';
       setJoyDir('left', false);
       setJoyDir('right', false);
       setJoyDir('up', false);
       setJoyDir('down', false);
     }
 
-    joyZone.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
+    document.addEventListener('pointerdown', function (e) {
+      if (!visible) return;
+      if (joyPointerId !== null) return;
+      if (isInteractiveTarget(e.target)) return;
       joyPointerId = e.pointerId;
-      if (joyZone.setPointerCapture) {
-        try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
-      }
+      joyOriginX = e.clientX;
+      joyOriginY = e.clientY;
+    }, { passive: true });
+    document.addEventListener('pointermove', function (e) {
+      if (!visible || joyPointerId !== e.pointerId) return;
       updateJoyFromClient(e.clientX, e.clientY);
-    });
-    joyZone.addEventListener('pointermove', function (e) {
-      if (joyPointerId !== e.pointerId) return;
-      e.preventDefault();
-      updateJoyFromClient(e.clientX, e.clientY);
-    });
-    joyZone.addEventListener('pointerup', function (e) {
-      if (joyPointerId !== e.pointerId) return;
-      e.preventDefault();
-      resetJoy();
-    });
-    joyZone.addEventListener('pointercancel', function (e) {
+    }, { passive: true });
+    document.addEventListener('pointerup', function (e) {
       if (joyPointerId !== e.pointerId) return;
       resetJoy();
-    });
-    joyZone.addEventListener('lostpointercapture', function () {
+    }, { passive: true });
+    document.addEventListener('pointercancel', function (e) {
+      if (joyPointerId !== e.pointerId) return;
       resetJoy();
-    });
+    }, { passive: true });
 
     // Right action buttons
     var cluster = document.createElement('div');
@@ -377,10 +340,109 @@
     toggleBtn.type = 'button';
 
     var visible = isTouchEnvironment();
+
+    function rectsOverlap(a, b, pad) {
+      var p = pad || 0;
+      return !(a.right + p <= b.left || a.left - p >= b.right || a.bottom + p <= b.top || a.top - p >= b.bottom);
+    }
+
+    function getVisibleGameButtonRects() {
+      var list = document.querySelectorAll('button, a.back-btn, [role="button"]');
+      var rects = [];
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (el === toggleBtn || el.closest('#blake-touch-controls')) continue;
+        var st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4) continue;
+        if (r.right <= 0 || r.bottom <= 0 || r.left >= window.innerWidth || r.top >= window.innerHeight) continue;
+        rects.push(r);
+      }
+      return rects;
+    }
+
+    function applyStyleCandidate(el, cand) {
+      el.style.top = cand.top !== undefined ? cand.top : 'auto';
+      el.style.right = cand.right !== undefined ? cand.right : 'auto';
+      el.style.bottom = cand.bottom !== undefined ? cand.bottom : 'auto';
+      el.style.left = cand.left !== undefined ? cand.left : 'auto';
+      el.style.transform = cand.transform !== undefined ? cand.transform : 'none';
+    }
+
+    function avoidGameButtonOverlaps() {
+      var gameRects = getVisibleGameButtonRects();
+      if (!gameRects.length) return;
+
+      // 1. Place toggleBtn in a slot that never overlaps any game button
+      var toggleCandidates = [
+        { top: 'max(10px, env(safe-area-inset-top))', right: 'max(10px, env(safe-area-inset-right))' },
+        { bottom: 'max(12px, env(safe-area-inset-bottom))', left: 'max(12px, env(safe-area-inset-left))' },
+        { top: 'max(10px, env(safe-area-inset-top))', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: 'max(12px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)' },
+        { top: '76px', right: 'max(10px, env(safe-area-inset-right))' }
+      ];
+      for (var t = 0; t < toggleCandidates.length; t++) {
+        applyStyleCandidate(toggleBtn, toggleCandidates[t]);
+        var tr = toggleBtn.getBoundingClientRect();
+        var hit = false;
+        for (var g = 0; g < gameRects.length; g++) {
+          if (rectsOverlap(tr, gameRects[g], 4)) { hit = true; break; }
+        }
+        if (!hit) break;
+      }
+
+      if (!visible) return;
+
+      // 2. Place action button cluster in a slot that never overlaps any game button or toggleBtn
+      var obstacles = gameRects.concat([toggleBtn.getBoundingClientRect()]);
+      var defaultCluster = { right: 'max(16px, env(safe-area-inset-right))', bottom: 'max(18px, env(safe-area-inset-bottom))' };
+      applyStyleCandidate(cluster, defaultCluster);
+
+      function clusterHitsObstacle() {
+        var btns = cluster.querySelectorAll('.btc-btn');
+        for (var i = 0; i < btns.length; i++) {
+          var br = btns[i].getBoundingClientRect();
+          if (br.top < 0 || br.left < 0 || br.right > window.innerWidth || br.bottom > window.innerHeight) return true;
+          for (var j = 0; j < obstacles.length; j++) {
+            if (rectsOverlap(br, obstacles[j], 4)) return true;
+          }
+        }
+        return false;
+      }
+
+      if (clusterHitsObstacle()) {
+        // Compute highest overlapping obstacle top so we can try directly above it
+        var minObsTop = window.innerHeight;
+        var btnsNow = cluster.querySelectorAll('.btc-btn');
+        for (var bi = 0; bi < btnsNow.length; bi++) {
+          var brNow = btnsNow[bi].getBoundingClientRect();
+          for (var oi = 0; oi < obstacles.length; oi++) {
+            if (rectsOverlap(brNow, obstacles[oi], 4) && obstacles[oi].top < minObsTop) {
+              minObsTop = obstacles[oi].top;
+            }
+          }
+        }
+        var liftBottom = Math.max(18, Math.ceil(window.innerHeight - minObsTop + 14));
+        var clusterCandidates = [
+          { right: 'max(16px, env(safe-area-inset-right))', bottom: liftBottom + 'px' },
+          { right: 'max(16px, env(safe-area-inset-right))', top: '50%', transform: 'translateY(-50%)' },
+          { left: 'max(16px, env(safe-area-inset-left))', bottom: 'max(18px, env(safe-area-inset-bottom))' },
+          { right: 'max(16px, env(safe-area-inset-right))', bottom: '120px' },
+          { right: 'max(16px, env(safe-area-inset-right))', top: '84px' }
+        ];
+        for (var c = 0; c < clusterCandidates.length; c++) {
+          applyStyleCandidate(cluster, clusterCandidates[c]);
+          if (!clusterHitsObstacle()) break;
+        }
+      }
+    }
+
     function applyVisibility() {
       root.classList.toggle('is-visible', visible);
       toggleBtn.textContent = visible ? '🎮 Touch: ON' : '🎮 Touch: OFF';
       if (!visible) releaseAllKeys();
+      avoidGameButtonOverlaps();
     }
     toggleBtn.addEventListener('click', function (e) {
       e.preventDefault();
@@ -392,6 +454,10 @@
     document.body.appendChild(root);
     document.body.appendChild(toggleBtn);
     applyVisibility();
+    window.addEventListener('resize', avoidGameButtonOverlaps);
+    window.addEventListener('load', avoidGameButtonOverlaps);
+    setTimeout(avoidGameButtonOverlaps, 150);
+    setTimeout(avoidGameButtonOverlaps, 600);
 
     window.addEventListener('blur', releaseAllKeys);
     document.addEventListener('visibilitychange', function () {
@@ -404,6 +470,7 @@
       isVisible: function () { return visible; },
       setVisible: function (v) { visible = !!v; applyVisibility(); },
       getActiveKeys: function () { return Object.keys(activeKeys); },
+      getJoyOrigin: function () { return joyPointerId !== null ? { x: joyOriginX, y: joyOriginY } : null; },
       releaseAll: releaseAllKeys
     };
   }
