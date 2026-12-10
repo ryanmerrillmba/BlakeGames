@@ -23,6 +23,18 @@ class SoundController {
     this.worldThreeMusic.volume = 0.8;
     this.bossMusic.volume = 0.8;
     this.worldTwoBossMusic.volume = 0.8;
+    this.allMusicTracks = [
+      this.mainMusic,
+      this.levelTwoMusic,
+      this.worldThreeMusic,
+      this.bossMusic,
+      this.worldTwoBossMusic
+    ];
+    window.__blakeAudioTracks = this.allMusicTracks;
+  }
+
+  getPlayingMusicCount() {
+    return this.allMusicTracks.filter(t => t && !t.paused && !t.ended).length;
   }
 
   init() {

@@ -65,6 +65,9 @@
   var cfg = GAME_CONFIGS[gameId] || GAME_CONFIGS['default'];
   var activeKeys = Object.create(null); // code -> { key, code, count }
   var joyPointerId = null;
+  var joyOriginX = 0;
+  var joyOriginY = 0;
+  var JOY_MAX_R = 48;
   var joyDirs = { up: false, down: false, left: false, right: false };
   var canvasFirePointerId = null;
 
@@ -243,14 +246,12 @@
     root.setAttribute('data-game', gameId);
     root.setAttribute('aria-label', 'Touch Controls');
 
-    // Left virtual joystick
-    var joyZone = document.createElement('div');
-    joyZone.className = 'btc-joy-zone';
-    joyZone.setAttribute('data-touch-control', 'joystick');
-    var joyKnob = document.createElement('div');
-    joyKnob.className = 'btc-joy-knob';
-    joyZone.appendChild(joyKnob);
-    root.appendChild(joyZone);
+    // Invisible "Touch Anywhere" Floating Joystick (NO visible joystick circle!)
+    // Touching anywhere on the screen that is NOT a button/control sets that exact spot as the joystick center.
+    function isInteractiveTarget(target) {
+      if (!target || !target.closest) return false;
+      return Boolean(target.closest('button, a, input, select, textarea, label, [role="button"], .btc-btn, #blake-touch-toggle'));
+    }
 
     function setJoyDir(dir, on) {
       if (joyDirs[dir] === on) return;
@@ -262,20 +263,15 @@
     }
 
     function updateJoyFromClient(clientX, clientY) {
-      var r = joyZone.getBoundingClientRect();
-      var cx = r.left + r.width * 0.5;
-      var cy = r.top + r.height * 0.5;
-      var maxR = r.width * 0.36;
-      var dx = clientX - cx;
-      var dy = clientY - cy;
+      var dx = clientX - joyOriginX;
+      var dy = clientY - joyOriginY;
       var dist = Math.hypot(dx, dy);
-      if (dist > maxR && dist > 0) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
+      if (dist > JOY_MAX_R && dist > 0) {
+        dx = (dx / dist) * JOY_MAX_R;
+        dy = (dy / dist) * JOY_MAX_R;
       }
-      joyKnob.style.transform = 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0)';
-      var nx = maxR > 0 ? dx / maxR : 0;
-      var ny = maxR > 0 ? dy / maxR : 0;
+      var nx = JOY_MAX_R > 0 ? dx / JOY_MAX_R : 0;
+      var ny = JOY_MAX_R > 0 ? dy / JOY_MAX_R : 0;
       var dead = 0.24;
       setJoyDir('left', nx < -dead);
       setJoyDir('right', nx > dead);
@@ -285,39 +281,32 @@
 
     function resetJoy() {
       joyPointerId = null;
-      joyKnob.style.transform = 'translate3d(0,0,0)';
       setJoyDir('left', false);
       setJoyDir('right', false);
       setJoyDir('up', false);
       setJoyDir('down', false);
     }
 
-    joyZone.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
+    document.addEventListener('pointerdown', function (e) {
+      if (!visible) return;
+      if (joyPointerId !== null) return;
+      if (isInteractiveTarget(e.target)) return;
       joyPointerId = e.pointerId;
-      if (joyZone.setPointerCapture) {
-        try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
-      }
+      joyOriginX = e.clientX;
+      joyOriginY = e.clientY;
+    }, { passive: true });
+    document.addEventListener('pointermove', function (e) {
+      if (!visible || joyPointerId !== e.pointerId) return;
       updateJoyFromClient(e.clientX, e.clientY);
-    });
-    joyZone.addEventListener('pointermove', function (e) {
-      if (joyPointerId !== e.pointerId) return;
-      e.preventDefault();
-      updateJoyFromClient(e.clientX, e.clientY);
-    });
-    joyZone.addEventListener('pointerup', function (e) {
-      if (joyPointerId !== e.pointerId) return;
-      e.preventDefault();
-      resetJoy();
-    });
-    joyZone.addEventListener('pointercancel', function (e) {
+    }, { passive: true });
+    document.addEventListener('pointerup', function (e) {
       if (joyPointerId !== e.pointerId) return;
       resetJoy();
-    });
-    joyZone.addEventListener('lostpointercapture', function () {
+    }, { passive: true });
+    document.addEventListener('pointercancel', function (e) {
+      if (joyPointerId !== e.pointerId) return;
       resetJoy();
-    });
+    }, { passive: true });
 
     // Right action buttons
     var cluster = document.createElement('div');
@@ -404,6 +393,7 @@
       isVisible: function () { return visible; },
       setVisible: function (v) { visible = !!v; applyVisibility(); },
       getActiveKeys: function () { return Object.keys(activeKeys); },
+      getJoyOrigin: function () { return joyPointerId !== null ? { x: joyOriginX, y: joyOriginY } : null; },
       releaseAll: releaseAllKeys
     };
   }
