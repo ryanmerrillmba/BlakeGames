@@ -250,6 +250,7 @@ html, body {
 
 .btn-green { background: linear-gradient(180deg, #4ade80, #16a34a); }
 .btn-pink  { background: linear-gradient(180deg, #f472b6, #db2777); }
+.btn-cyan  { background: linear-gradient(180deg, #38bdf8, #0284c7); }
 
 /* D-Pad */
 #dpad {

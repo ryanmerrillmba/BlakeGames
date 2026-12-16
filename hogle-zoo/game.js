@@ -25,6 +25,9 @@
   const btnFunAction = document.getElementById("btn-fun-action");
   const funActionEmoji = document.getElementById("fun-action-emoji");
   const funActionLabel = document.getElementById("fun-action-label");
+  const btnFunAction2 = document.getElementById("btn-fun-action-2");
+  const funAction2Emoji = document.getElementById("fun-action-2-emoji");
+  const funAction2Label = document.getElementById("fun-action-2-label");
   const btnOpenBookFromPen = document.getElementById("btn-open-book-from-pen");
   const btnBook = document.getElementById("btn-book");
   const btnSound = document.getElementById("btn-sound");
@@ -616,8 +619,9 @@
       yaw: 0,
       walkPhase: 0,
       moving: false,
-      activity: null, // 'carousel' | 'slide' | 'waterslide' | 'train' | 'ferris' | 'trampoline' | 'swings' | 'coaster'
+      activity: null, // 'carousel' | 'slide' | 'waterslide_climb' | 'waterslide' | 'train' | 'ferris' | 'trampoline' | 'swings' | 'coaster'
       slideProgress: 0,
+      waterSlideChoice: 0, // 0 = Turquoise Slide, 1 = Yellow-Orange Slide
       balloonColor: null,
       hasIceCream: false,
       hasPopcorn: false,
@@ -896,9 +900,23 @@
     });
   }
 
+  function canExitCurrentRide() {
+    const act = state.player.activity;
+    if (!act) return true;
+    if (act === "trampoline") return true;
+    if (act === "carousel") return state.carouselStopped;
+    if (act === "swings") return state.swingsStopped;
+    if (act === "ferris") return state.ferrisAtBottom;
+    if (act === "coaster") return state.coasterAtStation;
+    if (act === "train") return state.trainAtStation;
+    return false;
+  }
+
   function updateActionDock() {
     const p = state.player;
-    // If player is on a ride/trampoline, show Hop Off button!
+    btnFunAction2.classList.add("hidden");
+
+    // If player is on a ride/trampoline, ONLY let them get off when it's time to get off (stopped at station/platform)!
     if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
       actionDock.classList.remove("hidden");
       const titles = {
@@ -910,15 +928,20 @@
         swings: ["🚀", "Flying on the Swings!"]
       };
       const [em, title] = titles[p.activity];
+      const canExit = canExitCurrentRide();
       dockEmoji.textContent = em;
       dockTitle.textContent = title;
-      dockSub.textContent = "Wheee! Press Hop Off or walk keys to jump off!";
+      dockSub.textContent = canExit
+        ? "✅ Ride stopped! You can safely get off now!"
+        : "🔒 Hold on! You can get off when the ride stops at the station!";
       btnFeed.classList.add("hidden");
       btnPet.classList.add("hidden");
       btnOpenBookFromPen.classList.add("hidden");
       btnFunAction.classList.remove("hidden");
-      funActionEmoji.textContent = "⬇️";
-      funActionLabel.textContent = "Hop Off";
+      btnFunAction.disabled = !canExit;
+      btnFunAction.style.opacity = canExit ? "1" : "0.55";
+      funActionEmoji.textContent = canExit ? "⬇️" : "🔒";
+      funActionLabel.textContent = canExit ? "Get Off Ride" : "Riding...";
       return;
     }
 
@@ -933,7 +956,6 @@
       btnOpenBookFromPen.classList.add("hidden");
       btnFunAction.classList.remove("hidden");
 
-      // Realistic Boarding: can ONLY board rides when the vehicle/ride is actually there & stopped!
       let canBoard = true;
       let waitMsg = "🎪 Welcome to the Fun Park! Try it out!";
       if (f.id === "train") {
@@ -951,6 +973,17 @@
       } else if (f.id === "swings") {
         canBoard = state.swingsStopped;
         waitMsg = canBoard ? "🚀 Swings are stopped for boarding! Hop in!" : "⏳ Wait for the Flying Swings to stop...";
+      } else if (f.id === "waterslide") {
+        waitMsg = "🌊 Climb the stairs and pick EITHER Water Slide!";
+        funActionEmoji.textContent = "🌊";
+        funActionLabel.textContent = "Climb → Blue Slide!";
+        btnFunAction.disabled = false;
+        btnFunAction.style.opacity = "1";
+        btnFunAction2.classList.remove("hidden");
+        funAction2Emoji.textContent = "🧡";
+        funAction2Label.textContent = "Climb → Yellow Slide!";
+        dockSub.textContent = waitMsg;
+        return;
       }
 
       dockSub.textContent = waitMsg;
@@ -997,10 +1030,14 @@
     }
   }
 
-  function doFunAction() {
+  function doFunAction(slideChoice = 0) {
     ensureAudio();
     const p = state.player;
     if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
+      if (!canExitCurrentRide()) {
+        showToast("🔒 Hold on! Wait until the ride stops to get off!");
+        return;
+      }
       p.activity = null;
       p.y = 0;
       p.x = Math.min(70, Math.max(-36, p.x));
@@ -1014,7 +1051,7 @@
     if (f.id === "carousel") {
       if (!state.carouselStopped) { showToast("⏳ Wait for the Merry-Go-Round to stop!"); return; }
       p.activity = "carousel";
-      state.carouselCycle = 4.2; // Start spinning right after you hop on!
+      state.carouselCycle = 4.2;
       state.carouselStopped = false;
       playWeddingFanfare();
       addPopup(f.x, 4.5, f.z, "🎠 WHEEE!", 1);
@@ -1038,11 +1075,13 @@
       addPopup(f.x, 8.0, f.z, "🎢 WHEEE!!", 2);
       showToast("🎢 Hold on tight!! Riding the Mega Roller Coaster!");
     } else if (f.id === "waterslide") {
-      p.activity = "waterslide";
+      // Climb up the wooden staircase first, then zoom down the chosen water slide!
+      p.activity = "waterslide_climb";
       p.slideProgress = 0;
-      playBabyFanfare();
-      addPopup(f.x, 7.6, f.z, "🌊 SPLASH!", 2);
-      showToast("🌊 Climbing up & zooming down the Giant Water Slide!");
+      p.waterSlideChoice = slideChoice;
+      playHappySound();
+      addPopup(58.4, 3.5, -17.5, "🪜 Climbing Stairs!", 1);
+      showToast(slideChoice === 0 ? "🌊 Climbing the stairs to the Blue Water Slide!" : "🧡 Climbing the stairs to the Yellow Water Slide!");
     } else if (f.id === "trampoline") {
       p.activity = "trampoline";
       playBabyFanfare();
@@ -1154,7 +1193,8 @@
 
   btnFeed.addEventListener("click", () => careForPen("feed"));
   btnPet.addEventListener("click", () => careForPen("pet"));
-  btnFunAction.addEventListener("click", doFunAction);
+  btnFunAction.addEventListener("click", () => doFunAction(0));
+  btnFunAction2.addEventListener("click", () => doFunAction(1));
 
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -2377,21 +2417,25 @@
   function update(dt) {
     state.time += dt;
 
-    // 1. Realistic Carousel Cycle (4s stopped for boarding, then 9s spin!)
+    // 1. Realistic Carousel Cycle (4s stopped for boarding/unloading, then 8s spin!)
     const prevCarouselStopped = state.carouselStopped;
-    state.carouselCycle = (state.carouselCycle + dt) % 13.0;
-    state.carouselStopped = state.carouselCycle < 4.0 && state.player.activity !== "carousel";
+    state.carouselCycle = (state.carouselCycle + dt) % 12.0;
+    state.carouselStopped = state.carouselCycle < 4.0;
     if (!state.carouselStopped) state.carouselAngle += dt * 0.9;
-    if (prevCarouselStopped !== state.carouselStopped && state.nearestFun?.id === "carousel") updateActionDock();
+    if (prevCarouselStopped !== state.carouselStopped && (state.nearestFun?.id === "carousel" || state.player.activity === "carousel")) {
+      updateActionDock();
+    }
 
-    // 2. Realistic Swings Cycle (4s stopped for boarding, then 9s spin!)
+    // 2. Realistic Swings Cycle (4s stopped for boarding/unloading, then 8s spin!)
     const prevSwingsStopped = state.swingsStopped;
-    state.swingsCycle = (state.swingsCycle + dt) % 13.0;
-    state.swingsStopped = state.swingsCycle < 4.0 && state.player.activity !== "swings";
+    state.swingsCycle = (state.swingsCycle + dt) % 12.0;
+    state.swingsStopped = state.swingsCycle < 4.0;
     if (!state.swingsStopped) state.swingsAngle += dt * 1.35;
-    if (prevSwingsStopped !== state.swingsStopped && state.nearestFun?.id === "swings") updateActionDock();
+    if (prevSwingsStopped !== state.swingsStopped && (state.nearestFun?.id === "swings" || state.player.activity === "swings")) {
+      updateActionDock();
+    }
 
-    // 3. Realistic Ferris Wheel (briefly pauses whenever a gondola reaches the bottom platform!)
+    // 3. Realistic Ferris Wheel (pauses whenever a gondola reaches the bottom platform!)
     if (state.ferrisCooldown > 0) state.ferrisCooldown = Math.max(0, state.ferrisCooldown - dt);
     const ferrisMod = ((state.ferrisAngle % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4);
     const gondolaAtBottom = ferrisMod < 0.08 || ferrisMod > Math.PI / 4 - 0.08;
@@ -2406,16 +2450,18 @@
         state.ferrisAtBottom = false;
         state.ferrisCooldown = 2.5;
       }
-    } else if (gondolaAtBottom && state.ferrisCooldown <= 0 && state.player.activity !== "ferris") {
-      state.ferrisStopTimer = 2.6;
+    } else if (gondolaAtBottom && state.ferrisCooldown <= 0) {
+      state.ferrisStopTimer = 3.2;
       state.ferrisAtBottom = true;
     } else {
       state.ferrisAtBottom = false;
       state.ferrisAngle += dt * 0.42;
     }
-    if (prevFerrisBottom !== state.ferrisAtBottom && state.nearestFun?.id === "ferris") updateActionDock();
+    if (prevFerrisBottom !== state.ferrisAtBottom && (state.nearestFun?.id === "ferris" || state.player.activity === "ferris")) {
+      updateActionDock();
+    }
 
-    // 4. Realistic Roller Coaster (stops at the boarding station t ≈ 0 for 4.5s so riders can board!)
+    // 4. Realistic Roller Coaster (stops at the boarding station t ≈ 0 for 4.5s for boarding/unloading!)
     if (state.coasterCooldown > 0) state.coasterCooldown = Math.max(0, state.coasterCooldown - dt);
     const prevCoasterStation = state.coasterAtStation;
     const coasterNearStation = state.coasterProgress < 0.025 || state.coasterProgress > 0.975;
@@ -2429,7 +2475,7 @@
         state.coasterAtStation = false;
         state.coasterCooldown = 5.0;
       }
-    } else if (coasterNearStation && state.coasterCooldown <= 0 && state.player.activity !== "coaster") {
+    } else if (coasterNearStation && state.coasterCooldown <= 0) {
       state.coasterStopTimer = 4.5;
       state.coasterAtStation = true;
       addPopup(69.2, 4.2, -42, "🎢 Coaster Stopped!", 1);
@@ -2437,9 +2483,11 @@
       state.coasterAtStation = false;
       state.coasterProgress = (state.coasterProgress + dt * 0.085) % 1;
     }
-    if (prevCoasterStation !== state.coasterAtStation && state.nearestFun?.id === "coaster") updateActionDock();
+    if (prevCoasterStation !== state.coasterAtStation && (state.nearestFun?.id === "coaster" || state.player.activity === "coaster")) {
+      updateActionDock();
+    }
 
-    // Connected Zoo Train stops at the Train Station (x ≈ 44, z ≈ 4.2) so people can hop on!
+    // 5. Connected Zoo Train stops at the Train Station (x ≈ 44, z ≈ 4.2) for boarding & unloading!
     if (state.trainCooldown > 0) state.trainCooldown = Math.max(0, state.trainCooldown - dt);
     const enginePt = getTrainPoint(state.trainProgress);
     const nearStation = Math.abs(enginePt.x - 44) < 1.6 && Math.abs(enginePt.z - 4.2) < 1.2;
@@ -2447,7 +2495,6 @@
 
     if (state.trainStopTimer > 0) {
       state.trainStopTimer -= dt;
-      // Keep stopped if player is waiting at the station!
       if (playerWaitingAtStation) state.trainStopTimer = Math.max(state.trainStopTimer, 1.0);
       state.trainAtStation = true;
       if (state.trainStopTimer <= 0) {
@@ -2455,7 +2502,7 @@
         state.trainCooldown = 8.0;
         updateActionDock();
       }
-    } else if (nearStation && state.trainCooldown <= 0 && state.player.activity !== "train") {
+    } else if (nearStation && state.trainCooldown <= 0) {
       state.trainStopTimer = 5.0;
       state.trainAtStation = true;
       playTone(440, 0.2, "triangle", 0.1, 0);
@@ -2477,12 +2524,15 @@
     if (state.keys["d"] || state.keys["arrowright"] || state.dpad.right) moveRight += 1;
 
     if (moveForward !== 0 || moveRight !== 0) {
+      // Can ONLY get off a ride when it is stopped at the station/loading platform!
       if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
-        p.activity = null;
-        p.y = 0;
-        updateActionDock();
+        if (canExitCurrentRide()) {
+          p.activity = null;
+          p.y = 0;
+          updateActionDock();
+        }
       }
-      if (p.activity !== "slide" && p.activity !== "waterslide") {
+      if (!p.activity) {
         const len = Math.hypot(moveForward, moveRight);
         moveForward /= len;
         moveRight /= len;
@@ -2527,11 +2577,27 @@
       p.z = cp.z;
       p.yaw = cp.yaw;
       p.moving = false;
+    } else if (p.activity === "waterslide_climb") {
+      // Climb step-by-step UP the wooden staircase on the side of the Water Slide Tower!
+      p.slideProgress += dt * 0.6;
+      const t = Math.min(1, p.slideProgress);
+      p.x = 58.4 + t * (p.waterSlideChoice === 0 ? 1.8 : 5.4);
+      p.z = -15.5 - t * 3.2;
+      p.y = 0.5 + t * 7.1;
+      p.yaw = Math.PI;
+      p.walkPhase += dt * 12;
+      p.moving = true;
+      if (p.slideProgress >= 1) {
+        p.activity = "waterslide";
+        p.slideProgress = 0;
+        playBabyFanfare();
+        addPopup(p.x, 8.2, p.z, "🌊 WHEEE!", 2);
+      }
     } else if (p.activity === "waterslide") {
       p.slideProgress += dt * 0.55;
       const t = Math.min(1, p.slideProgress);
       const wave = Math.sin(t * Math.PI) * 1.1;
-      p.x = 60.2 - wave;
+      p.x = p.waterSlideChoice === 0 ? 60.2 - wave : 63.8 + wave;
       p.z = -16.5 + t * 9.5;
       p.y = 7.4 - t * 6.8;
       p.yaw = 0;
@@ -2711,12 +2777,15 @@
         playCoinSound();
         addPopup(8.6, 3.6, 8.6, `🎟️ +${ticket} 🪙`, 1);
 
-        const isKid = state.visitors.length % 2 === 1;
+        const spawnMomAndKid = state.visitors.length % 2 === 0;
         const goFunFirst = state.visitors.length % 3 === 0;
         const funChoicesInit = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
         const initFun = funChoicesInit[idx % funChoicesInit.length];
-        state.visitors.push({
-          x: (Math.random() - 0.5) * 2.2,
+        const momHairStyles = ["long", "ponytail", "curly"];
+
+        // Grown-up (or Mom bringing her Kid!)
+        const parentVisitor = {
+          x: (Math.random() - 0.5) * 1.8,
           y: 0,
           z: 15.5,
           waypoints: goFunFirst ? buildSafePathToFun(0, 15.5, initFun) : buildSafePathToPen(0, 15.5, targetSp),
@@ -2726,24 +2795,60 @@
           activityTimer: 0,
           horseSlot: (idx % 3) + 1,
           ferrisSlot: (idx % 7) + 1,
-          isKid,
+          isKid: false,
+          mom: null,
           balloonColor: null,
           hasIceCream: false,
           hasPopcorn: false,
           stuffySpecies: null,
-          stopsLeft: 1,
-          funStopsLeft: 3, // Stay at the Fun Zone for 3 fun activities!
+          stopsLeft: 2,
+          funStopsLeft: 5, // Moms & Kids stay MUCH longer at the Fun Park!
           leaving: false,
           yaw: Math.PI,
           walkPhase: 0,
           moving: true,
-          bowRole: idx % 2 === 0 ? "boy" : "girl",
+          bowRole: spawnMomAndKid ? "girl" : (idx % 2 === 0 ? "boy" : "girl"),
           shirt: shirts[idx % shirts.length],
-          hairStyle: hairStyles[idx % hairStyles.length],
+          hairStyle: spawnMomAndKid ? momHairStyles[idx % momHairStyles.length] : hairStyles[idx % hairStyles.length],
           hairColor: hairColors[(idx * 2) % hairColors.length],
           skin: skins[idx % skins.length],
-          viewTimer: 3.5 + Math.random() * 2.5
-        });
+          viewTimer: 5.5 + Math.random() * 3.0
+        };
+        state.visitors.push(parentVisitor);
+
+        // Every Kid ALWAYS comes with their Mom, who takes them to the animals & Fun Zone!
+        if (spawnMomAndKid && state.visitors.length < maxVisitors + 4) {
+          state.visitors.push({
+            x: parentVisitor.x + 1.0,
+            y: 0,
+            z: 16.2,
+            waypoints: [],
+            targetSp: null,
+            targetFun: null,
+            activity: null,
+            activityTimer: 0,
+            horseSlot: ((idx + 1) % 3) + 1,
+            ferrisSlot: ((idx + 1) % 7) + 1,
+            isKid: true,
+            mom: parentVisitor,
+            balloonColor: null,
+            hasIceCream: false,
+            hasPopcorn: false,
+            stuffySpecies: null,
+            stopsLeft: 0,
+            funStopsLeft: 0,
+            leaving: false,
+            yaw: Math.PI,
+            walkPhase: 0,
+            moving: true,
+            bowRole: (idx + 1) % 2 === 0 ? "boy" : "girl",
+            shirt: shirts[(idx + 2) % shirts.length],
+            hairStyle: hairStyles[(idx + 1) % hairStyles.length],
+            hairColor: parentVisitor.hairColor,
+            skin: parentVisitor.skin,
+            viewTimer: 0
+          });
+        }
         updateHUD();
       }
     }
@@ -2762,9 +2867,93 @@
       }
     }
 
-    // Move Visitors & Kids strictly on walkways + Fun Zone activities (NEVER inside any pen or hitting wall!)
+    // Move Visitors, Moms & Kids strictly on walkways + Fun Zone activities (NEVER inside any pen or hitting wall!)
     for (let i = state.visitors.length - 1; i >= 0; i--) {
       const v = state.visitors[i];
+
+      // Kids ALWAYS stay with their Mom and do rides/stands right alongside Mom!
+      if (v.isKid && v.mom) {
+        if (!state.visitors.includes(v.mom)) {
+          state.visitors.splice(i, 1);
+          updateHUD();
+          continue;
+        }
+        const m = v.mom;
+        // Share treats & rides with Mom!
+        if (m.balloonColor && !v.balloonColor) v.balloonColor = m.balloonColor;
+        if (m.hasIceCream) v.hasIceCream = true;
+        if (m.hasPopcorn) v.hasPopcorn = true;
+        if (m.stuffySpecies && !v.stuffySpecies) v.stuffySpecies = m.stuffySpecies;
+
+        if (m.activity === "carousel") {
+          const ang = state.carouselAngle + (v.horseSlot * Math.PI) / 2;
+          v.x = 41 + Math.cos(ang) * 2.2;
+          v.z = -9 + Math.sin(ang) * 2.2;
+          v.y = 1.65 + Math.sin(state.time * 3.5 + v.horseSlot) * 0.22;
+          v.yaw = -ang;
+          v.moving = false;
+        } else if (m.activity === "ferris") {
+          const ang = state.ferrisAngle + (m.ferrisSlot * Math.PI) / 4;
+          v.x = 50 + 0.45;
+          v.y = 8.4 + Math.sin(ang) * 6.2 - 0.65;
+          v.z = -30 + Math.cos(ang) * 6.2;
+          v.yaw = -Math.PI / 2;
+          v.moving = false;
+        } else if (m.activity === "coaster") {
+          const cp = getCoasterPoint((state.coasterProgress - 0.048 + 1) % 1);
+          v.x = cp.x;
+          v.y = cp.y + 0.72;
+          v.z = cp.z;
+          v.yaw = cp.yaw;
+          v.moving = false;
+        } else if (m.activity === "waterslide") {
+          // Kid zooms down the Turquoise Water Slide right next to Mom on the Yellow Slide!
+          const t = Math.min(1, 1 - m.activityTimer / 2.0);
+          const wave = Math.sin(t * Math.PI) * 1.1;
+          v.x = 60.2 - wave;
+          v.z = -16.5 + t * 9.5;
+          v.y = 7.4 - t * 6.8;
+          v.yaw = 0;
+          v.moving = false;
+        } else if (m.activity === "trampoline") {
+          v.x = 49.4;
+          v.z = -9;
+          v.y = 0.65 + Math.abs(Math.sin(state.time * 5.2 + 1.2)) * 3.2;
+          v.moving = false;
+        } else if (m.activity === "swings") {
+          const ang = state.swingsAngle + (v.horseSlot * Math.PI) / 3;
+          const swingOut = state.swingsStopped ? 2.1 : 3.0;
+          v.x = 50 + Math.cos(ang) * swingOut;
+          v.z = -43 + Math.sin(ang) * swingOut;
+          v.y = state.swingsStopped ? 1.4 : 2.8;
+          v.yaw = -ang;
+          v.moving = false;
+        } else {
+          // Walk right beside Mom!
+          const tx = m.x + 1.0;
+          const tz = m.z + 0.65;
+          const dx = tx - v.x;
+          const dz = tz - v.z;
+          const dist = Math.hypot(dx, dz);
+          v.y = 0;
+          if (dist > 0.3) {
+            const step = Math.min(dist, 4.4 * dt);
+            const nx = v.x + (dx / dist) * step;
+            const nz = v.z + (dz / dist) * step;
+            if (!isInsideAnyPen(nx, nz, 0.7)) {
+              v.x = nx;
+              v.z = nz;
+            }
+            v.yaw = Math.atan2(dx, dz);
+            v.walkPhase += dt * 9;
+            v.moving = true;
+          } else {
+            v.yaw = m.yaw;
+            v.moving = false;
+          }
+        }
+        continue;
+      }
 
       if (v.activity === "carousel") {
         v.activityTimer -= dt;

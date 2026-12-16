@@ -153,24 +153,39 @@ test.describe('Hogle Zoo 3D', () => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 41;
       state.player.z = -9;
+      state.carouselCycle = 1.0;
+      state.carouselStopped = true;
     });
-    await expect(page.locator('#btn-fun-action')).toBeVisible();
+    await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('carousel');
 
-    // Hop off Carousel
+    // Cannot get off Carousel while spinning; CAN get off once it stops!
+    await expect(page.locator('#btn-fun-action')).toBeDisabled();
+    await page.evaluate(() => {
+      window.__HOGLE_ZOO__.state.carouselCycle = 1.0;
+      window.__HOGLE_ZOO__.state.carouselStopped = true;
+    });
+    await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBeNull();
 
-    // Ride the Giant Ferris Wheel
+    // Ride the Giant Ferris Wheel & get off when gondola stops at bottom
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 50;
       state.player.z = -30;
+      state.ferrisAtBottom = true;
+      state.ferrisStopTimer = 3.0;
     });
-    await expect(page.locator('#btn-fun-action')).toBeVisible();
+    await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('ferris');
+    await page.evaluate(() => {
+      window.__HOGLE_ZOO__.state.ferrisAtBottom = true;
+      window.__HOGLE_ZOO__.state.ferrisStopTimer = 3.0;
+    });
+    await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
 
     // Ride the Mega Roller Coaster when stopped at the loading station
@@ -184,16 +199,25 @@ test.describe('Hogle Zoo 3D', () => {
     await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('coaster');
+    await page.evaluate(() => {
+      window.__HOGLE_ZOO__.state.coasterAtStation = true;
+      window.__HOGLE_ZOO__.state.coasterStopTimer = 4.0;
+    });
+    await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
 
-    // Ride the Giant Water Slide
+    // Choose EITHER Water Slide (Yellow Slide via 2nd button) and climb stairs first!
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 62;
       state.player.z = -12;
     });
-    await page.locator('#btn-fun-action').click();
-    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('waterslide');
+    await expect(page.locator('#btn-fun-action-2')).toBeVisible();
+    await page.locator('#btn-fun-action-2').click();
+    expect(await page.evaluate(() => ({
+      activity: window.__HOGLE_ZOO__.state.player.activity,
+      choice: window.__HOGLE_ZOO__.state.player.waterSlideChoice,
+    }))).toEqual({ activity: 'waterslide_climb', choice: 1 });
     await page.evaluate(() => { window.__HOGLE_ZOO__.state.player.activity = null; });
 
     // Get visible Popcorn bucket at Popcorn Stand
