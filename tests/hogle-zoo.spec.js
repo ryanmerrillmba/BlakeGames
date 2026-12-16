@@ -151,7 +151,7 @@ test.describe('Hogle Zoo 3D', () => {
     // Move to Carousel in Fun Zone and ride it
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
-      state.player.x = 44;
+      state.player.x = 42;
       state.player.z = -9;
     });
     await expect(page.locator('#btn-fun-action')).toBeVisible();
@@ -161,6 +161,17 @@ test.describe('Hogle Zoo 3D', () => {
     // Hop off Carousel
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBeNull();
+
+    // Ride the Giant Animal Ferris Wheel
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 50;
+      state.player.z = -27;
+    });
+    await expect(page.locator('#btn-fun-action')).toBeVisible();
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('ferris');
+    await page.locator('#btn-fun-action').click();
 
     // Grab a Balloon at the Balloon Stand
     await page.evaluate(() => {
@@ -183,7 +194,7 @@ test.describe('Hogle Zoo 3D', () => {
     // Go down the Giant Slide
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
-      state.player.x = 44;
+      state.player.x = 41;
       state.player.z = -22;
     });
     await page.locator('#btn-fun-action').click();

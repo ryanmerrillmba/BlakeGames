@@ -582,14 +582,15 @@
   }));
 
   // Dedicated 🎪 FUN ZONE Attractions (all in one big festive plaza on the East side!)
-  const FUN_ZONE = { x: 44, z: -17, w: 18, d: 34 };
+  const FUN_ZONE = { x: 45, z: -18, w: 20, d: 38 };
   const FUN_ATTRACTIONS = [
-    { id: "carousel", name: "Spinning Carousel", emoji: "🎠", action: "Ride Carousel!", x: 44, z: -9, r: 5.5 },
-    { id: "slide", name: "Giant Slide", emoji: "🛝", action: "Go Down Slide!", x: 44, z: -22, r: 4.8 },
+    { id: "carousel", name: "Spinning Carousel", emoji: "🎠", action: "Ride Carousel!", x: 42, z: -9, r: 5.5 },
+    { id: "ferris", name: "Giant Animal Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -27, r: 6.5 },
+    { id: "slide", name: "Giant Slide", emoji: "🛝", action: "Go Down Slide!", x: 41, z: -22, r: 4.8 },
     { id: "balloons", name: "Balloon Stand", emoji: "🎈", action: "Get a Balloon!", x: 39, z: -15.5, r: 4.0 },
     { id: "icecream", name: "Ice Cream Stand", emoji: "🍦", action: "Get Ice Cream!", x: 49, z: -15.5, r: 4.0 },
-    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 44, z: -30, r: 4.8 },
-    { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: -2, r: 5.0 }
+    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -31, r: 4.8 },
+    { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: 1.8, r: 5.5 }
   ];
 
   // Game State
@@ -624,7 +625,11 @@
     nearestFun: null,
     visitorSpawnTimer: 1.8,
     trainProgress: 0,
+    trainStopTimer: 0,
+    trainAtStation: false,
+    trainCooldown: 0,
     carouselAngle: 0,
+    ferrisAngle: 0,
     time: 0
   };
 
@@ -873,11 +878,14 @@
 
   function updateActionDock() {
     const p = state.player;
-    // If player is riding Carousel or Train, show Hop Off button!
-    if (p.activity === "carousel" || p.activity === "train") {
+    // If player is riding Carousel, Ferris Wheel, or Train, show Hop Off button!
+    if (p.activity === "carousel" || p.activity === "train" || p.activity === "ferris") {
       actionDock.classList.remove("hidden");
-      dockEmoji.textContent = p.activity === "carousel" ? "🎠" : "🚂";
-      dockTitle.textContent = p.activity === "carousel" ? "Riding the Carousel!" : "Riding the Zoo Train!";
+      dockEmoji.textContent = p.activity === "carousel" ? "🎠" : p.activity === "ferris" ? "🎡" : "🚂";
+      dockTitle.textContent =
+        p.activity === "carousel" ? "Riding the Carousel!" :
+        p.activity === "ferris" ? "Riding the Giant Animal Ferris Wheel!" :
+        "Riding the Zoo Train!";
       dockSub.textContent = "Wheee! Press Hop Off or walk keys to jump off!";
       btnFeed.classList.add("hidden");
       btnPet.classList.add("hidden");
@@ -894,7 +902,10 @@
       actionDock.classList.remove("hidden");
       dockEmoji.textContent = f.emoji;
       dockTitle.textContent = f.name;
-      dockSub.textContent = "🎪 Welcome to the Fun Zone! Try it out!";
+      dockSub.textContent =
+        f.id === "train"
+          ? (state.trainAtStation ? "🚂 Train is STOPPED at the station! Hop on!" : "🚂 Waiting for the Zoo Train to stop here — or hop on!")
+          : "🎪 Welcome to the Fun Zone! Try it out!";
       btnFeed.classList.add("hidden");
       btnPet.classList.add("hidden");
       btnOpenBookFromPen.classList.add("hidden");
@@ -940,10 +951,10 @@
   function doFunAction() {
     ensureAudio();
     const p = state.player;
-    if (p.activity === "carousel" || p.activity === "train") {
+    if (p.activity === "carousel" || p.activity === "train" || p.activity === "ferris") {
       p.activity = null;
       p.y = 0;
-      p.x = Math.min(52, Math.max(-36, p.x));
+      p.x = Math.min(53, Math.max(-36, p.x));
       p.z = Math.min(16, Math.max(-84, p.z));
       playHappySound();
       updateActionDock();
@@ -956,6 +967,11 @@
       playWeddingFanfare();
       addPopup(f.x, 4.5, f.z, "🎠 WHEEE!", 1);
       showToast("🎠 You're riding the Spinning Carousel!");
+    } else if (f.id === "ferris") {
+      p.activity = "ferris";
+      playWeddingFanfare();
+      addPopup(f.x, 12.0, f.z, "🎡 SO HIGH!", 1);
+      showToast("🎡 Riding the Giant Animal Ferris Wheel!");
     } else if (f.id === "slide") {
       p.activity = "slide";
       p.slideProgress = 0;
@@ -979,9 +995,12 @@
       showToast("⛲ Splash! Make a wish!");
     } else if (f.id === "train") {
       p.activity = "train";
+      state.trainStopTimer = 0;
+      state.trainAtStation = false;
+      state.trainCooldown = 6;
       playBabyFanfare();
       addPopup(p.x, 3.5, p.z, "🚂 CHOO CHOO!", 1);
-      showToast("🚂 Riding the Zoo Express Train around the whole zoo!");
+      showToast("🚂 All aboard! Riding the Zoo Express Train!");
     }
     updateActionDock();
   }
@@ -1716,8 +1735,8 @@
     drawWorldBox(35.2, 2.5, -13.5, 0.7, 5.0, 0.7, [0.22, 0.68, 0.98]);
     drawWorldBox(35.2, 5.1, -16.5, 0.9, 1.0, 7.2, [1.0, 0.82, 0.18]);
 
-    // 1. Spinning 3D Carousel (x = 44, z = -9)
-    const cx = 44, cz = -9;
+    // 1. Spinning 3D Carousel (x = 42, z = -9)
+    const cx = 42, cz = -9;
     drawWorldBox(cx, 0.2, cz, 5.2, 0.4, 5.2, [0.96, 0.85, 0.32]);
     drawWorldBox(cx, 2.2, cz, 0.55, 3.8, 0.55, [1.0, 0.78, 0.16]);
     drawWorldBox(cx, 4.3, cz, 5.8, 0.5, 5.8, [0.92, 0.24, 0.28], state.carouselAngle);
@@ -1733,15 +1752,61 @@
       drawWorldBox(hx, 1.35 + bob, hz, 0.52, 0.58, 1.0, horseCols[i], -ang);
     }
 
-    // 2. Giant 3D Playground Slide (x = 44, z = -22)
-    const sx = 44, sz = -22;
+    // 2. GIANT 3D ANIMAL FERRIS WHEEL (x = 50, z = -27, radius 6.2, towering 15 units tall!)
+    const wx = 50, wy = 8.2, wz = -27, wRad = 6.2;
+    // Sturdy A-frame support legs on left & right sides
+    [-1.4, 1.4].forEach((ox) => {
+      let legF = mat4Translate(mat4Identity(), wx + ox, 4.2, wz + 1.8);
+      legF = mat4RotateX(legF, -0.22);
+      drawBox(mat4Scale(legF, 0.45, 8.8, 0.45), [0.92, 0.24, 0.32]);
+      let legB = mat4Translate(mat4Identity(), wx + ox, 4.2, wz - 1.8);
+      legB = mat4RotateX(legB, 0.22);
+      drawBox(mat4Scale(legB, 0.45, 8.8, 0.45), [0.92, 0.24, 0.32]);
+    });
+    // Central Axle & Golden Hub
+    drawWorldBox(wx, wy, wz, 3.6, 0.7, 0.7, [1.0, 0.82, 0.18]);
+    // 8 Rotating Spokes + Colorful Gondolas + Cute Static Statue Animals inside!
+    const gondolaCols = [
+      [0.98, 0.36, 0.42], [0.24, 0.68, 0.98], [0.98, 0.78, 0.18], [0.58, 0.38, 0.96],
+      [0.24, 0.8, 0.52], [0.98, 0.52, 0.22], [0.96, 0.42, 0.74], [0.22, 0.78, 0.88]
+    ];
+    const statueAnimals = ["giraffe", "lion", "highlandcow", "panda", "penguin", "gorilla", "elephant", "monkey"];
+    for (let i = 0; i < 8; i++) {
+      const ang = state.ferrisAngle + (i * Math.PI) / 4;
+      const gy = wy + Math.sin(ang) * wRad;
+      const gz = wz + Math.cos(ang) * wRad;
+      // Spoke beam from hub to gondola
+      let spk = mat4Translate(mat4Identity(), wx, wy + Math.sin(ang) * (wRad * 0.5), wz + Math.cos(ang) * (wRad * 0.5));
+      spk = mat4RotateX(spk, -ang);
+      drawBox(mat4Scale(spk, 0.22, 0.22, wRad), [0.98, 0.94, 0.82]);
+      // Upright Gondola Basket
+      drawWorldBox(wx, gy - 0.65, gz, 1.9, 0.95, 1.5, gondolaCols[i]);
+      drawWorldBox(wx, gy + 0.35, gz, 2.0, 0.18, 1.6, [0.98, 0.98, 0.98]);
+      // Cute Static Statue Animal sitting happily inside the gondola (does not walk/move on its own!)
+      drawAnimal3D({
+        speciesId: statueAnimals[i],
+        role: i % 2 === 0 ? "boy" : "girl",
+        growth: 0.42,
+        realScale: 1.0,
+        isBird: false,
+        x: wx,
+        y: gy - 0.45,
+        z: gz,
+        yaw: -Math.PI / 2,
+        walkPhase: 0,
+        bounce: 0
+      });
+    }
+
+    // 3. Giant 3D Playground Slide (x = 41, z = -22)
+    const sx = 41, sz = -22;
     drawWorldBox(sx - 1.2, 1.5, sz, 1.4, 3.0, 1.4, [0.96, 0.76, 0.18]);
     drawWorldBox(sx - 1.2, 3.2, sz, 1.8, 0.5, 1.8, [0.92, 0.26, 0.28]);
     let slideMat = mat4Translate(mat4Identity(), sx + 0.8, 1.35, sz);
     slideMat = mat4RotateZ(slideMat, -0.62);
     drawBox(mat4Scale(slideMat, 3.4, 0.2, 1.1), [0.2, 0.68, 0.96]);
 
-    // 3. Floating 3D Balloon Stand (x = 39, z = -15.5)
+    // 4. Floating 3D Balloon Stand (x = 39, z = -15.5)
     const bx = 39, bz = -15.5;
     drawWorldBox(bx, 0.65, bz, 1.6, 1.3, 1.2, [0.96, 0.58, 0.16]);
     const bCols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
@@ -1751,14 +1816,14 @@
       drawWorldBox(bx - 0.6 + i * 0.4, 1.9, bz, 0.05, 1.2, 0.05, [0.96, 0.96, 0.96]);
     });
 
-    // 4. Ice Cream Stand (x = 49, z = -15.5)
+    // 5. Ice Cream Stand (x = 49, z = -15.5)
     const ix = 49, iz = -15.5;
     drawWorldBox(ix, 0.65, iz, 1.8, 1.2, 1.2, [0.98, 0.94, 0.96]);
     drawWorldBox(ix, 2.3, iz, 2.4, 0.38, 1.6, [0.96, 0.42, 0.68]);
     drawWorldBox(ix, 1.5, iz, 0.16, 1.4, 0.16, [0.9, 0.9, 0.9]);
 
-    // 5. Sparkling 3D Splash Fountain (x = 44, z = -30)
-    const fx = 44, fz = -30;
+    // 6. Sparkling 3D Splash Fountain (x = 41, z = -31)
+    const fx = 41, fz = -31;
     drawWorldBox(fx, 0.35, fz, 4.2, 0.7, 4.2, [0.82, 0.84, 0.88]);
     drawWorldBox(fx, 0.65, fz, 3.4, 0.25, 3.4, [0.22, 0.74, 0.98]);
     drawWorldBox(fx, 1.4, fz, 0.7, 1.6, 0.7, [0.84, 0.86, 0.9]);
@@ -1768,20 +1833,29 @@
       drawWorldBox(fx + Math.cos(ang) * 0.55, dropY, fz + Math.sin(ang) * 0.55, 0.28, 0.28, 0.28, [0.58, 0.9, 1.0]);
     }
 
-    // 6. Zoo Train Station Platform at Fun Zone entrance (x = 44, z = -2)
-    drawWorldBox(44, 0.2, -2, 5.2, 0.4, 2.4, [0.64, 0.42, 0.22]);
-    drawWorldBox(44, 2.8, -2, 5.4, 0.35, 2.6, [0.9, 0.22, 0.26]);
-    drawWorldBox(41.8, 1.5, -2, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
-    drawWorldBox(46.2, 1.5, -2, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+    // 7. Zoo Train Station Platform right next to the track (x = 44, z = 1.8)
+    drawWorldBox(44, 0.2, 1.8, 6.0, 0.4, 2.4, [0.64, 0.42, 0.22]);
+    drawWorldBox(44, 2.9, 1.8, 6.2, 0.35, 2.6, [0.9, 0.22, 0.26]);
+    drawWorldBox(41.4, 1.5, 1.8, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+    drawWorldBox(46.6, 1.5, 1.8, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
 
-    // 7. Chugging 3D Zoo Train looping around the entire Zoo + Fun Zone!
-    const cars = [0, -0.02, -0.04];
+    // 8. CONNECTED 3D Zoo Train with metal coupling bars between every car!
+    const cars = [0, -0.013, -0.026];
     const carCols = [[0.9, 0.2, 0.22], [0.22, 0.62, 0.95], [0.98, 0.78, 0.18]];
-    cars.forEach((off, idx) => {
-      const pt = getTrainPoint(state.trainProgress + off);
-      drawWorldBox(pt.x, 1.05, pt.z, 1.8, 1.5, 3.0, carCols[idx], pt.yaw);
+    const pts = cars.map((off) => getTrainPoint(state.trainProgress + off));
+    pts.forEach((pt, idx) => {
+      drawWorldBox(pt.x, 1.05, pt.z, 1.8, 1.5, 3.2, carCols[idx], pt.yaw);
       if (idx === 0) {
         drawWorldBox(pt.x, 2.0, pt.z, 0.65, 0.9, 0.65, [0.16, 0.16, 0.18], pt.yaw);
+      }
+      // Solid dark-metal connector bar hooking Car idx to Car idx+1!
+      if (idx < pts.length - 1) {
+        const next = pts[idx + 1];
+        const mx = (pt.x + next.x) * 0.5;
+        const mz = (pt.z + next.z) * 0.5;
+        const dist = Math.hypot(pt.x - next.x, pt.z - next.z);
+        const linkYaw = Math.atan2(pt.x - next.x, pt.z - next.z);
+        drawWorldBox(mx, 0.68, mz, 0.36, 0.24, Math.max(0.8, dist), [0.18, 0.18, 0.22], linkYaw);
       }
     });
   }
@@ -1954,9 +2028,24 @@
 
   function buildExitPath(fromX, fromZ) {
     const pts = [];
-    if (Math.abs(fromX) > 2.0 && fromZ < 4.5) {
-      pts.push({ x: 0, z: fromZ });
+    // Always route cleanly via safe walkways to center avenue x=0, then straight through the entrance gate!
+    // Never hits the front stone wall or any animal fence!
+    if (fromX > 34) {
+      pts.push({ x: 35.5, z: -16.5 });
+      pts.push({ x: 0, z: -16.5 });
+    } else if (Math.abs(fromX) > 2.0) {
+      const safeRoads = [0.5, -16.5, -33.5, -50.5, -67.5, -84.5];
+      let nearestRoad = safeRoads[0];
+      let best = 999;
+      safeRoads.forEach((rz) => {
+        const d = Math.abs(fromZ - rz);
+        if (d < best) { best = d; nearestRoad = rz; }
+      });
+      pts.push({ x: fromX, z: nearestRoad });
+      pts.push({ x: 0, z: nearestRoad });
     }
+    pts.push({ x: 0, z: 4.0 });
+    pts.push({ x: 0, z: 8.5 });
     pts.push({ x: 0, z: 16.5 });
     return pts;
   }
@@ -1967,7 +2056,35 @@
   function update(dt) {
     state.time += dt;
     state.carouselAngle += dt * 0.9;
-    state.trainProgress = (state.trainProgress + dt * 0.025) % 1;
+    state.ferrisAngle += dt * 0.42;
+
+    // Connected Zoo Train stops at the Train Station (x ≈ 44, z ≈ 4.2) so people can hop on!
+    if (state.trainCooldown > 0) state.trainCooldown = Math.max(0, state.trainCooldown - dt);
+    const enginePt = getTrainPoint(state.trainProgress);
+    const nearStation = Math.abs(enginePt.x - 44) < 1.6 && Math.abs(enginePt.z - 4.2) < 1.2;
+    const playerWaitingAtStation = state.nearestFun && state.nearestFun.id === "train" && state.player.activity !== "train";
+
+    if (state.trainStopTimer > 0) {
+      state.trainStopTimer -= dt;
+      // Keep stopped if player is waiting at the station!
+      if (playerWaitingAtStation) state.trainStopTimer = Math.max(state.trainStopTimer, 1.0);
+      state.trainAtStation = true;
+      if (state.trainStopTimer <= 0) {
+        state.trainAtStation = false;
+        state.trainCooldown = 8.0;
+        updateActionDock();
+      }
+    } else if (nearStation && state.trainCooldown <= 0 && state.player.activity !== "train") {
+      state.trainStopTimer = 5.0;
+      state.trainAtStation = true;
+      playTone(440, 0.2, "triangle", 0.1, 0);
+      playTone(554, 0.25, "triangle", 0.1, 0.18);
+      addPopup(44, 3.6, 3.0, "🚂 Train Stopped!", 1);
+      updateActionDock();
+    } else {
+      state.trainAtStation = false;
+      state.trainProgress = (state.trainProgress + dt * 0.024) % 1;
+    }
 
     const p = state.player;
     let moveForward = 0;
@@ -1979,8 +2096,8 @@
     if (state.keys["d"] || state.keys["arrowright"] || state.dpad.right) moveRight += 1;
 
     if (moveForward !== 0 || moveRight !== 0) {
-      // Pressing walk keys hops off Carousel or Train!
-      if (p.activity === "carousel" || p.activity === "train") {
+      // Pressing walk keys hops off Carousel, Ferris Wheel, or Train!
+      if (p.activity === "carousel" || p.activity === "train" || p.activity === "ferris") {
         p.activity = null;
         p.y = 0;
         updateActionDock();
@@ -2011,13 +2128,20 @@
     // Active Player Fun Zone Rides!
     if (p.activity === "carousel") {
       const ang = state.carouselAngle;
-      p.x = 44 + Math.cos(ang) * 2.0;
+      p.x = 42 + Math.cos(ang) * 2.0;
       p.z = -9 + Math.sin(ang) * 2.0;
       p.y = 1.45 + Math.sin(state.time * 4) * 0.25;
       p.yaw = -ang;
       p.moving = false;
+    } else if (p.activity === "ferris") {
+      const ang = state.ferrisAngle;
+      p.x = 50;
+      p.y = 8.2 + Math.sin(ang) * 6.2 - 0.65;
+      p.z = -27 + Math.cos(ang) * 6.2;
+      p.yaw = -Math.PI / 2;
+      p.moving = false;
     } else if (p.activity === "train") {
-      const pt = getTrainPoint(state.trainProgress - 0.02);
+      const pt = getTrainPoint(state.trainProgress - 0.013);
       p.x = pt.x;
       p.z = pt.z;
       p.y = 1.45;
@@ -2026,7 +2150,7 @@
     } else if (p.activity === "slide") {
       p.slideProgress += dt * 0.95;
       const t = Math.min(1, p.slideProgress);
-      p.x = 43.0 + t * 3.2;
+      p.x = 40.0 + t * 3.2;
       p.z = -22;
       p.y = (1 - t) * 2.7;
       p.yaw = Math.PI / 2;
@@ -2172,20 +2296,25 @@
         addPopup(8.6, 3.6, 8.6, `🎟️ +${ticket} 🪙`, 1);
 
         const isKid = state.visitors.length % 2 === 1;
+        const goFunFirst = state.visitors.length % 3 === 0;
+        const funChoicesInit = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
+        const initFun = funChoicesInit[idx % funChoicesInit.length];
         state.visitors.push({
           x: (Math.random() - 0.5) * 2.2,
           y: 0,
           z: 15.5,
-          waypoints: buildSafePathToPen(0, 15.5, targetSp),
-          targetSp,
-          targetFun: null,
+          waypoints: goFunFirst ? buildSafePathToFun(0, 15.5, initFun) : buildSafePathToPen(0, 15.5, targetSp),
+          targetSp: goFunFirst ? null : targetSp,
+          targetFun: goFunFirst ? initFun : null,
           activity: null,
           activityTimer: 0,
           horseSlot: (idx % 3) + 1,
+          ferrisSlot: (idx % 7) + 1,
           isKid,
           balloonColor: null,
           hasIceCream: false,
-          stopsLeft: 2,
+          stopsLeft: 1,
+          funStopsLeft: 3, // Stay at the Fun Zone for 3 fun activities!
           leaving: false,
           yaw: Math.PI,
           walkPhase: 0,
@@ -2201,15 +2330,28 @@
       }
     }
 
-    // Move Visitors & Kids strictly on walkways + Fun Zone activities (NEVER inside any pen!)
+    function sendVisitorToNextFunOrExit(v) {
+      if (v.funStopsLeft > 0) {
+        v.funStopsLeft -= 1;
+        const funChoices = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
+        const pickFun = funChoices[Math.floor(Math.random() * funChoices.length)];
+        v.targetSp = null;
+        v.targetFun = pickFun;
+        v.waypoints = buildSafePathToFun(v.x, v.z, pickFun);
+      } else {
+        v.leaving = true;
+        v.waypoints = buildExitPath(v.x, v.z);
+      }
+    }
+
+    // Move Visitors & Kids strictly on walkways + Fun Zone activities (NEVER inside any pen or hitting wall!)
     for (let i = state.visitors.length - 1; i >= 0; i--) {
       const v = state.visitors[i];
 
-      // Visitor/Kid actively riding Carousel or going down the Slide!
       if (v.activity === "carousel") {
         v.activityTimer -= dt;
         const ang = state.carouselAngle + (v.horseSlot * Math.PI) / 2;
-        v.x = 44 + Math.cos(ang) * 2.0;
+        v.x = 42 + Math.cos(ang) * 2.0;
         v.z = -9 + Math.sin(ang) * 2.0;
         v.y = 1.45 + Math.sin(state.time * 4 + v.horseSlot) * 0.25;
         v.yaw = -ang;
@@ -2217,17 +2359,33 @@
         if (v.activityTimer <= 0) {
           v.activity = null;
           v.y = 0;
-          v.x = 41;
+          v.x = 39;
           v.z = -12;
           addPopup(v.x, 2.5, v.z, "🎠", 1);
-          v.leaving = true;
-          v.waypoints = buildExitPath(v.x, v.z);
+          sendVisitorToNextFunOrExit(v);
+        }
+        continue;
+      } else if (v.activity === "ferris") {
+        v.activityTimer -= dt;
+        const ang = state.ferrisAngle + (v.ferrisSlot * Math.PI) / 4;
+        v.x = 50;
+        v.y = 8.2 + Math.sin(ang) * 6.2 - 0.65;
+        v.z = -27 + Math.cos(ang) * 6.2;
+        v.yaw = -Math.PI / 2;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          v.x = 46;
+          v.z = -24;
+          addPopup(v.x, 2.5, v.z, "🎡", 1);
+          sendVisitorToNextFunOrExit(v);
         }
         continue;
       } else if (v.activity === "slide") {
         v.activityTimer -= dt;
-        const t = Math.min(1, 1 - v.activityTimer / 1.4);
-        v.x = 43.0 + t * 3.2;
+        const t = Math.min(1, 1 - v.activityTimer / 1.5);
+        v.x = 40.0 + t * 3.2;
         v.z = -22;
         v.y = (1 - t) * 2.7;
         v.yaw = Math.PI / 2;
@@ -2236,8 +2394,7 @@
           v.activity = null;
           v.y = 0;
           addPopup(v.x, 2.4, v.z, "🛝 WHEEE!", 1);
-          v.leaving = true;
-          v.waypoints = buildExitPath(v.x, v.z);
+          sendVisitorToNextFunOrExit(v);
         }
         continue;
       }
@@ -2265,30 +2422,30 @@
         state.visitors.splice(i, 1);
         updateHUD();
       } else if (v.targetFun) {
-        // Visitor/Kid arrived at a Fun Zone attraction — DO IT!
+        // Visitor/Kid arrived at a Fun Zone attraction — DO IT & stay longer!
         const f = v.targetFun;
         v.targetFun = null;
         if (f.id === "carousel") {
           v.activity = "carousel";
-          v.activityTimer = 5.0;
+          v.activityTimer = 7.0;
+        } else if (f.id === "ferris") {
+          v.activity = "ferris";
+          v.activityTimer = 8.0;
         } else if (f.id === "slide") {
           v.activity = "slide";
-          v.activityTimer = 1.4;
+          v.activityTimer = 1.5;
         } else if (f.id === "balloons") {
           const bCols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
           v.balloonColor = bCols[Math.floor(Math.random() * bCols.length)];
           addPopup(v.x, 2.6, v.z, "🎈", 1);
-          v.leaving = true;
-          v.waypoints = buildExitPath(v.x, v.z);
+          sendVisitorToNextFunOrExit(v);
         } else if (f.id === "icecream") {
           v.hasIceCream = true;
           addPopup(v.x, 2.5, v.z, "🍦", 1);
-          v.leaving = true;
-          v.waypoints = buildExitPath(v.x, v.z);
+          sendVisitorToNextFunOrExit(v);
         } else {
           addPopup(f.x, 2.8, f.z, "💦", 2);
-          v.leaving = true;
-          v.waypoints = buildExitPath(v.x, v.z);
+          sendVisitorToNextFunOrExit(v);
         }
       } else {
         v.moving = false;
@@ -2299,23 +2456,7 @@
         if (v.viewTimer <= 0) {
           addPopup(v.x, 2.5, v.z, "😊", 1);
           v.stopsLeft -= 1;
-          const ownedPens = SPECIES.filter((s) => s.boyOwned);
-          if (v.stopsLeft === 1) {
-            // Send visitors & kids over to the 🎪 FUN ZONE to ride & play!
-            const funChoices = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
-            const pickFun = funChoices[Math.floor(Math.random() * funChoices.length)];
-            v.targetSp = null;
-            v.targetFun = pickFun;
-            v.waypoints = buildSafePathToFun(v.x, v.z, pickFun);
-          } else if (v.stopsLeft > 0 && ownedPens.length > 0) {
-            const pick = ownedPens[Math.floor(Math.random() * ownedPens.length)];
-            v.targetSp = pick;
-            v.waypoints = buildSafePathToPen(v.x, v.z, pick);
-            v.viewTimer = 3.5 + Math.random() * 2.5;
-          } else {
-            v.leaving = true;
-            v.waypoints = buildExitPath(v.x, v.z);
-          }
+          sendVisitorToNextFunOrExit(v);
         }
       }
     }
