@@ -772,6 +772,48 @@
     });
   }
 
+  // Pre-populate 4 cheerful Mom + Kid pairs already enjoying the Fun Zone so you ALWAYS see Moms watching Kids play!
+  function spawnFunZoneFamilies() {
+    const starterRides = [
+      { id: "carousel", mx: 37.2, mz: -8.5, shirt: [0.95, 0.3, 0.45], kidShirt: [0.22, 0.68, 0.98], hair: "long", hairCol: [0.24, 0.14, 0.08] },
+      { id: "castle", mx: 37.4, mz: -48.0, shirt: [0.68, 0.35, 0.92], kidShirt: [0.98, 0.76, 0.16], hair: "ponytail", hairCol: [0.9, 0.74, 0.28] },
+      { id: "ferris", mx: 45.2, mz: -28.0, shirt: [0.2, 0.78, 0.54], kidShirt: [0.98, 0.42, 0.72], hair: "curly", hairCol: [0.14, 0.14, 0.16] },
+      { id: "pirate", mx: 72.0, mz: -15.0, shirt: [0.98, 0.56, 0.18], kidShirt: [0.3, 0.62, 0.96], hair: "long", hairCol: [0.76, 0.28, 0.14] }
+    ];
+    starterRides.forEach((cfg, idx) => {
+      const f = FUN_ATTRACTIONS.find((a) => a.id === cfg.id);
+      const mom = {
+        x: cfg.mx, y: 0, z: cfg.mz,
+        waypoints: [], targetSp: null, targetFun: null,
+        watchingRide: cfg.id, watchingTimer: 10 + idx * 3,
+        activity: null, activityTimer: 0,
+        horseSlot: (idx % 3) + 1, ferrisSlot: (idx % 7) + 1,
+        isKid: false, hasKid: true, isFunZoneResident: true, mom: null,
+        balloonColor: null, hasIceCream: false, hasPopcorn: false, hasCottonCandy: false, stuffySpecies: null,
+        stopsLeft: 0, funStopsLeft: 99, leaving: false,
+        yaw: Math.atan2(f.x - cfg.mx, f.z - cfg.mz), walkPhase: 0, moving: false,
+        bowRole: "girl", shirt: cfg.shirt, hairStyle: cfg.hair, hairColor: cfg.hairCol,
+        skin: [0.98, 0.82, 0.66], viewTimer: 5
+      };
+      const kid = {
+        x: cfg.mx + 1.0, y: 0, z: cfg.mz + 0.6,
+        waypoints: [], targetSp: null, targetFun: null,
+        watchingRide: null, watchingTimer: 0,
+        activity: null, activityTimer: 0,
+        horseSlot: ((idx + 1) % 3) + 1, ferrisSlot: ((idx + 1) % 7) + 1,
+        isKid: true, hasKid: false, isFunZoneResident: true, mom,
+        balloonColor: null, hasIceCream: false, hasPopcorn: false, hasCottonCandy: false, stuffySpecies: null,
+        stopsLeft: 0, funStopsLeft: 0, leaving: false,
+        yaw: 0, walkPhase: 0, moving: false,
+        bowRole: idx % 2 === 0 ? "boy" : "girl", shirt: cfg.kidShirt,
+        hairStyle: idx % 2 === 0 ? "spiky" : "pigtails", hairColor: cfg.hairCol,
+        skin: [0.98, 0.82, 0.66], viewTimer: 0
+      };
+      state.visitors.push(mom, kid);
+    });
+  }
+  spawnFunZoneFamilies();
+
   // ========================
   // Visitor Appeal & Ticket Economy (ONLY way to earn money!)
   // ========================
@@ -834,7 +876,10 @@
   function updateHUD() {
     coinEl.textContent = state.coins;
     animalCountEl.textContent = state.animals.length;
-    if (visitorCountEl) visitorCountEl.textContent = state.visitors.length;
+    if (visitorCountEl) {
+      const ticketVisitors = state.visitors.filter((v) => !v.isFunZoneResident).length;
+      visitorCountEl.textContent = ticketVisitors;
+    }
 
     const giraffe = SPECIES[0];
     if (!state.enteredZoo) {
@@ -1616,8 +1661,14 @@
 
     drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0), 0.66, 0.82, 0.4), v.shirt);
     drawBowTie(base, v.bowRole, 0, 1.54, 0.23, 0.55);
-    drawBox(mat4Scale(mat4Translate(base, -0.44, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
-    drawBox(mat4Scale(mat4Translate(base, 0.44, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
+    // When Mom is watching her Kid at the Fun Zone, she waves her arms up cheering!
+    const cheerWave = v.watchingRide ? -Math.PI * 0.78 + Math.sin(state.time * 9 + v.x) * 0.35 : 0;
+    let lArmV = mat4Translate(base, -0.44, 1.25, 0);
+    if (v.watchingRide) lArmV = mat4RotateX(lArmV, cheerWave);
+    drawBox(mat4Scale(lArmV, 0.2, 0.72, 0.2), v.skin);
+    let rArmV = mat4Translate(base, 0.44, 1.25, 0);
+    if (v.watchingRide) rArmV = mat4RotateX(rArmV, cheerWave);
+    drawBox(mat4Scale(rArmV, 0.2, 0.72, 0.2), v.skin);
 
     const headMat = mat4Translate(base, 0, 1.95, 0);
     drawBox(mat4Scale(headMat, 0.56, 0.56, 0.56), v.skin);
@@ -3176,7 +3227,8 @@
 
     // Visitor Arrivals & Ticket Sales (ONLY source of money!)
     const maxVisitors = getMaxVisitors();
-    if (maxVisitors > 0 && state.visitors.length < maxVisitors) {
+    const ticketVisitorCount = state.visitors.filter((v) => !v.isFunZoneResident).length;
+    if (maxVisitors > 0 && ticketVisitorCount < maxVisitors) {
       state.visitorSpawnTimer -= dt;
       if (state.visitorSpawnTimer <= 0) {
         // Faster arrivals as you get more animals!
@@ -3652,6 +3704,27 @@
       octx.fillText(label, pos.x, pos.y);
     });
 
+    // Clear floating labels above Moms who are watching their Kids play in the Fun Zone!
+    state.visitors.forEach((v) => {
+      if (!v.watchingRide) return;
+      const pos = projectToScreen(vp, v.x, 3.0, v.z);
+      if (!pos) return;
+      const mLabel = "👩‍👧 Mom Watching! 👏";
+      octx.font = "900 13px 'Comic Sans MS', sans-serif";
+      const tw = octx.measureText(mLabel).width;
+      octx.fillStyle = "rgba(255, 241, 242, 0.94)";
+      octx.beginPath();
+      octx.roundRect(pos.x - tw / 2 - 8, pos.y - 12, tw + 16, 24, 12);
+      octx.fill();
+      octx.strokeStyle = "#ec4899";
+      octx.lineWidth = 2;
+      octx.stroke();
+      octx.fillStyle = "#9d174d";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(mLabel, pos.x, pos.y);
+    });
+
     // Fun Zone Archway Sign + Attraction Labels!
     const fzPos = projectToScreen(vp, 35.2, 6.2, -16.5);
     if (fzPos) {
@@ -3688,6 +3761,27 @@
       octx.textAlign = "center";
       octx.textBaseline = "middle";
       octx.fillText(label, pos.x, pos.y);
+    });
+
+    // Clear floating labels above Moms who are watching their Kids play in the Fun Zone!
+    state.visitors.forEach((v) => {
+      if (!v.watchingRide) return;
+      const pos = projectToScreen(vp, v.x, 3.0, v.z);
+      if (!pos) return;
+      const mLabel = "👩‍👧 Mom Watching! 👏";
+      octx.font = "900 13px 'Comic Sans MS', sans-serif";
+      const tw = octx.measureText(mLabel).width;
+      octx.fillStyle = "rgba(255, 241, 242, 0.94)";
+      octx.beginPath();
+      octx.roundRect(pos.x - tw / 2 - 8, pos.y - 12, tw + 16, 24, 12);
+      octx.fill();
+      octx.strokeStyle = "#ec4899";
+      octx.lineWidth = 2;
+      octx.stroke();
+      octx.fillStyle = "#9d174d";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(mLabel, pos.x, pos.y);
     });
 
     state.floatingPopups.forEach((fp) => {
