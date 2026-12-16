@@ -478,7 +478,7 @@
     },
     {
       id: "gorilla", name: "Gorilla", plural: "Gorillas", emoji: "🦍", food: "🍎",
-      maxAdults: 2, boyCost: 75, girlCost: 95, realScale: 1.02, isBird: false,
+      maxAdults: 2, boyCost: 75, girlCost: 95, realScale: 1.26, isBird: false,
       pen: { x: -27, z: -8, w: 12, d: 12, ground: [0.36, 0.7, 0.34], hasWater: false, tree: "jungle", isCage: false }
     },
     {
@@ -1539,23 +1539,23 @@
       drawBox(mat4Scale(lm, 0.42, 0.9, 0.44), charcoal);
     });
     // Long strong front knuckle-walking arms!
-    [[-0.68, 0.48], [0.68, 0.48]].forEach(([lx, lz], idx) => {
-      let lm = mat4Translate(base, lx, 0.68, lz);
+    [[-0.86, 0.56], [0.86, 0.56]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.72, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? -swing : swing);
-      drawBox(mat4Scale(lm, 0.42, 1.36, 0.44), charcoal);
+      drawBox(mat4Scale(lm, 0.48, 1.44, 0.5), charcoal);
     });
-    // Broad Gorilla Chest & Silverback!
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0.08), 1.36, 1.18, 1.32), charcoal);
+    // HUGE Broad Muscular Gorilla Chest & Silverback!
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.38, 0.08), 1.76, 1.46, 1.64), charcoal);
     if (a.role === "boy") {
-      drawBox(mat4Scale(mat4Translate(base, 0, 1.35, -0.58), 1.18, 0.88, 0.22), silver);
+      drawBox(mat4Scale(mat4Translate(base, 0, 1.48, -0.74), 1.54, 1.1, 0.26), silver);
     }
     // Head + Brow Ridge + Front Eyes
-    const head = mat4Translate(base, 0, 2.02, 0.52);
-    drawBox(mat4Scale(head, 0.84, 0.82, 0.84), charcoal);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.36), 0.64, 0.56, 0.24), face);
-    drawEyes(head, 0.18, 0.08, 0.49, 0.15);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.16, 0.5), 0.26, 0.14, 0.08), [0.16, 0.15, 0.16]);
-    drawBowTie(base, a.role, 0, 1.48, 0.78, 0.95);
+    const head = mat4Translate(base, 0, 2.26, 0.62);
+    drawBox(mat4Scale(head, 0.88, 0.86, 0.88), charcoal);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.38), 0.66, 0.58, 0.24), face);
+    drawEyes(head, 0.19, 0.08, 0.51, 0.16);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.16, 0.52), 0.28, 0.14, 0.08), [0.16, 0.15, 0.16]);
+    drawBowTie(base, a.role, 0, 1.64, 0.94, 1.1);
   }
 
   function drawLion3D(a) {
