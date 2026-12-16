@@ -173,12 +173,15 @@ test.describe('Hogle Zoo 3D', () => {
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('ferris');
     await page.locator('#btn-fun-action').click();
 
-    // Ride the Mega Roller Coaster
+    // Ride the Mega Roller Coaster when stopped at the loading station
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
-      state.player.x = 62;
+      state.player.x = 69.2;
       state.player.z = -42;
+      state.coasterAtStation = true;
+      state.coasterStopTimer = 4.0;
     });
+    await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('coaster');
     await page.locator('#btn-fun-action').click();

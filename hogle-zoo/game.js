@@ -593,7 +593,7 @@
     { id: "slide", name: "Playground Slide", emoji: "🛝", action: "Go Down Slide!", x: 41, z: -22, r: 4.8 },
     { id: "stuffies", name: "Stuffy Gift Shop", emoji: "🧸", action: "Get a Stuffy!", x: 39, z: -27.5, r: 4.2 },
     { id: "ferris", name: "Giant Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -30, r: 6.5 },
-    { id: "coaster", name: "Mega Roller Coaster", emoji: "🎢", action: "Ride Roller Coaster!", x: 62, z: -42, r: 7.5 },
+    { id: "coaster", name: "Mega Roller Coaster", emoji: "🎢", action: "Board Roller Coaster!", x: 69.2, z: -42, r: 6.5 },
     { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -35, r: 4.8 },
     { id: "swings", name: "Flying Swings", emoji: "🚀", action: "Ride Swings!", x: 50, z: -43, r: 5.2 },
     { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: 1.8, r: 5.5 }
@@ -637,8 +637,19 @@
     trainAtStation: false,
     trainCooldown: 0,
     carouselAngle: 0,
+    carouselCycle: 0,
+    carouselStopped: true,
     ferrisAngle: 0,
+    ferrisStopTimer: 2.5,
+    ferrisAtBottom: true,
+    ferrisCooldown: 0,
     coasterProgress: 0,
+    coasterStopTimer: 4.5,
+    coasterAtStation: true,
+    coasterCooldown: 0,
+    swingsAngle: 0,
+    swingsCycle: 0,
+    swingsStopped: true,
     time: 0
   };
 
@@ -917,18 +928,41 @@
       actionDock.classList.remove("hidden");
       dockEmoji.textContent = f.emoji;
       dockTitle.textContent = f.name;
-      dockSub.textContent =
-        f.id === "train"
-          ? (state.trainAtStation ? "🚂 Train is STOPPED at the station! Hop on!" : "🚂 Waiting for the Zoo Train to stop here — or hop on!")
-          : "🎪 Welcome to the Fun Zone! Try it out!";
       btnFeed.classList.add("hidden");
       btnPet.classList.add("hidden");
       btnOpenBookFromPen.classList.add("hidden");
       btnFunAction.classList.remove("hidden");
-      funActionEmoji.textContent = f.emoji;
-      funActionLabel.textContent = f.action;
+
+      // Realistic Boarding: can ONLY board rides when the vehicle/ride is actually there & stopped!
+      let canBoard = true;
+      let waitMsg = "🎪 Welcome to the Fun Park! Try it out!";
+      if (f.id === "train") {
+        canBoard = state.trainAtStation;
+        waitMsg = canBoard ? "🚂 Train is STOPPED at the station! Hop on!" : "⏳ Wait for the Zoo Train to pull into the station...";
+      } else if (f.id === "coaster") {
+        canBoard = state.coasterAtStation;
+        waitMsg = canBoard ? "🎢 Coaster train is STOPPED at the station! Board now!" : "⏳ Wait for the Roller Coaster train to return to the station...";
+      } else if (f.id === "ferris") {
+        canBoard = state.ferrisAtBottom;
+        waitMsg = canBoard ? "🎡 Gondola is at the loading platform! Step in!" : "⏳ Wait for a gondola to reach the bottom platform...";
+      } else if (f.id === "carousel") {
+        canBoard = state.carouselStopped;
+        waitMsg = canBoard ? "🎠 Merry-Go-Round is stopped for boarding! Hop on!" : "⏳ Wait for the Merry-Go-Round to stop...";
+      } else if (f.id === "swings") {
+        canBoard = state.swingsStopped;
+        waitMsg = canBoard ? "🚀 Swings are stopped for boarding! Hop in!" : "⏳ Wait for the Flying Swings to stop...";
+      }
+
+      dockSub.textContent = waitMsg;
+      btnFunAction.disabled = !canBoard;
+      btnFunAction.style.opacity = canBoard ? "1" : "0.55";
+      funActionEmoji.textContent = canBoard ? f.emoji : "⏳";
+      funActionLabel.textContent = canBoard ? f.action : "Wait for Ride...";
       return;
     }
+
+    btnFunAction.disabled = false;
+    btnFunAction.style.opacity = "1";
 
     btnFunAction.classList.add("hidden");
     const sp = state.insideSpecies || state.nearestSpecies;
@@ -978,17 +1012,28 @@
     const f = state.nearestFun;
     if (!f) return;
     if (f.id === "carousel") {
+      if (!state.carouselStopped) { showToast("⏳ Wait for the Merry-Go-Round to stop!"); return; }
       p.activity = "carousel";
+      state.carouselCycle = 4.2; // Start spinning right after you hop on!
+      state.carouselStopped = false;
       playWeddingFanfare();
       addPopup(f.x, 4.5, f.z, "🎠 WHEEE!", 1);
       showToast("🎠 You're riding the Animal Carousel!");
     } else if (f.id === "ferris") {
+      if (!state.ferrisAtBottom) { showToast("⏳ Wait for a gondola to reach the bottom!"); return; }
       p.activity = "ferris";
+      state.ferrisStopTimer = 0;
+      state.ferrisAtBottom = false;
+      state.ferrisCooldown = 3.0;
       playWeddingFanfare();
       addPopup(f.x, 12.0, f.z, "🎡 SO HIGH!", 1);
       showToast("🎡 Riding the Giant Ferris Wheel!");
     } else if (f.id === "coaster") {
+      if (!state.coasterAtStation) { showToast("⏳ Wait for the Roller Coaster train to arrive!"); return; }
       p.activity = "coaster";
+      state.coasterStopTimer = 0;
+      state.coasterAtStation = false;
+      state.coasterCooldown = 5.0;
       playWeddingFanfare();
       addPopup(f.x, 8.0, f.z, "🎢 WHEEE!!", 2);
       showToast("🎢 Hold on tight!! Riding the Mega Roller Coaster!");
@@ -997,14 +1042,17 @@
       p.slideProgress = 0;
       playBabyFanfare();
       addPopup(f.x, 7.6, f.z, "🌊 SPLASH!", 2);
-      showToast("🌊 Zooming down the Giant Water Slide!");
+      showToast("🌊 Climbing up & zooming down the Giant Water Slide!");
     } else if (f.id === "trampoline") {
       p.activity = "trampoline";
       playBabyFanfare();
       addPopup(f.x, 3.6, f.z, "🤸 BOING!", 2);
       showToast("🤸 Boing! Boing! Bouncing super high!");
     } else if (f.id === "swings") {
+      if (!state.swingsStopped) { showToast("⏳ Wait for the Flying Swings to stop!"); return; }
       p.activity = "swings";
+      state.swingsCycle = 4.2;
+      state.swingsStopped = false;
       playWeddingFanfare();
       addPopup(f.x, 5.2, f.z, "🚀 FLYING!", 1);
       showToast("🚀 Wheee! Flying on the Swings!");
@@ -1042,6 +1090,7 @@
       addPopup(f.x, 3.6, f.z, "✨", 4);
       showToast("⛲ Splash! Make a wish!");
     } else if (f.id === "train") {
+      if (!state.trainAtStation) { showToast("⏳ Wait for the Zoo Train to stop at the station!"); return; }
       p.activity = "train";
       state.trainStopTimer = 0;
       state.trainAtStation = false;
@@ -1852,21 +1901,30 @@
     drawWorldBox(35.2, 2.5, -13.5, 0.7, 5.0, 0.7, [0.22, 0.68, 0.98]);
     drawWorldBox(35.2, 5.1, -16.5, 0.9, 1.0, 7.2, [1.0, 0.82, 0.18]);
 
-    // 1. Spinning 3D ANIMAL CAROUSEL (x = 41, z = -9) with cool static statue animals!
+    // 1. REALISTIC 3D MERRY-GO-ROUND / ANIMAL CAROUSEL (x = 41, z = -9)
     const cx = 41, cz = -9;
-    drawWorldBox(cx, 0.2, cz, 5.8, 0.4, 5.8, [0.96, 0.85, 0.32]);
-    drawWorldBox(cx, 2.3, cz, 0.6, 4.0, 0.6, [1.0, 0.78, 0.16]);
-    drawWorldBox(cx, 4.6, cz, 6.4, 0.5, 6.4, [0.92, 0.24, 0.28], state.carouselAngle);
-    drawWorldBox(cx, 5.2, cz, 4.0, 0.7, 4.0, [0.98, 0.96, 0.94], state.carouselAngle);
-    drawWorldBox(cx, 5.8, cz, 1.1, 0.6, 1.1, [1.0, 0.82, 0.16], state.carouselAngle);
+    // Stepped wooden deck + brass perimeter trim
+    drawWorldBox(cx, 0.16, cz, 6.4, 0.32, 6.4, [0.58, 0.38, 0.2]);
+    drawWorldBox(cx, 0.36, cz, 5.8, 0.16, 5.8, [0.92, 0.78, 0.36]);
+    // Ornate mirrored center column
+    drawWorldBox(cx, 2.35, cz, 0.9, 4.0, 0.9, [0.96, 0.84, 0.42]);
+    drawWorldBox(cx, 2.35, cz, 1.0, 2.8, 1.0, [0.85, 0.92, 0.98]);
+    // Striped red & white scalloped canopy + warm marquee bulbs + golden finial spire!
+    drawWorldBox(cx, 4.55, cz, 6.6, 0.48, 6.6, [0.86, 0.18, 0.22], state.carouselAngle);
+    drawWorldBox(cx, 5.05, cz, 4.8, 0.55, 4.8, [0.98, 0.96, 0.92], state.carouselAngle);
+    drawWorldBox(cx, 5.55, cz, 2.8, 0.55, 2.8, [0.86, 0.18, 0.22], state.carouselAngle);
+    drawWorldBox(cx, 6.1, cz, 0.65, 0.85, 0.65, [1.0, 0.82, 0.18], state.carouselAngle);
+    for (let b = 0; b < 8; b++) {
+      const ba = state.carouselAngle + (b * Math.PI) / 4;
+      drawWorldBox(cx + Math.cos(ba) * 3.1, 4.4, cz + Math.sin(ba) * 3.1, 0.22, 0.22, 0.22, [1.0, 0.95, 0.6]);
+    }
     const carouselAnimals = ["giraffe", "lion", "zebra", "elephant"];
     for (let i = 0; i < 4; i++) {
       const ang = state.carouselAngle + (i * Math.PI) / 2;
       const hx = cx + Math.cos(ang) * 2.2;
       const hz = cz + Math.sin(ang) * 2.2;
-      const bob = Math.sin(state.time * 3.5 + i) * 0.22;
-      drawWorldBox(hx, 2.2, hz, 0.12, 3.8, 0.12, [0.98, 0.84, 0.24]);
-      // Cool static statue animal mounted on the golden carousel pole (does not walk!)
+      const bob = state.carouselStopped ? 0 : Math.sin(state.time * 3.5 + i) * 0.22;
+      drawWorldBox(hx, 2.35, hz, 0.12, 4.0, 0.12, [0.98, 0.84, 0.24]);
       drawAnimal3D({
         speciesId: carouselAnimals[i],
         role: i % 2 === 0 ? "boy" : "girl",
@@ -1882,17 +1940,22 @@
       });
     }
 
-    // 2. GIANT 3D FERRIS WHEEL (x = 50, z = -29, radius 6.2 — clean empty colorful gondolas!)
-    const wx = 50, wy = 8.2, wz = -29, wRad = 6.2;
-    [-1.4, 1.4].forEach((ox) => {
-      let legF = mat4Translate(mat4Identity(), wx + ox, 4.2, wz + 1.8);
+    // 2. REALISTIC GIANT 3D FERRIS WHEEL (x = 50, z = -30, double-rim steel wheel + loading platform!)
+    const wx = 50, wy = 8.4, wz = -30, wRad = 6.2;
+    // Raised wooden loading platform at the bottom with safety railings
+    drawWorldBox(wx, 0.35, wz, 4.8, 0.7, 5.2, [0.58, 0.4, 0.22]);
+    drawWorldBox(wx - 2.3, 1.0, wz, 0.16, 0.8, 5.2, [0.3, 0.34, 0.4]);
+    // Cross-braced steel A-frame support towers on both sides
+    [-1.6, 1.6].forEach((ox) => {
+      let legF = mat4Translate(mat4Identity(), wx + ox, 4.3, wz + 2.0);
       legF = mat4RotateX(legF, -0.22);
-      drawBox(mat4Scale(legF, 0.45, 8.8, 0.45), [0.92, 0.24, 0.32]);
-      let legB = mat4Translate(mat4Identity(), wx + ox, 4.2, wz - 1.8);
+      drawBox(mat4Scale(legF, 0.46, 9.0, 0.46), [0.85, 0.2, 0.26]);
+      let legB = mat4Translate(mat4Identity(), wx + ox, 4.3, wz - 2.0);
       legB = mat4RotateX(legB, 0.22);
-      drawBox(mat4Scale(legB, 0.45, 8.8, 0.45), [0.92, 0.24, 0.32]);
+      drawBox(mat4Scale(legB, 0.46, 9.0, 0.46), [0.85, 0.2, 0.26]);
+      drawWorldBox(wx + ox, 4.2, wz, 0.24, 0.24, 3.8, [0.78, 0.8, 0.84]);
     });
-    drawWorldBox(wx, wy, wz, 3.6, 0.7, 0.7, [1.0, 0.82, 0.18]);
+    drawWorldBox(wx, wy, wz, 4.0, 0.75, 0.75, [1.0, 0.82, 0.18]);
     const gondolaCols = [
       [0.98, 0.36, 0.42], [0.24, 0.68, 0.98], [0.98, 0.78, 0.18], [0.58, 0.38, 0.96],
       [0.24, 0.8, 0.52], [0.98, 0.52, 0.22], [0.96, 0.42, 0.74], [0.22, 0.78, 0.88]
@@ -1901,11 +1964,25 @@
       const ang = state.ferrisAngle + (i * Math.PI) / 4;
       const gy = wy + Math.sin(ang) * wRad;
       const gz = wz + Math.cos(ang) * wRad;
-      let spk = mat4Translate(mat4Identity(), wx, wy + Math.sin(ang) * (wRad * 0.5), wz + Math.cos(ang) * (wRad * 0.5));
-      spk = mat4RotateX(spk, -ang);
-      drawBox(mat4Scale(spk, 0.22, 0.22, wRad), [0.98, 0.94, 0.82]);
-      drawWorldBox(wx, gy - 0.65, gz, 1.9, 0.95, 1.5, gondolaCols[i]);
-      drawWorldBox(wx, gy + 0.35, gz, 2.0, 0.18, 1.6, [0.98, 0.98, 0.98]);
+      // Dual front & back spokes + outer rim segments
+      [-0.85, 0.85].forEach((ox) => {
+        let spk = mat4Translate(mat4Identity(), wx + ox, wy + Math.sin(ang) * (wRad * 0.5), wz + Math.cos(ang) * (wRad * 0.5));
+        spk = mat4RotateX(spk, -ang);
+        drawBox(mat4Scale(spk, 0.16, 0.16, wRad), [0.96, 0.96, 0.98]);
+      });
+      const nextAng = state.ferrisAngle + ((i + 1) * Math.PI) / 4;
+      const ny = wy + Math.sin(nextAng) * wRad;
+      const nz = wz + Math.cos(nextAng) * wRad;
+      [-0.85, 0.85].forEach((ox) => {
+        let rim = mat4Translate(mat4Identity(), wx + ox, (gy + ny) * 0.5, (gz + nz) * 0.5);
+        rim = mat4RotateX(rim, -Math.atan2(ny - gy, nz - gz));
+        drawBox(mat4Scale(rim, 0.16, 0.18, 4.8), [0.96, 0.82, 0.24]);
+      });
+      // Realistic hanging gondola with bench, side bars, and canopy roof!
+      drawWorldBox(wx, gy - 0.65, gz, 1.9, 0.85, 1.5, gondolaCols[i]);
+      drawWorldBox(wx, gy + 0.42, gz, 2.0, 0.16, 1.6, [0.98, 0.98, 0.98]);
+      drawWorldBox(wx - 0.85, gy - 0.1, gz, 0.1, 1.0, 0.1, [0.3, 0.34, 0.4]);
+      drawWorldBox(wx + 0.85, gy - 0.1, gz, 0.1, 1.0, 0.1, [0.3, 0.34, 0.4]);
     }
 
     // 3. Giant 3D Bouncy Trampoline (x = 50, z = -9)
@@ -1958,8 +2035,14 @@
     drawWorldBox(px - 0.8, 1.8, pz + 0.55, 0.1, 1.3, 0.1, [0.96, 0.84, 0.22]);
     drawWorldBox(px + 0.8, 1.8, pz + 0.55, 0.1, 1.3, 0.1, [0.96, 0.84, 0.22]);
 
-    // 11. 🎢 REALISTIC MEGA 3D ROLLER COASTER (x = 62, z = -42)!
-    const coasterSegments = 36;
+    // 11. 🎢 REALISTIC MEGA 3D ROLLER COASTER (dual steel rails, loading station & realistic cars!)
+    // Roller Coaster Boarding Station at (x = 69.2, z = -42)
+    drawWorldBox(69.2, 0.9, -42, 4.4, 1.8, 7.0, [0.56, 0.38, 0.2]);
+    drawWorldBox(69.2, 4.4, -42, 4.8, 0.4, 7.4, [0.86, 0.2, 0.24]);
+    [[-2.0, -3.2], [2.0, -3.2], [-2.0, 3.2], [2.0, 3.2]].forEach(([px2, pz2]) => {
+      drawWorldBox(69.2 + px2, 2.9, -42 + pz2, 0.26, 3.0, 0.26, [0.32, 0.36, 0.42]);
+    });
+    const coasterSegments = 38;
     for (let i = 0; i < coasterSegments; i++) {
       const t1 = i / coasterSegments;
       const t2 = (i + 1) / coasterSegments;
@@ -1970,42 +2053,49 @@
       const mz = (p1.z + p2.z) * 0.5;
       const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
       const yaw = Math.atan2(p2.x - p1.x, p2.z - p1.z);
-      // Track steel rail & cross-ties
-      drawWorldBox(mx, my, mz, 1.45, 0.26, segLen + 0.15, [0.88, 0.22, 0.24], yaw);
-      // Tall steel support pillars every 3rd segment
+      const nx = Math.cos(yaw) * 0.55;
+      const nz = -Math.sin(yaw) * 0.55;
+      // Dual parallel steel rails + cross-tie spine
+      drawWorldBox(mx - nx, my, mz - nz, 0.18, 0.22, segLen + 0.18, [0.88, 0.2, 0.22], yaw);
+      drawWorldBox(mx + nx, my, mz + nz, 0.18, 0.22, segLen + 0.18, [0.88, 0.2, 0.22], yaw);
+      drawWorldBox(mx, my - 0.14, mz, 1.3, 0.14, 0.26, [0.28, 0.32, 0.38], yaw);
       if (i % 3 === 0) {
-        drawWorldBox(p1.x, p1.y * 0.5, p1.z, 0.42, p1.y, 0.42, [0.34, 0.38, 0.44]);
+        drawWorldBox(p1.x, p1.y * 0.5, p1.z, 0.4, p1.y, 0.4, [0.34, 0.38, 0.44]);
       }
     }
-    // Connected 3-car Roller Coaster Train zooming over the giant hills!
-    const cCars = [0, -0.025, -0.05];
+    const cCars = [0, -0.024, -0.048];
     const cCols = [[0.98, 0.78, 0.14], [0.22, 0.68, 0.98], [0.96, 0.34, 0.58]];
     cCars.forEach((off, idx) => {
       const cp = getCoasterPoint((state.coasterProgress + off + 1) % 1);
-      drawWorldBox(cp.x, cp.y + 0.65, cp.z, 1.4, 0.95, 2.2, cCols[idx], cp.yaw);
+      drawWorldBox(cp.x, cp.y + 0.52, cp.z, 1.38, 0.65, 2.2, cCols[idx], cp.yaw);
+      // Realistic seat backs & safety lap bar
+      drawWorldBox(cp.x, cp.y + 0.95, cp.z, 1.24, 0.42, 0.3, [0.18, 0.18, 0.22], cp.yaw);
     });
 
-    // 12. 🌊 GIANT 3D WATER SLIDES & SPLASH POOL (x = 62, z = -12)!
-    // Big sparkling 3D Splash Pool
-    drawWorldBox(62, 0.22, -6.5, 9.6, 0.44, 8.6, [0.84, 0.88, 0.92]);
-    drawWorldBox(62, 0.36, -6.5, 8.4, 0.24, 7.4, [0.16, 0.74, 0.98]);
-    // Tall Water Slide Tower & Staircase (z = -18, y up to 7.4)
-    drawWorldBox(62, 3.7, -18, 5.2, 7.4, 3.6, [0.76, 0.62, 0.44]);
-    drawWorldBox(62, 7.6, -18, 5.8, 0.4, 4.2, [0.2, 0.64, 0.96]);
-    // Dual Giant Water Slides swooping down from y=7.4 into the Splash Pool at z=-8!
+    // 12. 🌊 REALISTIC GIANT 3D WATER SLIDES & TILED SPLASH POOL (x = 62, z = -12)!
+    drawWorldBox(62, 0.22, -6.5, 9.8, 0.44, 8.8, [0.88, 0.9, 0.94]);
+    drawWorldBox(62, 0.36, -6.5, 8.6, 0.24, 7.6, [0.14, 0.74, 0.98]);
+    // Water Slide Tower with realistic stepped staircase & top safety railings!
+    drawWorldBox(62, 3.7, -18, 5.2, 7.4, 3.6, [0.64, 0.48, 0.32]);
+    drawWorldBox(62, 7.55, -18, 5.8, 0.32, 4.2, [0.2, 0.64, 0.96]);
+    drawWorldBox(62, 8.3, -20.0, 5.8, 0.16, 0.16, [0.96, 0.96, 0.98]);
+    for (let st = 0; st < 8; st++) {
+      drawWorldBox(58.4, 0.5 + st * 0.9, -15.5 - st * 0.5, 1.4, 0.26, 0.6, [0.76, 0.58, 0.36]);
+    }
+    // Dual U-shaped half-pipe water flumes (with raised side walls + flowing water channel!)
     for (let s = 0; s < 10; s++) {
       const f = s / 9;
       const sz2 = -16.5 + f * 9.0;
       const sy2 = 7.2 - f * 6.4;
       const wave = Math.sin(f * Math.PI) * 1.1;
-      // Slide 1 (Turquoise curving slide)
-      drawWorldBox(60.2 - wave, sy2, sz2, 1.6, 0.3, 1.35, [0.12, 0.82, 0.88]);
-      drawWorldBox(60.2 - wave, sy2 + 0.18, sz2, 1.1, 0.12, 1.35, [0.62, 0.94, 1.0]);
-      // Slide 2 (Sunny Yellow-Orange racing slide)
-      drawWorldBox(63.8 + wave, sy2, sz2, 1.6, 0.3, 1.35, [0.98, 0.64, 0.14]);
-      drawWorldBox(63.8 + wave, sy2 + 0.18, sz2, 1.1, 0.12, 1.35, [0.62, 0.94, 1.0]);
+      [60.2 - wave, 63.8 + wave].forEach((sx2, idx) => {
+        const flumeCol = idx === 0 ? [0.12, 0.78, 0.86] : [0.96, 0.58, 0.14];
+        drawWorldBox(sx2, sy2, sz2, 1.65, 0.22, 1.38, flumeCol);
+        drawWorldBox(sx2 - 0.78, sy2 + 0.32, sz2, 0.16, 0.55, 1.38, flumeCol);
+        drawWorldBox(sx2 + 0.78, sy2 + 0.32, sz2, 0.16, 0.55, 1.38, flumeCol);
+        drawWorldBox(sx2, sy2 + 0.14, sz2, 1.32, 0.1, 1.38, [0.58, 0.94, 1.0]);
+      });
     }
-    // Animated splashing water droplets in the pool!
     for (let d = 0; d < 5; d++) {
       const dy = 0.7 + Math.abs(Math.sin(state.time * 6 + d * 1.3)) * 1.1;
       drawWorldBox(59.8 + d * 1.1, dy, -7.2, 0.32, 0.32, 0.32, [0.78, 0.96, 1.0]);
@@ -2035,41 +2125,59 @@
       drawWorldBox(fx + Math.cos(ang) * 0.55, dropY, fz + Math.sin(ang) * 0.55, 0.28, 0.28, 0.28, [0.58, 0.9, 1.0]);
     }
 
-    // 10. 🚀 Flying Swings Ride (x = 50, z = -39)
-    const swx = 50, swz = -39;
-    drawWorldBox(swx, 2.6, swz, 0.65, 5.2, 0.65, [0.22, 0.68, 0.96]);
-    drawWorldBox(swx, 5.3, swz, 4.6, 0.55, 4.6, [0.98, 0.58, 0.16], state.carouselAngle * 1.4);
-    for (let i = 0; i < 4; i++) {
-      const ang = state.carouselAngle * 1.4 + (i * Math.PI) / 2;
-      const sx2 = swx + Math.cos(ang) * 2.7;
-      const sz2 = swz + Math.sin(ang) * 2.7;
-      drawWorldBox(sx2, 2.6, sz2, 0.65, 0.22, 0.65, [0.98, 0.84, 0.18], -ang);
-      drawWorldBox((swx + sx2) * 0.5, 3.9, (swz + sz2) * 0.5, 0.08, 2.6, 0.08, [0.94, 0.94, 0.94]);
+    // 10. 🚀 REALISTIC Wave Swinger / Flying Swings Ride (x = 50, z = -43)
+    const swx = 50, swz = -43;
+    const swingOut = state.swingsStopped ? 2.1 : 3.0;
+    const chairY = state.swingsStopped ? 1.35 : 2.75;
+    drawWorldBox(swx, 0.18, swz, 5.6, 0.36, 5.6, [0.58, 0.38, 0.2]);
+    drawWorldBox(swx, 2.75, swz, 0.82, 5.2, 0.82, [0.22, 0.62, 0.94]);
+    drawWorldBox(swx, 5.5, swz, 5.0, 0.55, 5.0, [0.96, 0.52, 0.16], state.swingsAngle);
+    drawWorldBox(swx, 6.0, swz, 3.0, 0.5, 3.0, [0.98, 0.96, 0.92], state.swingsAngle);
+    for (let i = 0; i < 6; i++) {
+      const ang = state.swingsAngle + (i * Math.PI) / 3;
+      const sx2 = swx + Math.cos(ang) * swingOut;
+      const sz2 = swz + Math.sin(ang) * swingOut;
+      drawWorldBox(sx2, chairY, sz2, 0.7, 0.22, 0.7, [0.98, 0.84, 0.18], -ang);
+      drawWorldBox((swx + sx2) * 0.5, (5.3 + chairY) * 0.5, (swz + sz2) * 0.5, 0.07, 5.3 - chairY, 0.07, [0.85, 0.88, 0.92]);
     }
 
-    // 7. Zoo Train Station Platform right next to the track (x = 44, z = 1.8)
-    drawWorldBox(44, 0.2, 1.8, 6.0, 0.4, 2.4, [0.64, 0.42, 0.22]);
-    drawWorldBox(44, 2.9, 1.8, 6.2, 0.35, 2.6, [0.9, 0.22, 0.26]);
-    drawWorldBox(41.4, 1.5, 1.8, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
-    drawWorldBox(46.6, 1.5, 1.8, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+    // 7. Zoo Train Station Platform + Realistic Railroad Tracks (x = 44, z = 1.8)
+    drawWorldBox(44, 0.2, 1.8, 6.4, 0.4, 2.4, [0.64, 0.42, 0.22]);
+    drawWorldBox(44, 2.9, 1.8, 6.6, 0.35, 2.6, [0.88, 0.2, 0.24]);
+    drawWorldBox(41.2, 1.5, 1.8, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+    drawWorldBox(46.8, 1.5, 1.8, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+    // Railroad steel rails & wooden crossties along the station straightaway!
+    drawWorldBox(44, 0.06, 3.5, 18, 0.1, 0.14, [0.36, 0.38, 0.42]);
+    drawWorldBox(44, 0.06, 4.9, 18, 0.1, 0.14, [0.36, 0.38, 0.42]);
+    for (let tx2 = 36; tx2 <= 52; tx2 += 1.6) {
+      drawWorldBox(tx2, 0.04, 4.2, 0.35, 0.08, 1.9, [0.46, 0.3, 0.16]);
+    }
 
-    // 8. CONNECTED 3D Zoo Train with metal coupling bars between every car!
+    // 8. REALISTIC CONNECTED 3D STEAM ZOO TRAIN (boiler, headlight, cowcatcher, wheels, benches & couplings!)
     const cars = [0, -0.013, -0.026];
-    const carCols = [[0.9, 0.2, 0.22], [0.22, 0.62, 0.95], [0.98, 0.78, 0.18]];
+    const carCols = [[0.86, 0.18, 0.2], [0.2, 0.58, 0.92], [0.96, 0.74, 0.16]];
     const pts = cars.map((off) => getTrainPoint(state.trainProgress + off));
     pts.forEach((pt, idx) => {
-      drawWorldBox(pt.x, 1.05, pt.z, 1.8, 1.5, 3.2, carCols[idx], pt.yaw);
+      // Main chassis & body
+      drawWorldBox(pt.x, 0.6, pt.z, 1.9, 0.42, 3.2, [0.22, 0.22, 0.26], pt.yaw);
       if (idx === 0) {
-        drawWorldBox(pt.x, 2.0, pt.z, 0.65, 0.9, 0.65, [0.16, 0.16, 0.18], pt.yaw);
+        // Realistic Steam Locomotive: boiler, engineer cab, smokestack, brass bell & yellow headlight!
+        drawWorldBox(pt.x, 1.25, pt.z, 1.45, 1.1, 2.8, [0.16, 0.16, 0.2], pt.yaw);
+        drawWorldBox(pt.x, 1.55, pt.z, 1.85, 1.4, 1.2, carCols[0], pt.yaw);
+        drawWorldBox(pt.x, 2.25, pt.z, 0.52, 0.85, 0.52, [0.14, 0.14, 0.16], pt.yaw);
+      } else {
+        // Realistic open-air passenger cars with roof canopy & wooden benches!
+        drawWorldBox(pt.x, 1.1, pt.z, 1.85, 0.72, 3.0, carCols[idx], pt.yaw);
+        drawWorldBox(pt.x, 2.25, pt.z, 1.95, 0.18, 3.1, [0.96, 0.94, 0.88], pt.yaw);
       }
-      // Solid dark-metal connector bar hooking Car idx to Car idx+1!
+      // Solid metal connector bar hooking Car idx to Car idx+1!
       if (idx < pts.length - 1) {
         const next = pts[idx + 1];
         const mx = (pt.x + next.x) * 0.5;
         const mz = (pt.z + next.z) * 0.5;
         const dist = Math.hypot(pt.x - next.x, pt.z - next.z);
         const linkYaw = Math.atan2(pt.x - next.x, pt.z - next.z);
-        drawWorldBox(mx, 0.68, mz, 0.36, 0.24, Math.max(0.8, dist), [0.18, 0.18, 0.22], linkYaw);
+        drawWorldBox(mx, 0.65, mz, 0.36, 0.22, Math.max(0.8, dist), [0.18, 0.18, 0.22], linkYaw);
       }
     });
   }
@@ -2268,9 +2376,68 @@
   // ========================
   function update(dt) {
     state.time += dt;
-    state.carouselAngle += dt * 0.9;
-    state.ferrisAngle += dt * 0.42;
-    state.coasterProgress = (state.coasterProgress + dt * 0.085) % 1;
+
+    // 1. Realistic Carousel Cycle (4s stopped for boarding, then 9s spin!)
+    const prevCarouselStopped = state.carouselStopped;
+    state.carouselCycle = (state.carouselCycle + dt) % 13.0;
+    state.carouselStopped = state.carouselCycle < 4.0 && state.player.activity !== "carousel";
+    if (!state.carouselStopped) state.carouselAngle += dt * 0.9;
+    if (prevCarouselStopped !== state.carouselStopped && state.nearestFun?.id === "carousel") updateActionDock();
+
+    // 2. Realistic Swings Cycle (4s stopped for boarding, then 9s spin!)
+    const prevSwingsStopped = state.swingsStopped;
+    state.swingsCycle = (state.swingsCycle + dt) % 13.0;
+    state.swingsStopped = state.swingsCycle < 4.0 && state.player.activity !== "swings";
+    if (!state.swingsStopped) state.swingsAngle += dt * 1.35;
+    if (prevSwingsStopped !== state.swingsStopped && state.nearestFun?.id === "swings") updateActionDock();
+
+    // 3. Realistic Ferris Wheel (briefly pauses whenever a gondola reaches the bottom platform!)
+    if (state.ferrisCooldown > 0) state.ferrisCooldown = Math.max(0, state.ferrisCooldown - dt);
+    const ferrisMod = ((state.ferrisAngle % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4);
+    const gondolaAtBottom = ferrisMod < 0.08 || ferrisMod > Math.PI / 4 - 0.08;
+    const prevFerrisBottom = state.ferrisAtBottom;
+    if (state.ferrisStopTimer > 0) {
+      state.ferrisStopTimer -= dt;
+      if (state.nearestFun?.id === "ferris" && state.player.activity !== "ferris") {
+        state.ferrisStopTimer = Math.max(state.ferrisStopTimer, 0.8);
+      }
+      state.ferrisAtBottom = true;
+      if (state.ferrisStopTimer <= 0) {
+        state.ferrisAtBottom = false;
+        state.ferrisCooldown = 2.5;
+      }
+    } else if (gondolaAtBottom && state.ferrisCooldown <= 0 && state.player.activity !== "ferris") {
+      state.ferrisStopTimer = 2.6;
+      state.ferrisAtBottom = true;
+    } else {
+      state.ferrisAtBottom = false;
+      state.ferrisAngle += dt * 0.42;
+    }
+    if (prevFerrisBottom !== state.ferrisAtBottom && state.nearestFun?.id === "ferris") updateActionDock();
+
+    // 4. Realistic Roller Coaster (stops at the boarding station t ≈ 0 for 4.5s so riders can board!)
+    if (state.coasterCooldown > 0) state.coasterCooldown = Math.max(0, state.coasterCooldown - dt);
+    const prevCoasterStation = state.coasterAtStation;
+    const coasterNearStation = state.coasterProgress < 0.025 || state.coasterProgress > 0.975;
+    if (state.coasterStopTimer > 0) {
+      state.coasterStopTimer -= dt;
+      if (state.nearestFun?.id === "coaster" && state.player.activity !== "coaster") {
+        state.coasterStopTimer = Math.max(state.coasterStopTimer, 1.0);
+      }
+      state.coasterAtStation = true;
+      if (state.coasterStopTimer <= 0) {
+        state.coasterAtStation = false;
+        state.coasterCooldown = 5.0;
+      }
+    } else if (coasterNearStation && state.coasterCooldown <= 0 && state.player.activity !== "coaster") {
+      state.coasterStopTimer = 4.5;
+      state.coasterAtStation = true;
+      addPopup(69.2, 4.2, -42, "🎢 Coaster Stopped!", 1);
+    } else {
+      state.coasterAtStation = false;
+      state.coasterProgress = (state.coasterProgress + dt * 0.085) % 1;
+    }
+    if (prevCoasterStation !== state.coasterAtStation && state.nearestFun?.id === "coaster") updateActionDock();
 
     // Connected Zoo Train stops at the Train Station (x ≈ 44, z ≈ 4.2) so people can hop on!
     if (state.trainCooldown > 0) state.trainCooldown = Math.max(0, state.trainCooldown - dt);
@@ -2382,10 +2549,11 @@
       p.y = 0.65 + Math.abs(Math.sin(state.time * 5.2)) * 3.6;
       p.moving = false;
     } else if (p.activity === "swings") {
-      const ang = state.carouselAngle * 1.4;
-      p.x = 50 + Math.cos(ang) * 2.7;
-      p.z = -39 + Math.sin(ang) * 2.7;
-      p.y = 2.65;
+      const ang = state.swingsAngle;
+      const swingOut = state.swingsStopped ? 2.1 : 3.0;
+      p.x = 50 + Math.cos(ang) * swingOut;
+      p.z = -43 + Math.sin(ang) * swingOut;
+      p.y = state.swingsStopped ? 1.4 : 2.8;
       p.yaw = -ang;
       p.moving = false;
     } else if (p.activity === "train") {
@@ -2649,17 +2817,18 @@
         continue;
       } else if (v.activity === "swings") {
         v.activityTimer -= dt;
-        const ang = state.carouselAngle * 1.4 + (v.horseSlot * Math.PI) / 2;
-        v.x = 50 + Math.cos(ang) * 2.7;
-        v.z = -39 + Math.sin(ang) * 2.7;
-        v.y = 2.65;
+        const ang = state.swingsAngle + (v.horseSlot * Math.PI) / 3;
+        const swingOut = state.swingsStopped ? 2.1 : 3.0;
+        v.x = 50 + Math.cos(ang) * swingOut;
+        v.z = -43 + Math.sin(ang) * swingOut;
+        v.y = state.swingsStopped ? 1.4 : 2.8;
         v.yaw = -ang;
         v.moving = false;
         if (v.activityTimer <= 0) {
           v.activity = null;
           v.y = 0;
           v.x = 46;
-          v.z = -36;
+          v.z = -40;
           addPopup(v.x, 2.5, v.z, "🚀", 1);
           sendVisitorToNextFunOrExit(v);
         }
