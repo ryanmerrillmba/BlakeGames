@@ -581,19 +581,21 @@
     babyTimer: 0
   }));
 
-  // Dedicated 🎪 FUN ZONE Attractions (all in one big festive plaza on the East side!)
-  const FUN_ZONE = { x: 45, z: -20, w: 22, d: 44 };
+  // HUGE Realistic 🎪 FUN PARK (Boardwalk Plaza on the East Side with Roller Coaster & Water Slides!)
+  const FUN_ZONE = { x: 54, z: -30, w: 36, d: 68 };
   const FUN_ATTRACTIONS = [
-    { id: "carousel", name: "Animal Carousel", emoji: "🎠", action: "Ride Carousel!", x: 41, z: -9, r: 5.5 },
+    { id: "carousel", name: "Animal Carousel", emoji: "🎠", action: "Ride Carousel!", x: 42, z: -9, r: 5.5 },
     { id: "trampoline", name: "Bouncy Trampoline", emoji: "🤸", action: "Bounce!", x: 50, z: -9, r: 4.5 },
+    { id: "waterslide", name: "Giant Water Slides", emoji: "🌊", action: "Ride Water Slide!", x: 62, z: -12, r: 6.5 },
     { id: "balloons", name: "Balloon Stand", emoji: "🎈", action: "Get a Balloon!", x: 39, z: -16, r: 4.0 },
     { id: "icecream", name: "Ice Cream Stand", emoji: "🍦", action: "Get Ice Cream!", x: 49, z: -16, r: 4.0 },
     { id: "popcorn", name: "Popcorn Stand", emoji: "🍿", action: "Get Popcorn!", x: 49, z: -21.5, r: 4.0 },
-    { id: "slide", name: "Giant Slide", emoji: "🛝", action: "Go Down Slide!", x: 41, z: -22, r: 4.8 },
+    { id: "slide", name: "Playground Slide", emoji: "🛝", action: "Go Down Slide!", x: 41, z: -22, r: 4.8 },
     { id: "stuffies", name: "Stuffy Gift Shop", emoji: "🧸", action: "Get a Stuffy!", x: 39, z: -27.5, r: 4.2 },
-    { id: "ferris", name: "Giant Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -29, r: 6.5 },
-    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -34, r: 4.8 },
-    { id: "swings", name: "Flying Swings", emoji: "🚀", action: "Ride Swings!", x: 50, z: -39, r: 5.2 },
+    { id: "ferris", name: "Giant Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -30, r: 6.5 },
+    { id: "coaster", name: "Mega Roller Coaster", emoji: "🎢", action: "Ride Roller Coaster!", x: 62, z: -42, r: 7.5 },
+    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -35, r: 4.8 },
+    { id: "swings", name: "Flying Swings", emoji: "🚀", action: "Ride Swings!", x: 50, z: -43, r: 5.2 },
     { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: 1.8, r: 5.5 }
   ];
 
@@ -614,10 +616,11 @@
       yaw: 0,
       walkPhase: 0,
       moving: false,
-      activity: null, // 'carousel' | 'slide' | 'train' | 'ferris' | 'trampoline' | 'swings'
+      activity: null, // 'carousel' | 'slide' | 'waterslide' | 'train' | 'ferris' | 'trampoline' | 'swings' | 'coaster'
       slideProgress: 0,
       balloonColor: null,
       hasIceCream: false,
+      hasPopcorn: false,
       stuffySpecies: null
     },
     camYaw: 0,
@@ -635,6 +638,7 @@
     trainCooldown: 0,
     carouselAngle: 0,
     ferrisAngle: 0,
+    coasterProgress: 0,
     time: 0
   };
 
@@ -884,11 +888,12 @@
   function updateActionDock() {
     const p = state.player;
     // If player is on a ride/trampoline, show Hop Off button!
-    if (["carousel", "train", "ferris", "trampoline", "swings"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
       actionDock.classList.remove("hidden");
       const titles = {
         carousel: ["🎠", "Riding the Animal Carousel!"],
         ferris: ["🎡", "Riding the Giant Ferris Wheel!"],
+        coaster: ["🎢", "Riding the Mega Roller Coaster!"],
         train: ["🚂", "Riding the Zoo Train!"],
         trampoline: ["🤸", "Bouncing on the Trampoline!"],
         swings: ["🚀", "Flying on the Swings!"]
@@ -961,10 +966,10 @@
   function doFunAction() {
     ensureAudio();
     const p = state.player;
-    if (["carousel", "train", "ferris", "trampoline", "swings"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
       p.activity = null;
       p.y = 0;
-      p.x = Math.min(54, Math.max(-36, p.x));
+      p.x = Math.min(70, Math.max(-36, p.x));
       p.z = Math.min(16, Math.max(-84, p.z));
       playHappySound();
       updateActionDock();
@@ -982,6 +987,17 @@
       playWeddingFanfare();
       addPopup(f.x, 12.0, f.z, "🎡 SO HIGH!", 1);
       showToast("🎡 Riding the Giant Ferris Wheel!");
+    } else if (f.id === "coaster") {
+      p.activity = "coaster";
+      playWeddingFanfare();
+      addPopup(f.x, 8.0, f.z, "🎢 WHEEE!!", 2);
+      showToast("🎢 Hold on tight!! Riding the Mega Roller Coaster!");
+    } else if (f.id === "waterslide") {
+      p.activity = "waterslide";
+      p.slideProgress = 0;
+      playBabyFanfare();
+      addPopup(f.x, 7.6, f.z, "🌊 SPLASH!", 2);
+      showToast("🌊 Zooming down the Giant Water Slide!");
     } else if (f.id === "trampoline") {
       p.activity = "trampoline";
       playBabyFanfare();
@@ -1000,9 +1016,10 @@
       addPopup(p.x, 3.4, p.z, "🧸 CUTE!", 3);
       showToast(`🧸 You got a cute ${p.stuffySpecies} Stuffy!`);
     } else if (f.id === "popcorn") {
+      p.hasPopcorn = true;
       playHappySound();
-      addPopup(p.x, 3.2, p.z, "🍿 POP!", 4);
-      showToast("🍿 Crunchy buttery Zoo Popcorn!");
+      addPopup(p.x, 3.2, p.z, "🍿 YUM!", 4);
+      showToast("🍿 You got a giant bucket of Zoo Popcorn!");
     } else if (f.id === "slide") {
       p.activity = "slide";
       p.slideProgress = 0;
@@ -1231,6 +1248,16 @@
       drawBox(mat4Scale(mat4Translate(base, -0.58, 1.32 + bob, 0.28), 0.16, 0.3, 0.16), [0.86, 0.64, 0.34]);
       drawBox(mat4Scale(mat4Translate(base, -0.58, 1.54 + bob, 0.28), 0.24, 0.22, 0.24), [0.98, 0.56, 0.76]);
     }
+    // Held VISIBLE 3D Striped Popcorn Bucket overflowing with golden-white Popcorn!
+    if (p.hasPopcorn) {
+      const pm = mat4Translate(base, 0.56, 1.32 + bob, 0.34);
+      drawBox(mat4Scale(pm, 0.34, 0.42, 0.34), [0.94, 0.18, 0.2]);
+      drawBox(mat4Scale(mat4Translate(pm, 0, 0, 0.01), 0.12, 0.43, 0.36), [0.99, 0.99, 0.99]);
+      // Fluffy overflowing 3D popcorn puffs on top!
+      drawBox(mat4Scale(mat4Translate(pm, -0.09, 0.26, 0.04), 0.16, 0.16, 0.16), [0.99, 0.93, 0.56]);
+      drawBox(mat4Scale(mat4Translate(pm, 0.09, 0.28, -0.04), 0.17, 0.17, 0.17), [1.0, 0.96, 0.72]);
+      drawBox(mat4Scale(mat4Translate(pm, 0, 0.32, 0.02), 0.16, 0.16, 0.16), [0.99, 0.9, 0.46]);
+    }
     // Held Cute 3D Plush Stuffy!
     if (p.stuffySpecies) {
       drawAnimal3D({
@@ -1282,6 +1309,13 @@
     if (v.hasIceCream) {
       drawBox(mat4Scale(mat4Translate(base, -0.48, 1.25, 0.24), 0.15, 0.26, 0.15), [0.86, 0.64, 0.34]);
       drawBox(mat4Scale(mat4Translate(base, -0.48, 1.44, 0.24), 0.22, 0.2, 0.22), [0.98, 0.6, 0.78]);
+    }
+    if (v.hasPopcorn) {
+      const pm = mat4Translate(base, 0.48, 1.25, 0.28);
+      drawBox(mat4Scale(pm, 0.3, 0.38, 0.3), [0.94, 0.18, 0.2]);
+      drawBox(mat4Scale(mat4Translate(pm, 0, 0, 0.01), 0.1, 0.39, 0.32), [0.99, 0.99, 0.99]);
+      drawBox(mat4Scale(mat4Translate(pm, -0.07, 0.23, 0.03), 0.14, 0.14, 0.14), [0.99, 0.93, 0.56]);
+      drawBox(mat4Scale(mat4Translate(pm, 0.07, 0.25, -0.03), 0.15, 0.15, 0.15), [1.0, 0.96, 0.72]);
     }
     if (v.stuffySpecies) {
       drawAnimal3D({
@@ -1786,13 +1820,34 @@
   }
 
   // ========================
-  // Dedicated 🎪 FUN ZONE Plaza (All Fun Attractions in One Awesome Place!)
+  // HUGE Realistic 🎪 FUN PARK (Boardwalk, Roller Coaster, Water Slides, Ferris Wheel, Carousel, Popcorn!)
   // ========================
+  function getCoasterPoint(t) {
+    const ang = t * Math.PI * 2;
+    const rx = 7.2, rz = 13.5;
+    const x = 62 + Math.cos(ang) * rx;
+    const z = -42 + Math.sin(ang) * rz;
+    // Realistic giant climb hill + thrilling fast drop + camelback second hill!
+    const y = 2.0 + Math.pow(Math.max(0, Math.sin(ang)), 1.5) * 10.0 + Math.pow(Math.max(0, -Math.sin(ang)), 1.6) * 5.2;
+    const angNext = (t + 0.008) * Math.PI * 2;
+    const nx = 62 + Math.cos(angNext) * rx;
+    const nz = -42 + Math.sin(angNext) * rz;
+    const yaw = Math.atan2(nx - x, nz - z);
+    return { x, y, z, yaw };
+  }
+
   function drawFunAttractions() {
-    // Festive Fun Zone Plaza Floor & Border (x = 44, z = -17, w = 18, d = 36)
-    drawWorldBox(FUN_ZONE.x, 0.05, FUN_ZONE.z, FUN_ZONE.w, 0.1, FUN_ZONE.d, [0.98, 0.92, 0.72]);
-    drawWorldBox(FUN_ZONE.x, 0.08, FUN_ZONE.z, FUN_ZONE.w - 1.6, 0.08, FUN_ZONE.d - 1.6, [0.76, 0.94, 0.96]);
-    // Colorful Fun Zone Entrance Archway facing the zoo (x = 35, z = -16.5)
+    // HUGE Realistic Paved Boardwalk Plaza Floor with curb trim & streetlamps!
+    drawWorldBox(FUN_ZONE.x, 0.04, FUN_ZONE.z, FUN_ZONE.w, 0.08, FUN_ZONE.d, [0.82, 0.8, 0.76]);
+    drawWorldBox(FUN_ZONE.x, 0.07, FUN_ZONE.z, FUN_ZONE.w - 1.6, 0.06, FUN_ZONE.d - 1.6, [0.88, 0.86, 0.82]);
+    // Realistic park streetlamps & wooden benches along the boardwalk
+    [-6, -20, -34, -48].forEach((lz) => {
+      drawWorldBox(36.8, 2.2, lz, 0.22, 4.4, 0.22, [0.22, 0.24, 0.28]);
+      drawWorldBox(36.8, 4.5, lz, 0.6, 0.6, 0.6, [1.0, 0.94, 0.65]);
+      drawWorldBox(54.5, 0.45, lz, 2.2, 0.2, 0.75, [0.58, 0.36, 0.16]);
+      drawWorldBox(54.5, 0.8, lz - 0.32, 2.2, 0.55, 0.14, [0.58, 0.36, 0.16]);
+    });
+    // Colorful Fun Park Entrance Archway facing the zoo (x = 35.2, z = -16.5)
     drawWorldBox(35.2, 2.5, -19.5, 0.7, 5.0, 0.7, [0.96, 0.34, 0.56]);
     drawWorldBox(35.2, 2.5, -13.5, 0.7, 5.0, 0.7, [0.22, 0.68, 0.98]);
     drawWorldBox(35.2, 5.1, -16.5, 0.9, 1.0, 7.2, [1.0, 0.82, 0.18]);
@@ -1885,11 +1940,76 @@
     drawWorldBox(ix, 2.3, iz, 2.4, 0.38, 1.6, [0.96, 0.42, 0.68]);
     drawWorldBox(ix, 1.5, iz, 0.16, 1.4, 0.16, [0.9, 0.9, 0.9]);
 
-    // 7. Popcorn Stand (x = 49, z = -21.5)
+    // 7. Realistic Popcorn Machine Stand with VISIBLE popping 3D popcorn kernels! (x = 49, z = -21.5)
     const px = 49, pz = -21.5;
-    drawWorldBox(px, 0.65, pz, 1.6, 1.2, 1.2, [0.92, 0.22, 0.24]);
-    drawWorldBox(px, 1.65, pz, 1.4, 0.9, 1.0, [0.98, 0.92, 0.48]);
-    drawWorldBox(px, 2.3, pz, 1.8, 0.32, 1.4, [0.98, 0.98, 0.98]);
+    drawWorldBox(px, 0.65, pz, 1.8, 1.2, 1.3, [0.9, 0.18, 0.2]);
+    drawWorldBox(px, 0.65, pz + 0.66, 0.55, 1.2, 0.04, [0.99, 0.99, 0.99]);
+    // Glass case + golden popcorn pile + jumping popping kernels!
+    drawWorldBox(px, 1.42, pz, 1.35, 0.36, 0.95, [0.99, 0.93, 0.54]);
+    for (let k = 0; k < 6; k++) {
+      const kx = px - 0.45 + (k % 3) * 0.45;
+      const kz = pz - 0.2 + Math.floor(k / 3) * 0.4;
+      const ky = 1.65 + Math.abs(Math.sin(state.time * 8 + k * 1.4)) * 0.65;
+      drawWorldBox(kx, ky, kz, 0.2, 0.2, 0.2, [1.0, 0.96, 0.66]);
+    }
+    drawWorldBox(px, 2.5, pz, 2.0, 0.35, 1.5, [0.9, 0.18, 0.2]);
+    drawWorldBox(px - 0.8, 1.8, pz - 0.55, 0.1, 1.3, 0.1, [0.96, 0.84, 0.22]);
+    drawWorldBox(px + 0.8, 1.8, pz - 0.55, 0.1, 1.3, 0.1, [0.96, 0.84, 0.22]);
+    drawWorldBox(px - 0.8, 1.8, pz + 0.55, 0.1, 1.3, 0.1, [0.96, 0.84, 0.22]);
+    drawWorldBox(px + 0.8, 1.8, pz + 0.55, 0.1, 1.3, 0.1, [0.96, 0.84, 0.22]);
+
+    // 11. 🎢 REALISTIC MEGA 3D ROLLER COASTER (x = 62, z = -42)!
+    const coasterSegments = 36;
+    for (let i = 0; i < coasterSegments; i++) {
+      const t1 = i / coasterSegments;
+      const t2 = (i + 1) / coasterSegments;
+      const p1 = getCoasterPoint(t1);
+      const p2 = getCoasterPoint(t2);
+      const mx = (p1.x + p2.x) * 0.5;
+      const my = (p1.y + p2.y) * 0.5;
+      const mz = (p1.z + p2.z) * 0.5;
+      const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z);
+      const yaw = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+      // Track steel rail & cross-ties
+      drawWorldBox(mx, my, mz, 1.45, 0.26, segLen + 0.15, [0.88, 0.22, 0.24], yaw);
+      // Tall steel support pillars every 3rd segment
+      if (i % 3 === 0) {
+        drawWorldBox(p1.x, p1.y * 0.5, p1.z, 0.42, p1.y, 0.42, [0.34, 0.38, 0.44]);
+      }
+    }
+    // Connected 3-car Roller Coaster Train zooming over the giant hills!
+    const cCars = [0, -0.025, -0.05];
+    const cCols = [[0.98, 0.78, 0.14], [0.22, 0.68, 0.98], [0.96, 0.34, 0.58]];
+    cCars.forEach((off, idx) => {
+      const cp = getCoasterPoint((state.coasterProgress + off + 1) % 1);
+      drawWorldBox(cp.x, cp.y + 0.65, cp.z, 1.4, 0.95, 2.2, cCols[idx], cp.yaw);
+    });
+
+    // 12. 🌊 GIANT 3D WATER SLIDES & SPLASH POOL (x = 62, z = -12)!
+    // Big sparkling 3D Splash Pool
+    drawWorldBox(62, 0.22, -6.5, 9.6, 0.44, 8.6, [0.84, 0.88, 0.92]);
+    drawWorldBox(62, 0.36, -6.5, 8.4, 0.24, 7.4, [0.16, 0.74, 0.98]);
+    // Tall Water Slide Tower & Staircase (z = -18, y up to 7.4)
+    drawWorldBox(62, 3.7, -18, 5.2, 7.4, 3.6, [0.76, 0.62, 0.44]);
+    drawWorldBox(62, 7.6, -18, 5.8, 0.4, 4.2, [0.2, 0.64, 0.96]);
+    // Dual Giant Water Slides swooping down from y=7.4 into the Splash Pool at z=-8!
+    for (let s = 0; s < 10; s++) {
+      const f = s / 9;
+      const sz2 = -16.5 + f * 9.0;
+      const sy2 = 7.2 - f * 6.4;
+      const wave = Math.sin(f * Math.PI) * 1.1;
+      // Slide 1 (Turquoise curving slide)
+      drawWorldBox(60.2 - wave, sy2, sz2, 1.6, 0.3, 1.35, [0.12, 0.82, 0.88]);
+      drawWorldBox(60.2 - wave, sy2 + 0.18, sz2, 1.1, 0.12, 1.35, [0.62, 0.94, 1.0]);
+      // Slide 2 (Sunny Yellow-Orange racing slide)
+      drawWorldBox(63.8 + wave, sy2, sz2, 1.6, 0.3, 1.35, [0.98, 0.64, 0.14]);
+      drawWorldBox(63.8 + wave, sy2 + 0.18, sz2, 1.1, 0.12, 1.35, [0.62, 0.94, 1.0]);
+    }
+    // Animated splashing water droplets in the pool!
+    for (let d = 0; d < 5; d++) {
+      const dy = 0.7 + Math.abs(Math.sin(state.time * 6 + d * 1.3)) * 1.1;
+      drawWorldBox(59.8 + d * 1.1, dy, -7.2, 0.32, 0.32, 0.32, [0.78, 0.96, 1.0]);
+    }
 
     // 8. 🧸 STUFFY GIFT SHOP Stand with cute plushies on display (x = 39, z = -27.5)!
     const stx = 39, stz = -27.5;
@@ -1955,7 +2075,7 @@
   }
 
   function getTrainPoint(t) {
-    const minX = -35.5, maxX = 55.5, minZ = -85.5, maxZ = 4.2;
+    const minX = -35.5, maxX = 73.5, minZ = -85.5, maxZ = 4.2;
     const w = maxX - minX, h = maxZ - minZ;
     const perim = 2 * (w + h);
     let d = (((t % 1) + 1) % 1) * perim;
@@ -2089,9 +2209,8 @@
   }
 
   function isPlayerBlocked(x, z) {
-    if (x < -38 || x > 56 || z < -86 || z > 19) return true;
+    if (x < -38 || x > 74 || z < -86 || z > 19) return true;
     if (Math.abs(z - 6.0) < 0.9 && Math.abs(x) > 4.2) return true;
-    // Zookeeper CAN walk inside every enclosure to feed & give love, and all around the Fun Zone!
     return false;
   }
 
@@ -2151,6 +2270,7 @@
     state.time += dt;
     state.carouselAngle += dt * 0.9;
     state.ferrisAngle += dt * 0.42;
+    state.coasterProgress = (state.coasterProgress + dt * 0.085) % 1;
 
     // Connected Zoo Train stops at the Train Station (x ≈ 44, z ≈ 4.2) so people can hop on!
     if (state.trainCooldown > 0) state.trainCooldown = Math.max(0, state.trainCooldown - dt);
@@ -2190,12 +2310,12 @@
     if (state.keys["d"] || state.keys["arrowright"] || state.dpad.right) moveRight += 1;
 
     if (moveForward !== 0 || moveRight !== 0) {
-      if (["carousel", "train", "ferris", "trampoline", "swings"].includes(p.activity)) {
+      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
         p.activity = null;
         p.y = 0;
         updateActionDock();
       }
-      if (p.activity !== "slide") {
+      if (p.activity !== "slide" && p.activity !== "waterslide") {
         const len = Math.hypot(moveForward, moveRight);
         moveForward /= len;
         moveRight /= len;
@@ -2230,9 +2350,32 @@
       const ang = state.ferrisAngle;
       p.x = 50;
       p.y = 8.2 + Math.sin(ang) * 6.2 - 0.65;
-      p.z = -29 + Math.cos(ang) * 6.2;
+      p.z = -30 + Math.cos(ang) * 6.2;
       p.yaw = -Math.PI / 2;
       p.moving = false;
+    } else if (p.activity === "coaster") {
+      const cp = getCoasterPoint(state.coasterProgress);
+      p.x = cp.x;
+      p.y = cp.y + 0.8;
+      p.z = cp.z;
+      p.yaw = cp.yaw;
+      p.moving = false;
+    } else if (p.activity === "waterslide") {
+      p.slideProgress += dt * 0.55;
+      const t = Math.min(1, p.slideProgress);
+      const wave = Math.sin(t * Math.PI) * 1.1;
+      p.x = 60.2 - wave;
+      p.z = -16.5 + t * 9.5;
+      p.y = 7.4 - t * 6.8;
+      p.yaw = 0;
+      p.moving = false;
+      if (p.slideProgress >= 1) {
+        p.activity = null;
+        p.y = 0;
+        addPopup(p.x, 2.4, p.z, "💦 SPLASH!!", 5);
+        playHappySound();
+        updateActionDock();
+      }
     } else if (p.activity === "trampoline") {
       p.x = 50;
       p.z = -9;
@@ -2418,6 +2561,7 @@
           isKid,
           balloonColor: null,
           hasIceCream: false,
+          hasPopcorn: false,
           stuffySpecies: null,
           stopsLeft: 1,
           funStopsLeft: 3, // Stay at the Fun Zone for 3 fun activities!
@@ -2520,6 +2664,39 @@
           sendVisitorToNextFunOrExit(v);
         }
         continue;
+      } else if (v.activity === "coaster") {
+        v.activityTimer -= dt;
+        const cp = getCoasterPoint((state.coasterProgress - 0.025 + 1) % 1);
+        v.x = cp.x;
+        v.y = cp.y + 0.75;
+        v.z = cp.z;
+        v.yaw = cp.yaw;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          v.x = 56;
+          v.z = -38;
+          addPopup(v.x, 2.5, v.z, "🎢 WHEEE!", 1);
+          sendVisitorToNextFunOrExit(v);
+        }
+        continue;
+      } else if (v.activity === "waterslide") {
+        v.activityTimer -= dt;
+        const t = Math.min(1, 1 - v.activityTimer / 1.8);
+        const wave = Math.sin(t * Math.PI) * 1.1;
+        v.x = 63.8 + wave;
+        v.z = -16.5 + t * 9.5;
+        v.y = 7.4 - t * 6.8;
+        v.yaw = 0;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          addPopup(v.x, 2.4, v.z, "💦 SPLASH!", 2);
+          sendVisitorToNextFunOrExit(v);
+        }
+        continue;
       } else if (v.activity === "slide") {
         v.activityTimer -= dt;
         const t = Math.min(1, 1 - v.activityTimer / 1.5);
@@ -2580,7 +2757,14 @@
           v.stuffySpecies = pool[Math.floor(Math.random() * pool.length)];
           addPopup(v.x, 2.6, v.z, "🧸", 1);
           sendVisitorToNextFunOrExit(v);
+        } else if (f.id === "coaster") {
+          v.activity = "coaster";
+          v.activityTimer = 7.5;
+        } else if (f.id === "waterslide") {
+          v.activity = "waterslide";
+          v.activityTimer = 1.8;
         } else if (f.id === "popcorn") {
+          v.hasPopcorn = true;
           addPopup(v.x, 2.5, v.z, "🍿", 1);
           sendVisitorToNextFunOrExit(v);
         } else if (f.id === "slide") {

@@ -166,12 +166,41 @@ test.describe('Hogle Zoo 3D', () => {
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 50;
-      state.player.z = -29;
+      state.player.z = -30;
     });
     await expect(page.locator('#btn-fun-action')).toBeVisible();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('ferris');
     await page.locator('#btn-fun-action').click();
+
+    // Ride the Mega Roller Coaster
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 62;
+      state.player.z = -42;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('coaster');
+    await page.locator('#btn-fun-action').click();
+
+    // Ride the Giant Water Slide
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 62;
+      state.player.z = -12;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('waterslide');
+    await page.evaluate(() => { window.__HOGLE_ZOO__.state.player.activity = null; });
+
+    // Get visible Popcorn bucket at Popcorn Stand
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 49;
+      state.player.z = -21.5;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.hasPopcorn)).toBe(true);
 
     // Get a Stuffy at the Stuffy Gift Shop
     await page.evaluate(() => {
