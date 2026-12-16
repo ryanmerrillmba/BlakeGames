@@ -396,20 +396,99 @@
     uTex: gl.getUniformLocation(texProg, "uTex")
   };
 
-  function beginColorPass(vp) {
-    gl.useProgram(colorProg);
-    gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
+  // Smooth 3D Sphere & Cylinder Geometry Builders for Realistic Organic Animals!
+  function buildSphereData(latSegs = 10, lonSegs = 14) {
+    const verts = [];
+    const pushV = (x, y, z) => {
+      const len = Math.hypot(x, y, z) || 1;
+      verts.push(x * 0.5, y * 0.5, z * 0.5, x / len, y / len, z / len);
+    };
+    for (let i = 0; i < latSegs; i++) {
+      const t1 = (i / latSegs) * Math.PI;
+      const t2 = ((i + 1) / latSegs) * Math.PI;
+      for (let j = 0; j < lonSegs; j++) {
+        const p1 = (j / lonSegs) * Math.PI * 2;
+        const p2 = ((j + 1) / lonSegs) * Math.PI * 2;
+        const a = [Math.sin(t1) * Math.cos(p1), Math.cos(t1), Math.sin(t1) * Math.sin(p1)];
+        const b = [Math.sin(t2) * Math.cos(p1), Math.cos(t2), Math.sin(t2) * Math.sin(p1)];
+        const c = [Math.sin(t2) * Math.cos(p2), Math.cos(t2), Math.sin(t2) * Math.sin(p2)];
+        const d = [Math.sin(t1) * Math.cos(p2), Math.cos(t1), Math.sin(t1) * Math.sin(p2)];
+        pushV(...a); pushV(...b); pushV(...c);
+        pushV(...a); pushV(...c); pushV(...d);
+      }
+    }
+    return new Float32Array(verts);
+  }
+
+  function buildCylData(segs = 12) {
+    const verts = [];
+    for (let i = 0; i < segs; i++) {
+      const a1 = (i / segs) * Math.PI * 2;
+      const a2 = ((i + 1) / segs) * Math.PI * 2;
+      const x1 = Math.cos(a1) * 0.5, z1 = Math.sin(a1) * 0.5;
+      const x2 = Math.cos(a2) * 0.5, z2 = Math.sin(a2) * 0.5;
+      const nx1 = Math.cos(a1), nz1 = Math.sin(a1);
+      const nx2 = Math.cos(a2), nz2 = Math.sin(a2);
+      // Side quad
+      verts.push(x1, -0.5, z1, nx1, 0, nz1,  x2, -0.5, z2, nx2, 0, nz2,  x2, 0.5, z2, nx2, 0, nz2);
+      verts.push(x1, -0.5, z1, nx1, 0, nz1,  x2, 0.5, z2, nx2, 0, nz2,  x1, 0.5, z1, nx1, 0, nz1);
+      // Top cap
+      verts.push(0, 0.5, 0, 0, 1, 0,  x2, 0.5, z2, 0, 1, 0,  x1, 0.5, z1, 0, 1, 0);
+      // Bottom cap
+      verts.push(0, -0.5, 0, 0, -1, 0,  x1, -0.5, z1, 0, -1, 0,  x2, -0.5, z2, 0, -1, 0);
+    }
+    return new Float32Array(verts);
+  }
+
+  const sphereData = buildSphereData(10, 14);
+  const sphereCount = sphereData.length / 6;
+  const sphereBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, sphereBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, sphereData, gl.STATIC_DRAW);
+
+  const cylData = buildCylData(12);
+  const cylCount = cylData.length / 6;
+  const cylBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, cylBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, cylData, gl.STATIC_DRAW);
+
+  let activeColorBuf = null;
+  function bindColorMesh(buf) {
+    if (activeColorBuf === buf) return;
+    activeColorBuf = buf;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.enableVertexAttribArray(cLoc.aPos);
     gl.vertexAttribPointer(cLoc.aPos, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(cLoc.aNormal);
     gl.vertexAttribPointer(cLoc.aNormal, 3, gl.FLOAT, false, 24, 12);
+  }
+
+  function beginColorPass(vp) {
+    gl.useProgram(colorProg);
+    activeColorBuf = null;
+    bindColorMesh(cubeBuf);
     gl.uniformMatrix4fv(cLoc.uVP, false, vp);
   }
 
   function drawBox(model, color) {
+    bindColorMesh(cubeBuf);
     gl.uniformMatrix4fv(cLoc.uModel, false, model);
     gl.uniform3fv(cLoc.uColor, color);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
+  }
+
+  function drawSphere(model, color) {
+    bindColorMesh(sphereBuf);
+    gl.uniformMatrix4fv(cLoc.uModel, false, model);
+    gl.uniform3fv(cLoc.uColor, color);
+    gl.drawArrays(gl.TRIANGLES, 0, sphereCount);
+  }
+
+  function drawCyl(model, color) {
+    bindColorMesh(cylBuf);
+    gl.uniformMatrix4fv(cLoc.uModel, false, model);
+    gl.uniform3fv(cLoc.uColor, color);
+    gl.drawArrays(gl.TRIANGLES, 0, cylCount);
   }
 
   function drawWorldBox(x, y, z, sx, sy, sz, color, rotY = 0) {
@@ -421,6 +500,7 @@
 
   function drawEntranceSign(vp) {
     gl.useProgram(texProg);
+    activeColorBuf = null;
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     gl.enableVertexAttribArray(tLoc.aPos);
     gl.vertexAttribPointer(tLoc.aPos, 3, gl.FLOAT, false, 20, 0);
@@ -438,13 +518,13 @@
     gl.drawArrays(gl.TRIANGLES, 0, 12);
   }
 
-  // Front-facing 3D eyes on the +Z face of EVERY animal & person!
+  // Smooth rounded front-facing 3D eyes on the +Z face of EVERY animal & person!
   function drawEyes(headMat, xOff, yOff, zOff, eyeSize = 0.14) {
     const white = [0.99, 0.99, 1.0];
-    const black = [0.07, 0.07, 0.09];
+    const black = [0.06, 0.06, 0.08];
     [-xOff, xOff].forEach((ex) => {
-      drawBox(mat4Scale(mat4Translate(headMat, ex, yOff, zOff), eyeSize, eyeSize, 0.06), white);
-      drawBox(mat4Scale(mat4Translate(headMat, ex, yOff, zOff + 0.03), eyeSize * 0.58, eyeSize * 0.58, 0.05), black);
+      drawSphere(mat4Scale(mat4Translate(headMat, ex, yOff, zOff), eyeSize, eyeSize, eyeSize * 0.65), white);
+      drawSphere(mat4Scale(mat4Translate(headMat, ex, yOff, zOff + eyeSize * 0.25), eyeSize * 0.56, eyeSize * 0.56, eyeSize * 0.5), black);
     });
   }
 
@@ -1461,142 +1541,157 @@
 
   function drawGiraffe3D(a) {
     const base = getAnimalBase(a);
-    const coat = [0.92, 0.76, 0.32];
-    const belly = [0.96, 0.88, 0.62];
-    const spot = [0.48, 0.27, 0.11];
-    const hoof = [0.22, 0.16, 0.11];
+    const coat = [0.92, 0.76, 0.34];
+    const belly = [0.96, 0.9, 0.68];
+    const spot = [0.46, 0.26, 0.1];
+    const hoof = [0.2, 0.14, 0.1];
     const swing = Math.sin(a.walkPhase) * 0.26;
 
-    [[-0.38, 0.74], [0.38, 0.74], [-0.38, -0.74], [0.38, -0.74]].forEach(([lx, lz], idx) => {
+    [[-0.36, 0.72], [0.36, 0.72], [-0.36, -0.72], [0.36, -0.72]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.92, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.2, 1.84, 0.2), coat);
-      drawBox(mat4Scale(mat4Translate(lm, 0, -0.88, 0), 0.22, 0.16, 0.22), hoof);
+      drawCyl(mat4Scale(lm, 0.19, 1.84, 0.19), coat);
+      drawSphere(mat4Scale(mat4Translate(lm, 0, -0.1, 0), 0.23, 0.22, 0.23), coat); // Knee joint
+      drawCyl(mat4Scale(mat4Translate(lm, 0, -0.88, 0), 0.22, 0.18, 0.22), hoof);
     });
 
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.98, 0), 1.06, 0.92, 1.85), coat);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.56, 0), 0.88, 0.18, 1.65), belly);
-    drawBox(mat4Scale(mat4Translate(base, 0.55, 2.06, 0.32), 0.05, 0.3, 0.34), spot);
-    drawBox(mat4Scale(mat4Translate(base, 0.55, 1.84, -0.35), 0.05, 0.26, 0.3), spot);
-    drawBox(mat4Scale(mat4Translate(base, -0.55, 2.02, -0.2), 0.05, 0.32, 0.32), spot);
-    drawBox(mat4Scale(mat4Translate(base, -0.55, 1.86, 0.42), 0.05, 0.26, 0.28), spot);
+    // Organic rounded torso + sloped shoulders + belly + rounded spots
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.98, 0), 1.12, 1.02, 2.02), coat);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 2.18, 0.56), 0.95, 0.85, 0.95), coat);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.62, 0), 0.88, 0.36, 1.68), belly);
+    [[0.52, 2.08, 0.32], [0.5, 1.84, -0.35], [-0.52, 2.04, -0.2], [-0.5, 1.86, 0.4], [0.46, 2.18, -0.02], [-0.46, 2.18, 0.12]].forEach(([sx, sy, sz]) => {
+      drawSphere(mat4Scale(mat4Translate(base, sx, sy, sz), 0.18, 0.3, 0.34), spot);
+    });
 
-    let neck = mat4Translate(base, 0, 3.45, 0.72);
-    neck = mat4RotateX(neck, 0.14);
-    drawBox(mat4Scale(neck, 0.42, 2.35, 0.44), coat);
-    drawBox(mat4Scale(mat4Translate(neck, 0.22, 0.35, 0), 0.05, 0.26, 0.22), spot);
-    drawBox(mat4Scale(mat4Translate(neck, -0.22, -0.25, 0), 0.05, 0.26, 0.22), spot);
-    drawBox(mat4Scale(mat4Translate(neck, 0, 0, -0.24), 0.1, 2.1, 0.12), spot);
+    // Long slender cylindrical neck + spots + mane ridge
+    let neck = mat4Translate(base, 0, 3.45, 0.76);
+    neck = mat4RotateX(neck, 0.15);
+    drawCyl(mat4Scale(neck, 0.38, 2.4, 0.4), coat);
+    drawSphere(mat4Scale(mat4Translate(neck, 0.17, 0.42, 0.04), 0.14, 0.28, 0.24), spot);
+    drawSphere(mat4Scale(mat4Translate(neck, -0.17, -0.18, 0.04), 0.14, 0.28, 0.24), spot);
+    drawBox(mat4Scale(mat4Translate(neck, 0, 0, -0.22), 0.08, 2.15, 0.14), spot);
 
-    const head = mat4Translate(base, 0, 4.62, 0.98);
-    drawBox(mat4Scale(head, 0.54, 0.48, 0.82), coat);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.46), 0.4, 0.32, 0.34), [0.88, 0.74, 0.52]);
-    drawEyes(head, 0.18, 0.1, 0.42, 0.14);
-    drawBox(mat4Scale(mat4Translate(head, 0.34, 0.18, -0.15), 0.24, 0.12, 0.14), coat);
-    drawBox(mat4Scale(mat4Translate(head, -0.34, 0.18, -0.15), 0.24, 0.12, 0.14), coat);
-    drawBox(mat4Scale(mat4Translate(head, 0.14, 0.36, -0.06), 0.09, 0.3, 0.09), spot);
-    drawBox(mat4Scale(mat4Translate(head, -0.14, 0.36, -0.06), 0.09, 0.3, 0.09), spot);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.65, -1.02), 0.1, 0.72, 0.1), spot);
-    drawBowTie(base, a.role, 0, 2.2, 0.98, 0.95);
+    // Sculpted giraffe head, tapered muzzle, ears, ossicones & smooth eyes
+    const head = mat4Translate(base, 0, 4.65, 1.02);
+    drawSphere(mat4Scale(head, 0.56, 0.52, 0.82), coat);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.08, 0.46), 0.38, 0.32, 0.46), [0.88, 0.75, 0.54]);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.05, 0.68), 0.22, 0.14, 0.1), [0.32, 0.22, 0.16]);
+    drawEyes(head, 0.18, 0.1, 0.36, 0.14);
+    drawSphere(mat4Scale(mat4Translate(head, 0.34, 0.18, -0.14), 0.28, 0.12, 0.16), coat);
+    drawSphere(mat4Scale(mat4Translate(head, -0.34, 0.18, -0.14), 0.28, 0.12, 0.16), coat);
+    drawCyl(mat4Scale(mat4Translate(head, 0.13, 0.36, -0.06), 0.07, 0.3, 0.07), coat);
+    drawCyl(mat4Scale(mat4Translate(head, -0.13, 0.36, -0.06), 0.07, 0.3, 0.07), coat);
+    drawSphere(mat4Scale(mat4Translate(head, 0.13, 0.52, -0.06), 0.11, 0.11, 0.11), spot);
+    drawSphere(mat4Scale(mat4Translate(head, -0.13, 0.52, -0.06), 0.11, 0.11, 0.11), spot);
+    drawCyl(mat4Scale(mat4Translate(base, 0, 1.65, -1.04), 0.08, 0.75, 0.08), coat);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.24, -1.06), 0.18, 0.24, 0.18), spot);
+    drawBowTie(base, a.role, 0, 2.25, 0.98, 0.92);
   }
 
   function drawHighlandCow3D(a) {
     const base = getAnimalBase(a);
-    const ginger = [0.76, 0.38, 0.16];
-    const shaggyDark = [0.62, 0.29, 0.11];
+    const ginger = [0.74, 0.36, 0.15];
+    const shaggyDark = [0.58, 0.27, 0.1];
     const snoutCol = [0.88, 0.68, 0.54];
     const hornCol = [0.92, 0.88, 0.76];
     const hoof = [0.2, 0.15, 0.12];
     const swing = Math.sin(a.walkPhase) * 0.24;
 
-    [[-0.48, 0.66], [0.48, 0.66], [-0.48, -0.66], [0.48, -0.66]].forEach(([lx, lz], idx) => {
+    [[-0.46, 0.64], [0.46, 0.64], [-0.46, -0.64], [0.46, -0.64]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.48, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.32, 0.96, 0.32), shaggyDark);
-      drawBox(mat4Scale(mat4Translate(lm, 0, -0.44, 0), 0.34, 0.16, 0.34), hoof);
+      drawCyl(mat4Scale(lm, 0.3, 0.96, 0.3), shaggyDark);
+      drawCyl(mat4Scale(mat4Translate(lm, 0, -0.44, 0), 0.32, 0.16, 0.32), hoof);
     });
 
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0), 1.38, 1.05, 1.98), ginger);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.88, 0), 1.44, 0.42, 1.85), shaggyDark);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.72, 0.25), 1.22, 0.26, 1.25), ginger);
+    // Plush rounded shaggy Highland Cow barrel body & fur layers
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.26, 0), 1.44, 1.14, 2.15), ginger);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.92, 0), 1.48, 0.56, 1.92), shaggyDark);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.54, 0.42), 1.28, 0.78, 1.15), ginger);
 
-    const head = mat4Translate(base, 0, 1.52, 1.22);
-    drawBox(mat4Scale(head, 0.94, 0.86, 0.88), ginger);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.16, 0.48), 0.64, 0.42, 0.32), snoutCol);
-    drawBox(mat4Scale(mat4Translate(head, -0.14, -0.12, 0.65), 0.1, 0.08, 0.05), [0.3, 0.18, 0.14]);
-    drawBox(mat4Scale(mat4Translate(head, 0.14, -0.12, 0.65), 0.1, 0.08, 0.05), [0.3, 0.18, 0.14]);
-    drawEyes(head, 0.24, 0.08, 0.46, 0.16);
-    drawBox(mat4Scale(mat4Translate(head, 0, 0.36, 0.38), 0.96, 0.34, 0.32), shaggyDark);
-    drawBox(mat4Scale(mat4Translate(head, -0.58, 0.16, -0.05), 0.28, 0.16, 0.2), shaggyDark);
-    drawBox(mat4Scale(mat4Translate(head, 0.58, 0.16, -0.05), 0.28, 0.16, 0.2), shaggyDark);
-    drawBox(mat4Scale(mat4Translate(head, -0.68, 0.44, -0.02), 0.58, 0.16, 0.16), hornCol);
-    drawBox(mat4Scale(mat4Translate(head, -0.94, 0.66, 0.04), 0.16, 0.44, 0.16), hornCol);
-    drawBox(mat4Scale(mat4Translate(head, 0.68, 0.44, -0.02), 0.58, 0.16, 0.16), hornCol);
-    drawBox(mat4Scale(mat4Translate(head, 0.94, 0.66, 0.04), 0.16, 0.44, 0.16), hornCol);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.15, -1.08), 0.14, 0.68, 0.14), shaggyDark);
-    drawBowTie(base, a.role, 0, 1.0, 1.06, 0.95);
+    const head = mat4Translate(base, 0, 1.52, 1.24);
+    drawSphere(mat4Scale(head, 0.96, 0.9, 0.92), ginger);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.16, 0.44), 0.62, 0.42, 0.4), snoutCol);
+    drawSphere(mat4Scale(mat4Translate(head, -0.14, -0.12, 0.62), 0.1, 0.08, 0.08), [0.3, 0.18, 0.14]);
+    drawSphere(mat4Scale(mat4Translate(head, 0.14, -0.12, 0.62), 0.1, 0.08, 0.08), [0.3, 0.18, 0.14]);
+    drawEyes(head, 0.24, 0.08, 0.42, 0.16);
+    // Shaggy Highland bangs & floppy ears
+    drawSphere(mat4Scale(mat4Translate(head, 0, 0.36, 0.32), 0.96, 0.38, 0.42), shaggyDark);
+    drawSphere(mat4Scale(mat4Translate(head, -0.56, 0.14, -0.05), 0.34, 0.16, 0.22), shaggyDark);
+    drawSphere(mat4Scale(mat4Translate(head, 0.56, 0.14, -0.05), 0.34, 0.16, 0.22), shaggyDark);
+    // Curved cylindrical Highland horns!
+    let hL = mat4RotateZ(mat4Translate(head, -0.64, 0.38, -0.02), Math.PI / 2 - 0.25);
+    drawCyl(mat4Scale(hL, 0.14, 0.62, 0.14), hornCol);
+    drawCyl(mat4Scale(mat4Translate(head, -0.94, 0.66, 0.04), 0.11, 0.48, 0.11), hornCol);
+    let hR = mat4RotateZ(mat4Translate(head, 0.64, 0.38, -0.02), -Math.PI / 2 + 0.25);
+    drawCyl(mat4Scale(hR, 0.14, 0.62, 0.14), hornCol);
+    drawCyl(mat4Scale(mat4Translate(head, 0.94, 0.66, 0.04), 0.11, 0.48, 0.11), hornCol);
+    drawCyl(mat4Scale(mat4Translate(base, 0, 1.15, -1.1), 0.12, 0.68, 0.12), shaggyDark);
+    drawBowTie(base, a.role, 0, 1.0, 1.08, 0.95);
   }
 
-  // NEW! Realistic Silverback 3D Gorilla!!
   function drawGorilla3D(a) {
     const base = getAnimalBase(a);
-    const charcoal = [0.18, 0.18, 0.2];
-    const silver = [0.58, 0.6, 0.64];
-    const face = [0.28, 0.26, 0.27];
+    const charcoal = [0.17, 0.17, 0.19];
+    const silver = [0.58, 0.6, 0.65];
+    const face = [0.27, 0.25, 0.26];
     const swing = Math.sin(a.walkPhase) * 0.25;
 
-    // Muscular back legs
     [[-0.44, -0.35], [0.44, -0.35]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.45, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.42, 0.9, 0.44), charcoal);
+      drawCyl(mat4Scale(lm, 0.44, 0.9, 0.44), charcoal);
+      drawSphere(mat4Scale(mat4Translate(lm, 0, -0.4, 0.08), 0.44, 0.22, 0.5), face);
     });
-    // Long strong front knuckle-walking arms!
-    [[-0.86, 0.56], [0.86, 0.56]].forEach(([lx, lz], idx) => {
+    [[-0.86, 0.54], [0.86, 0.54]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.72, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? -swing : swing);
-      drawBox(mat4Scale(lm, 0.48, 1.44, 0.5), charcoal);
+      drawCyl(mat4Scale(lm, 0.48, 1.44, 0.48), charcoal);
+      drawSphere(mat4Scale(mat4Translate(lm, 0, 0.66, 0), 0.56, 0.52, 0.52), charcoal); // Muscular shoulders
+      drawSphere(mat4Scale(mat4Translate(lm, 0, -0.68, 0.06), 0.46, 0.26, 0.48), face);
     });
-    // HUGE Broad Muscular Gorilla Chest & Silverback!
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.38, 0.08), 1.76, 1.46, 1.64), charcoal);
+    // Massive muscular rounded chest & silverback saddle
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.4, 0.08), 1.82, 1.56, 1.72), charcoal);
     if (a.role === "boy") {
-      drawBox(mat4Scale(mat4Translate(base, 0, 1.48, -0.74), 1.54, 1.1, 0.26), silver);
+      drawSphere(mat4Scale(mat4Translate(base, 0, 1.48, -0.56), 1.58, 1.15, 0.68), silver);
     }
-    // Head + Brow Ridge + Front Eyes
-    const head = mat4Translate(base, 0, 2.26, 0.62);
-    drawBox(mat4Scale(head, 0.88, 0.86, 0.88), charcoal);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.38), 0.66, 0.58, 0.24), face);
-    drawEyes(head, 0.19, 0.08, 0.51, 0.16);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.16, 0.52), 0.28, 0.14, 0.08), [0.16, 0.15, 0.16]);
+    const head = mat4Translate(base, 0, 2.28, 0.62);
+    drawSphere(mat4Scale(head, 0.9, 0.92, 0.9), charcoal);
+    drawSphere(mat4Scale(mat4Translate(head, 0, 0.36, -0.06), 0.56, 0.38, 0.56), charcoal); // Gorilla sagittal crest
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.08, 0.36), 0.66, 0.58, 0.38), face);
+    drawEyes(head, 0.19, 0.08, 0.48, 0.16);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.16, 0.54), 0.28, 0.16, 0.14), [0.15, 0.14, 0.15]);
     drawBowTie(base, a.role, 0, 1.64, 0.94, 1.1);
   }
 
   function drawLion3D(a) {
     const base = getAnimalBase(a);
-    const gold = [0.88, 0.66, 0.28];
-    const belly = [0.95, 0.85, 0.6];
-    const mane = [0.46, 0.23, 0.08];
+    const gold = [0.87, 0.65, 0.28];
+    const belly = [0.95, 0.86, 0.64];
+    const mane = [0.44, 0.22, 0.08];
     const swing = Math.sin(a.walkPhase) * 0.25;
 
-    [[-0.42, 0.62], [0.42, 0.62], [-0.42, -0.62], [0.42, -0.62]].forEach(([lx, lz], idx) => {
+    [[-0.4, 0.62], [0.4, 0.62], [-0.4, -0.62], [0.4, -0.62]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.48, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.3, 0.96, 0.3), gold);
+      drawCyl(mat4Scale(lm, 0.28, 0.96, 0.28), gold);
+      drawSphere(mat4Scale(mat4Translate(lm, 0, -0.44, 0.08), 0.34, 0.18, 0.38), belly);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.18, 0), 1.16, 0.88, 1.82), gold);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.78, 0), 0.96, 0.16, 1.55), belly);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.18, 0), 1.18, 0.96, 1.98), gold);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.84, 0), 0.94, 0.32, 1.56), belly);
     if (a.role === "boy") {
-      drawBox(mat4Scale(mat4Translate(base, 0, 1.48, 0.9), 1.38, 1.38, 0.72), mane);
+      drawSphere(mat4Scale(mat4Translate(base, 0, 1.48, 0.86), 1.44, 1.44, 0.96), mane);
     }
-    const head = mat4Translate(base, 0, 1.48, 1.08);
-    drawBox(mat4Scale(head, 0.84, 0.8, 0.84), gold);
-    drawBox(mat4Scale(mat4Translate(head, -0.34, 0.42, -0.05), 0.22, 0.22, 0.14), gold);
-    drawBox(mat4Scale(mat4Translate(head, 0.34, 0.42, -0.05), 0.22, 0.22, 0.14), gold);
-    drawEyes(head, 0.22, 0.12, 0.44, 0.16);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.08, 0.46), 0.26, 0.16, 0.12), [0.35, 0.18, 0.1]);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.15, -1.06), 0.14, 0.62, 0.14), gold);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.82, -1.1), 0.24, 0.24, 0.24), mane);
-    drawBowTie(base, a.role, 0, 0.95, 1.02, 0.9);
+    const head = mat4Translate(base, 0, 1.48, 1.1);
+    drawSphere(mat4Scale(head, 0.86, 0.82, 0.88), gold);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.1, 0.38), 0.48, 0.36, 0.38), belly);
+    drawSphere(mat4Scale(mat4Translate(head, -0.34, 0.38, -0.05), 0.24, 0.24, 0.14), gold);
+    drawSphere(mat4Scale(mat4Translate(head, 0.34, 0.38, -0.05), 0.24, 0.24, 0.14), gold);
+    drawEyes(head, 0.21, 0.12, 0.39, 0.16);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.04, 0.56), 0.2, 0.14, 0.12), [0.28, 0.14, 0.1]);
+    drawCyl(mat4Scale(mat4Translate(base, 0, 1.12, -1.08), 0.1, 0.72, 0.1), gold);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.74, -1.1), 0.26, 0.3, 0.26), mane);
+    drawBowTie(base, a.role, 0, 0.95, 1.04, 0.9);
   }
 
   function drawZebra3D(a) {
@@ -1605,118 +1700,131 @@
     const black = [0.12, 0.12, 0.14];
     const swing = Math.sin(a.walkPhase) * 0.28;
 
-    [[-0.38, 0.66], [0.38, 0.66], [-0.38, -0.66], [0.38, -0.66]].forEach(([lx, lz], idx) => {
+    [[-0.36, 0.66], [0.36, 0.66], [-0.36, -0.66], [0.36, -0.66]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.64, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.24, 1.28, 0.24), white);
-      drawBox(mat4Scale(mat4Translate(lm, 0, -0.6, 0), 0.26, 0.18, 0.26), black);
+      drawCyl(mat4Scale(lm, 0.22, 1.28, 0.22), white);
+      drawCyl(mat4Scale(mat4Translate(lm, 0, -0.58, 0), 0.25, 0.18, 0.25), black);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.44, 0), 1.02, 0.86, 1.85), white);
-    [-0.55, -0.15, 0.25, 0.6].forEach((sz) => {
-      drawBox(mat4Scale(mat4Translate(base, 0, 1.46, sz), 1.06, 0.72, 0.16), black);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.44, 0), 1.06, 0.94, 1.98), white);
+    [-0.55, -0.18, 0.18, 0.55].forEach((sz) => {
+      drawCyl(mat4Scale(mat4Translate(base, 0, 1.46, sz), 1.06, 0.68, 0.16), black);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 2.08, 0.74), 0.46, 0.95, 0.5), white);
-    drawBox(mat4Scale(mat4Translate(base, 0, 2.18, 0.46), 0.14, 0.95, 0.14), black);
-    const head = mat4Translate(base, 0, 2.5, 1.02);
-    drawBox(mat4Scale(head, 0.52, 0.48, 0.84), white);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.05, 0.42), 0.42, 0.34, 0.22), black);
-    drawEyes(head, 0.18, 0.1, 0.44, 0.14);
+    let neck = mat4RotateX(mat4Translate(base, 0, 2.08, 0.74), 0.22);
+    drawCyl(mat4Scale(neck, 0.44, 0.98, 0.46), white);
+    drawBox(mat4Scale(mat4Translate(neck, 0, 0.05, -0.26), 0.12, 0.92, 0.14), black);
+    const head = mat4Translate(base, 0, 2.52, 1.04);
+    drawSphere(mat4Scale(head, 0.54, 0.5, 0.88), white);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.06, 0.42), 0.38, 0.32, 0.28), black);
+    drawSphere(mat4Scale(mat4Translate(head, -0.22, 0.32, -0.12), 0.12, 0.26, 0.12), white);
+    drawSphere(mat4Scale(mat4Translate(head, 0.22, 0.32, -0.12), 0.12, 0.26, 0.12), white);
+    drawEyes(head, 0.17, 0.1, 0.38, 0.14);
     drawBowTie(base, a.role, 0, 1.72, 1.02, 0.85);
   }
 
   function drawTiger3D(a) {
     const base = getAnimalBase(a);
-    const orange = [0.92, 0.48, 0.14];
+    const orange = [0.91, 0.47, 0.14];
     const black = [0.12, 0.12, 0.14];
     const white = [0.96, 0.96, 0.96];
     const swing = Math.sin(a.walkPhase) * 0.25;
 
-    [[-0.44, 0.62], [0.44, 0.62], [-0.44, -0.62], [0.44, -0.62]].forEach(([lx, lz], idx) => {
+    [[-0.42, 0.62], [0.42, 0.62], [-0.42, -0.62], [0.42, -0.62]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.48, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.3, 0.96, 0.3), orange);
+      drawCyl(mat4Scale(lm, 0.28, 0.96, 0.28), orange);
+      drawSphere(mat4Scale(mat4Translate(lm, 0, -0.44, 0.08), 0.34, 0.18, 0.36), white);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.18, 0), 1.16, 0.86, 1.88), orange);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.78, 0), 0.96, 0.16, 1.6), white);
-    [-0.5, -0.1, 0.3, 0.65].forEach((sz) => {
-      drawBox(mat4Scale(mat4Translate(base, 0, 1.22, sz), 1.2, 0.56, 0.14), black);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.18, 0), 1.18, 0.94, 2.02), orange);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.84, 0), 0.94, 0.32, 1.62), white);
+    [-0.5, -0.12, 0.26, 0.6].forEach((sz) => {
+      drawCyl(mat4Scale(mat4Translate(base, 0, 1.24, sz), 1.18, 0.54, 0.14), black);
     });
-    const head = mat4Translate(base, 0, 1.48, 1.08);
-    drawBox(mat4Scale(head, 0.86, 0.78, 0.84), orange);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.12, 0.42), 0.54, 0.32, 0.14), white);
-    drawEyes(head, 0.22, 0.12, 0.44, 0.16);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.15, -1.08), 0.16, 0.65, 0.16), orange);
+    const head = mat4Translate(base, 0, 1.48, 1.1);
+    drawSphere(mat4Scale(head, 0.88, 0.82, 0.88), orange);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.1, 0.38), 0.56, 0.36, 0.32), white);
+    drawSphere(mat4Scale(mat4Translate(head, -0.34, 0.38, -0.05), 0.22, 0.22, 0.14), orange);
+    drawSphere(mat4Scale(mat4Translate(head, 0.34, 0.38, -0.05), 0.22, 0.22, 0.14), orange);
+    drawEyes(head, 0.21, 0.12, 0.39, 0.16);
+    drawCyl(mat4Scale(mat4Translate(base, 0, 1.12, -1.1), 0.12, 0.78, 0.12), orange);
     drawBowTie(base, a.role, 0, 0.96, 1.04, 0.9);
   }
 
   function drawElephant3D(a) {
     const base = getAnimalBase(a);
-    const gray = [0.58, 0.61, 0.65];
-    const earCol = [0.52, 0.55, 0.6];
+    const gray = [0.56, 0.59, 0.63];
+    const earCol = [0.5, 0.53, 0.58];
     const tusk = [0.96, 0.94, 0.86];
     const swing = Math.sin(a.walkPhase) * 0.2;
 
-    [[-0.62, 0.76], [0.62, 0.76], [-0.62, -0.76], [0.62, -0.76]].forEach(([lx, lz], idx) => {
+    [[-0.6, 0.74], [0.6, 0.74], [-0.6, -0.74], [0.6, -0.74]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.62, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.48, 1.24, 0.48), gray);
+      drawCyl(mat4Scale(lm, 0.48, 1.24, 0.48), gray);
+      drawCyl(mat4Scale(mat4Translate(lm, 0, -0.58, 0.04), 0.52, 0.14, 0.52), [0.46, 0.48, 0.52]);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.68, 0), 1.82, 1.46, 2.24), gray);
-    const head = mat4Translate(base, 0, 1.88, 1.26);
-    drawBox(mat4Scale(head, 1.26, 1.16, 1.1), gray);
-    drawEyes(head, 0.34, 0.18, 0.57, 0.2);
-    drawBox(mat4Scale(mat4Translate(head, 0.86, 0.05, -0.1), 0.22, 1.05, 0.92), earCol);
-    drawBox(mat4Scale(mat4Translate(head, -0.86, 0.05, -0.1), 0.22, 1.05, 0.92), earCol);
-    drawBox(mat4Scale(mat4Translate(head, -0.34, -0.32, 0.66), 0.14, 0.14, 0.52), tusk);
-    drawBox(mat4Scale(mat4Translate(head, 0.34, -0.32, 0.66), 0.14, 0.14, 0.52), tusk);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.62, 0.65), 0.32, 1.3, 0.32), gray);
-    drawBowTie(base, a.role, 0, 1.2, 1.32, 1.15);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.68, 0), 1.92, 1.58, 2.38), gray);
+    const head = mat4Translate(base, 0, 1.9, 1.28);
+    drawSphere(mat4Scale(head, 1.32, 1.24, 1.18), gray);
+    drawEyes(head, 0.34, 0.18, 0.52, 0.2);
+    // Big rounded sculpted elephant ears
+    drawSphere(mat4Scale(mat4Translate(head, 0.86, 0.05, -0.14), 0.24, 1.15, 0.98), earCol);
+    drawSphere(mat4Scale(mat4Translate(head, -0.86, 0.05, -0.14), 0.24, 1.15, 0.98), earCol);
+    // Smooth curved ivory tusks
+    let tL = mat4RotateX(mat4Translate(head, -0.34, -0.28, 0.66), Math.PI / 2 - 0.28);
+    drawCyl(mat4Scale(tL, 0.13, 0.62, 0.13), tusk);
+    let tR = mat4RotateX(mat4Translate(head, 0.34, -0.28, 0.66), Math.PI / 2 - 0.28);
+    drawCyl(mat4Scale(tR, 0.13, 0.62, 0.13), tusk);
+    // Multi-segment curved cylindrical trunk!
+    drawCyl(mat4Scale(mat4RotateX(mat4Translate(head, 0, -0.32, 0.62), 0.25), 0.34, 0.72, 0.34), gray);
+    drawCyl(mat4Scale(mat4RotateX(mat4Translate(head, 0, -0.92, 0.72), -0.15), 0.24, 0.68, 0.24), gray);
+    drawBowTie(base, a.role, 0, 1.2, 1.34, 1.15);
   }
 
   function drawPenguin3D(a) {
     let base = getAnimalBase(a);
     base = mat4RotateZ(base, Math.sin(a.walkPhase) * 0.14);
-    const black = [0.14, 0.16, 0.22];
+    const black = [0.13, 0.15, 0.2];
     const white = [0.97, 0.98, 1.0];
     const orange = [0.96, 0.54, 0.12];
 
-    drawBox(mat4Scale(mat4Translate(base, -0.22, 0.08, 0.12), 0.28, 0.14, 0.38), orange);
-    drawBox(mat4Scale(mat4Translate(base, 0.22, 0.08, 0.12), 0.28, 0.14, 0.38), orange);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.82, 0), 0.85, 1.35, 0.72), black);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.76, 0.28), 0.62, 1.05, 0.26), white);
-    const head = mat4Translate(base, 0, 1.65, 0.05);
-    drawBox(mat4Scale(head, 0.68, 0.62, 0.65), black);
-    drawEyes(head, 0.18, 0.08, 0.34, 0.15);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.07, 0.44), 0.26, 0.16, 0.32), orange);
-    drawBox(mat4Scale(mat4Translate(base, 0.52, 0.9, 0), 0.16, 0.72, 0.32), black);
-    drawBox(mat4Scale(mat4Translate(base, -0.52, 0.9, 0), 0.16, 0.72, 0.32), black);
+    drawSphere(mat4Scale(mat4Translate(base, -0.22, 0.08, 0.14), 0.28, 0.14, 0.42), orange);
+    drawSphere(mat4Scale(mat4Translate(base, 0.22, 0.08, 0.14), 0.28, 0.14, 0.42), orange);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.84, 0), 0.92, 1.44, 0.8), black);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.78, 0.24), 0.68, 1.14, 0.48), white);
+    const head = mat4Translate(base, 0, 1.66, 0.05);
+    drawSphere(mat4Scale(head, 0.7, 0.66, 0.68), black);
+    drawEyes(head, 0.18, 0.08, 0.3, 0.15);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.07, 0.42), 0.22, 0.15, 0.38), orange);
+    drawSphere(mat4Scale(mat4RotateZ(mat4Translate(base, 0.52, 0.9, 0), -0.22), 0.18, 0.78, 0.34), black);
+    drawSphere(mat4Scale(mat4RotateZ(mat4Translate(base, -0.52, 0.9, 0), 0.22), 0.18, 0.78, 0.34), black);
     drawBowTie(base, a.role, 0, 1.28, 0.42, 0.85);
   }
 
   function drawMonkey3D(a) {
     const base = getAnimalBase(a);
-    const brown = [0.52, 0.31, 0.15];
+    const brown = [0.5, 0.3, 0.15];
     const tan = [0.88, 0.72, 0.52];
     const swing = Math.sin(a.walkPhase) * 0.32;
 
-    [[-0.28, 0.15], [0.28, 0.15]].forEach(([lx, lz], idx) => {
+    [[-0.26, 0.14], [0.26, 0.14]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.38, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.24, 0.76, 0.24), brown);
+      drawCyl(mat4Scale(lm, 0.22, 0.76, 0.22), brown);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.05, 0), 0.78, 0.88, 0.62), brown);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.02, 0.26), 0.54, 0.62, 0.18), tan);
-    drawBox(mat4Scale(mat4Translate(base, -0.52, 1.0, 0.08), 0.2, 0.75, 0.2), brown);
-    drawBox(mat4Scale(mat4Translate(base, 0.52, 1.0, 0.08), 0.2, 0.75, 0.2), brown);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.95, -0.52), 0.14, 0.14, 0.65), brown);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.32, -0.78), 0.14, 0.68, 0.14), brown);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.05, 0), 0.82, 0.94, 0.68), brown);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.02, 0.24), 0.54, 0.66, 0.28), tan);
+    drawCyl(mat4Scale(mat4Translate(base, -0.5, 1.0, 0.08), 0.18, 0.78, 0.18), brown);
+    drawCyl(mat4Scale(mat4Translate(base, 0.5, 1.0, 0.08), 0.18, 0.78, 0.18), brown);
+    drawCyl(mat4Scale(mat4RotateX(mat4Translate(base, 0, 0.95, -0.52), Math.PI / 2), 0.12, 0.65, 0.12), brown);
+    drawCyl(mat4Scale(mat4Translate(base, 0, 1.32, -0.78), 0.12, 0.68, 0.12), brown);
 
     const head = mat4Translate(base, 0, 1.78, 0.06);
-    drawBox(mat4Scale(head, 0.68, 0.64, 0.64), brown);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.28), 0.5, 0.42, 0.16), tan);
-    drawBox(mat4Scale(mat4Translate(head, -0.44, 0.04, 0), 0.24, 0.28, 0.14), tan);
-    drawBox(mat4Scale(mat4Translate(head, 0.44, 0.04, 0), 0.24, 0.28, 0.14), tan);
-    drawEyes(head, 0.16, 0.08, 0.37, 0.14);
+    drawSphere(mat4Scale(head, 0.72, 0.68, 0.68), brown);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.06, 0.26), 0.52, 0.44, 0.26), tan);
+    drawSphere(mat4Scale(mat4Translate(head, -0.42, 0.04, 0), 0.26, 0.28, 0.14), tan);
+    drawSphere(mat4Scale(mat4Translate(head, 0.42, 0.04, 0), 0.26, 0.28, 0.14), tan);
+    drawEyes(head, 0.15, 0.08, 0.34, 0.14);
     drawBowTie(base, a.role, 0, 1.4, 0.36, 0.8);
   }
 
@@ -1725,18 +1833,20 @@
     const white = [0.95, 0.97, 0.99];
     const swing = Math.sin(a.walkPhase) * 0.22;
 
-    [[-0.52, 0.7], [0.52, 0.7], [-0.52, -0.7], [0.52, -0.7]].forEach(([lx, lz], idx) => {
+    [[-0.5, 0.68], [0.5, 0.68], [-0.5, -0.68], [0.5, -0.68]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.52, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.42, 1.04, 0.42), white);
+      drawCyl(mat4Scale(lm, 0.42, 1.04, 0.42), white);
+      drawSphere(mat4Scale(mat4Translate(lm, 0, -0.46, 0.08), 0.46, 0.2, 0.5), white);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.38, 0), 1.48, 1.15, 2.05), white);
-    const head = mat4Translate(base, 0, 1.65, 1.18);
-    drawBox(mat4Scale(head, 0.92, 0.85, 0.95), white);
-    drawBox(mat4Scale(mat4Translate(head, -0.35, 0.45, -0.1), 0.24, 0.24, 0.18), white);
-    drawBox(mat4Scale(mat4Translate(head, 0.35, 0.45, -0.1), 0.24, 0.24, 0.18), white);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.12, 0.5), 0.26, 0.18, 0.14), [0.12, 0.12, 0.14]);
-    drawEyes(head, 0.22, 0.14, 0.49, 0.16);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.38, 0), 1.54, 1.24, 2.2), white);
+    const head = mat4Translate(base, 0, 1.66, 1.2);
+    drawSphere(mat4Scale(head, 0.94, 0.88, 1.02), white);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.1, 0.46), 0.48, 0.36, 0.42), white);
+    drawSphere(mat4Scale(mat4Translate(head, -0.35, 0.42, -0.1), 0.26, 0.26, 0.18), white);
+    drawSphere(mat4Scale(mat4Translate(head, 0.35, 0.42, -0.1), 0.26, 0.26, 0.18), white);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.06, 0.66), 0.22, 0.16, 0.14), [0.12, 0.12, 0.14]);
+    drawEyes(head, 0.22, 0.14, 0.45, 0.16);
     drawBowTie(base, a.role, 0, 1.12, 1.12, 0.95);
   }
 
@@ -1746,21 +1856,21 @@
     const black = [0.12, 0.12, 0.14];
     const swing = Math.sin(a.walkPhase) * 0.22;
 
-    [[-0.45, 0.58], [0.45, 0.58], [-0.45, -0.58], [0.45, -0.58]].forEach(([lx, lz], idx) => {
+    [[-0.44, 0.56], [0.44, 0.56], [-0.44, -0.56], [0.44, -0.56]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.45, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.38, 0.9, 0.38), black);
+      drawCyl(mat4Scale(lm, 0.38, 0.9, 0.38), black);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.2, 0), 1.35, 1.05, 1.75), white);
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.24, 0.45), 1.38, 1.08, 0.52), black);
-    const head = mat4Translate(base, 0, 1.58, 1.02);
-    drawBox(mat4Scale(head, 0.95, 0.88, 0.88), white);
-    drawBox(mat4Scale(mat4Translate(head, -0.38, 0.48, 0), 0.28, 0.28, 0.18), black);
-    drawBox(mat4Scale(mat4Translate(head, 0.38, 0.48, 0), 0.28, 0.28, 0.18), black);
-    drawBox(mat4Scale(mat4Translate(head, -0.22, 0.1, 0.45), 0.26, 0.22, 0.06), black);
-    drawBox(mat4Scale(mat4Translate(head, 0.22, 0.1, 0.45), 0.26, 0.22, 0.06), black);
-    drawEyes(head, 0.22, 0.1, 0.48, 0.13);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.1, 0.46), 0.22, 0.14, 0.12), black);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.2, 0), 1.44, 1.16, 1.88), white);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.24, 0.44), 1.46, 1.18, 0.68), black);
+    const head = mat4Translate(base, 0, 1.58, 1.04);
+    drawSphere(mat4Scale(head, 0.98, 0.92, 0.92), white);
+    drawSphere(mat4Scale(mat4Translate(head, -0.38, 0.44, 0), 0.3, 0.3, 0.2), black);
+    drawSphere(mat4Scale(mat4Translate(head, 0.38, 0.44, 0), 0.3, 0.3, 0.2), black);
+    drawSphere(mat4Scale(mat4Translate(head, -0.22, 0.1, 0.4), 0.28, 0.24, 0.14), black);
+    drawSphere(mat4Scale(mat4Translate(head, 0.22, 0.1, 0.4), 0.28, 0.24, 0.14), black);
+    drawEyes(head, 0.22, 0.1, 0.45, 0.13);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.1, 0.46), 0.22, 0.14, 0.14), black);
     drawBowTie(base, a.role, 0, 1.08, 0.96, 0.9);
   }
 
@@ -1773,37 +1883,36 @@
     [[-0.16, 0], [0.16, 0]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.68, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.12, 1.36, 0.12), darkPink);
+      drawCyl(mat4Scale(lm, 0.1, 1.36, 0.1), darkPink);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.48, 0), 0.72, 0.62, 1.08), pink);
-    drawBox(mat4Scale(mat4Translate(base, 0, 2.32, 0.38), 0.2, 1.2, 0.2), pink);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.48, 0), 0.78, 0.68, 1.18), pink);
+    drawCyl(mat4Scale(mat4Translate(base, 0, 2.32, 0.38), 0.18, 1.24, 0.18), pink);
     const head = mat4Translate(base, 0, 2.95, 0.48);
-    drawBox(mat4Scale(head, 0.42, 0.38, 0.46), pink);
-    drawEyes(head, 0.14, 0.06, 0.24, 0.12);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.08, 0.34), 0.18, 0.18, 0.3), [0.16, 0.16, 0.18]);
+    drawSphere(mat4Scale(head, 0.44, 0.4, 0.48), pink);
+    drawEyes(head, 0.14, 0.06, 0.22, 0.12);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.08, 0.34), 0.16, 0.18, 0.34), [0.16, 0.16, 0.18]);
     drawBowTie(base, a.role, 0, 1.56, 0.58, 0.72);
   }
 
   function drawCrocodile3D(a) {
     const base = getAnimalBase(a);
-    const green = [0.24, 0.56, 0.24];
-    const dark = [0.16, 0.4, 0.16];
+    const green = [0.24, 0.54, 0.24];
+    const dark = [0.16, 0.38, 0.16];
     const swing = Math.sin(a.walkPhase) * 0.25;
 
     [[-0.55, 0.7], [0.55, 0.7], [-0.55, -0.7], [0.55, -0.7]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.22, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.32, 0.44, 0.32), dark);
+      drawCyl(mat4Scale(lm, 0.3, 0.44, 0.3), dark);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.48, 0), 1.05, 0.52, 2.3), green);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.48, 0), 1.12, 0.58, 2.45), green);
     [-1.4, -0.8, -0.2, 0.4].forEach((rz) => {
-      drawBox(mat4Scale(mat4Translate(base, 0, 0.8, rz), 0.34, 0.18, 0.34), dark);
+      drawSphere(mat4Scale(mat4Translate(base, 0, 0.78, rz), 0.32, 0.22, 0.32), dark);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.42, -1.65), 0.62, 0.36, 1.25), green);
-    const head = mat4Translate(base, 0, 0.56, 1.48);
-    drawBox(mat4Scale(head, 0.84, 0.48, 1.18), green);
-    // Front-facing eyes on front of croc head!
-    drawEyes(head, 0.24, 0.14, 0.6, 0.16);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.42, -1.72), 0.62, 0.38, 1.48), green);
+    const head = mat4Translate(base, 0, 0.56, 1.52);
+    drawSphere(mat4Scale(head, 0.86, 0.48, 1.32), green);
+    drawEyes(head, 0.24, 0.14, 0.54, 0.16);
     drawBowTie(base, a.role, 0, 0.52, 1.12, 0.8);
   }
 
@@ -1812,17 +1921,18 @@
     const hippoCol = [0.54, 0.46, 0.54];
     const swing = Math.sin(a.walkPhase) * 0.2;
 
-    [[-0.6, 0.72], [0.6, 0.72], [-0.6, -0.72], [0.6, -0.72]].forEach(([lx, lz], idx) => {
+    [[-0.58, 0.7], [0.58, 0.7], [-0.58, -0.7], [0.58, -0.7]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.42, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.48, 0.84, 0.48), hippoCol);
+      drawCyl(mat4Scale(lm, 0.48, 0.84, 0.48), hippoCol);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.22, 0), 1.72, 1.28, 2.2), hippoCol);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.24, 0), 1.84, 1.38, 2.38), hippoCol);
     const head = mat4Translate(base, 0, 1.38, 1.38);
-    drawBox(mat4Scale(head, 1.28, 0.98, 1.18), hippoCol);
-    drawBox(mat4Scale(mat4Translate(head, -0.45, 0.54, -0.2), 0.22, 0.22, 0.16), hippoCol);
-    drawBox(mat4Scale(mat4Translate(head, 0.45, 0.54, -0.2), 0.22, 0.22, 0.16), hippoCol);
-    drawEyes(head, 0.34, 0.24, 0.6, 0.18);
+    drawSphere(mat4Scale(head, 1.28, 1.02, 1.32), hippoCol);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.1, 0.48), 1.12, 0.72, 0.68), [0.6, 0.5, 0.58]);
+    drawSphere(mat4Scale(mat4Translate(head, -0.42, 0.48, -0.2), 0.22, 0.22, 0.16), hippoCol);
+    drawSphere(mat4Scale(mat4Translate(head, 0.42, 0.48, -0.2), 0.22, 0.22, 0.16), hippoCol);
+    drawEyes(head, 0.34, 0.24, 0.56, 0.18);
     drawBowTie(base, a.role, 0, 0.88, 1.22, 1.05);
   }
 
@@ -1833,21 +1943,18 @@
     const hop = Math.abs(Math.sin(a.walkPhase)) * 0.35;
 
     const bodyBase = mat4Translate(base, 0, hop, 0);
-    // Big hind feet & legs
-    drawBox(mat4Scale(mat4Translate(bodyBase, -0.34, 0.12, 0.2), 0.24, 0.2, 0.72), tan);
-    drawBox(mat4Scale(mat4Translate(bodyBase, 0.34, 0.12, 0.2), 0.24, 0.2, 0.72), tan);
-    drawBox(mat4Scale(mat4Translate(bodyBase, -0.34, 0.58, -0.05), 0.3, 0.84, 0.42), tan);
-    drawBox(mat4Scale(mat4Translate(bodyBase, 0.34, 0.58, -0.05), 0.3, 0.84, 0.42), tan);
-    // Body + Pouch + Long Tail
-    drawBox(mat4Scale(mat4Translate(bodyBase, 0, 1.25, 0.08), 0.88, 1.15, 0.88), tan);
-    drawBox(mat4Scale(mat4Translate(bodyBase, 0, 1.12, 0.46), 0.62, 0.68, 0.18), belly);
-    drawBox(mat4Scale(mat4Translate(bodyBase, 0, 0.55, -0.82), 0.28, 0.32, 1.45), tan);
-    // Head + Tall Ears + Front Eyes
+    drawSphere(mat4Scale(mat4Translate(bodyBase, -0.34, 0.12, 0.2), 0.24, 0.2, 0.76), tan);
+    drawSphere(mat4Scale(mat4Translate(bodyBase, 0.34, 0.12, 0.2), 0.24, 0.2, 0.76), tan);
+    drawSphere(mat4Scale(mat4Translate(bodyBase, -0.34, 0.58, -0.05), 0.36, 0.88, 0.48), tan);
+    drawSphere(mat4Scale(mat4Translate(bodyBase, 0.34, 0.58, -0.05), 0.36, 0.88, 0.48), tan);
+    drawSphere(mat4Scale(mat4Translate(bodyBase, 0, 1.25, 0.08), 0.94, 1.24, 0.96), tan);
+    drawSphere(mat4Scale(mat4Translate(bodyBase, 0, 1.12, 0.42), 0.64, 0.72, 0.26), belly);
+    drawCyl(mat4Scale(mat4RotateX(mat4Translate(bodyBase, 0, 0.55, -0.86), Math.PI / 2 - 0.15), 0.28, 1.55, 0.28), tan);
     const head = mat4Translate(bodyBase, 0, 2.08, 0.38);
-    drawBox(mat4Scale(head, 0.54, 0.52, 0.72), tan);
-    drawBox(mat4Scale(mat4Translate(head, -0.18, 0.45, -0.08), 0.16, 0.46, 0.14), tan);
-    drawBox(mat4Scale(mat4Translate(head, 0.18, 0.45, -0.08), 0.16, 0.46, 0.14), tan);
-    drawEyes(head, 0.16, 0.08, 0.37, 0.14);
+    drawSphere(mat4Scale(head, 0.56, 0.54, 0.78), tan);
+    drawSphere(mat4Scale(mat4Translate(head, -0.18, 0.46, -0.08), 0.16, 0.48, 0.14), tan);
+    drawSphere(mat4Scale(mat4Translate(head, 0.18, 0.46, -0.08), 0.16, 0.48, 0.14), tan);
+    drawEyes(head, 0.16, 0.08, 0.35, 0.14);
     drawBowTie(bodyBase, a.role, 0, 1.62, 0.56, 0.8);
   }
 
@@ -1860,15 +1967,14 @@
     [[-0.56, 0.74], [0.56, 0.74], [-0.56, -0.74], [0.56, -0.74]].forEach(([lx, lz], idx) => {
       let lm = mat4Translate(base, lx, 0.48, lz);
       lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
-      drawBox(mat4Scale(lm, 0.46, 0.96, 0.46), gray);
+      drawCyl(mat4Scale(lm, 0.46, 0.96, 0.46), gray);
     });
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.32, 0), 1.62, 1.24, 2.28), gray);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 1.32, 0), 1.72, 1.32, 2.42), gray);
     const head = mat4Translate(base, 0, 1.42, 1.44);
-    drawBox(mat4Scale(head, 1.05, 0.92, 1.24), gray);
-    drawEyes(head, 0.3, 0.18, 0.63, 0.17);
-    // Big Front Rhino Horn!
-    drawBox(mat4Scale(mat4Translate(head, 0, 0.38, 0.52), 0.22, 0.62, 0.26), horn);
-    drawBox(mat4Scale(mat4Translate(head, 0, 0.24, 0.18), 0.18, 0.34, 0.2), horn);
+    drawSphere(mat4Scale(head, 1.08, 0.96, 1.34), gray);
+    drawEyes(head, 0.3, 0.18, 0.56, 0.17);
+    drawCyl(mat4Scale(mat4RotateX(mat4Translate(head, 0, 0.38, 0.52), 0.22), 0.22, 0.66, 0.22), horn);
+    drawCyl(mat4Scale(mat4Translate(head, 0, 0.24, 0.18), 0.18, 0.36, 0.18), horn);
     drawBowTie(base, a.role, 0, 0.92, 1.26, 1.0);
   }
 
@@ -1876,25 +1982,25 @@
     const base = getAnimalBase(a);
     const flap = Math.sin(a.walkPhase * 2.8) * 0.65;
 
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.5, 0), 0.68, 0.74, 0.92), bodyCol);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.44, 0.34), 0.48, 0.56, 0.28), chestCol);
-    drawBox(mat4Scale(mat4Translate(base, 0, 0.42, -0.68), 0.38, 0.16, 0.64), wingCol);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.52, 0), 0.72, 0.78, 1.02), bodyCol);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.46, 0.3), 0.52, 0.6, 0.38), chestCol);
+    drawSphere(mat4Scale(mat4Translate(base, 0, 0.42, -0.68), 0.4, 0.14, 0.72), wingCol);
 
-    let lWing = mat4Translate(base, -0.42, 0.62, 0);
+    let lWing = mat4Translate(base, -0.4, 0.62, 0);
     lWing = mat4RotateZ(lWing, flap);
-    drawBox(mat4Scale(mat4Translate(lWing, -0.35, 0, 0), 0.72, 0.12, 0.56), wingCol);
+    drawSphere(mat4Scale(mat4Translate(lWing, -0.36, 0, 0), 0.82, 0.12, 0.58), wingCol);
 
-    let rWing = mat4Translate(base, 0.42, 0.62, 0);
+    let rWing = mat4Translate(base, 0.4, 0.62, 0);
     rWing = mat4RotateZ(rWing, -flap);
-    drawBox(mat4Scale(mat4Translate(rWing, 0.35, 0, 0), 0.72, 0.12, 0.56), wingCol);
+    drawSphere(mat4Scale(mat4Translate(rWing, 0.36, 0, 0), 0.82, 0.12, 0.58), wingCol);
 
-    const head = mat4Translate(base, 0, 1.06, 0.22);
-    drawBox(mat4Scale(head, 0.58, 0.54, 0.58), whiteHead ? [0.97, 0.97, 0.98] : bodyCol);
-    drawEyes(head, 0.18, 0.08, 0.3, 0.16);
-    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.32 + beakLen * 0.4), 0.22, 0.2, beakLen), beakCol);
+    const head = mat4Translate(base, 0, 1.06, 0.24);
+    drawSphere(mat4Scale(head, 0.6, 0.56, 0.6), whiteHead ? [0.97, 0.97, 0.98] : bodyCol);
+    drawEyes(head, 0.17, 0.08, 0.27, 0.16);
+    drawSphere(mat4Scale(mat4Translate(head, 0, -0.06, 0.3 + beakLen * 0.42), 0.22, 0.2, beakLen + 0.12), beakCol);
     if (earTufts) {
-      drawBox(mat4Scale(mat4Translate(head, -0.22, 0.34, 0), 0.14, 0.22, 0.14), wingCol);
-      drawBox(mat4Scale(mat4Translate(head, 0.22, 0.34, 0), 0.14, 0.22, 0.14), wingCol);
+      drawSphere(mat4Scale(mat4Translate(head, -0.22, 0.32, 0), 0.14, 0.24, 0.14), wingCol);
+      drawSphere(mat4Scale(mat4Translate(head, 0.22, 0.32, 0), 0.14, 0.24, 0.14), wingCol);
     }
     drawBowTie(base, a.role, 0, 0.74, 0.5, 0.72);
   }
