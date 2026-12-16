@@ -582,14 +582,18 @@
   }));
 
   // Dedicated 🎪 FUN ZONE Attractions (all in one big festive plaza on the East side!)
-  const FUN_ZONE = { x: 45, z: -18, w: 20, d: 38 };
+  const FUN_ZONE = { x: 45, z: -20, w: 22, d: 44 };
   const FUN_ATTRACTIONS = [
-    { id: "carousel", name: "Spinning Carousel", emoji: "🎠", action: "Ride Carousel!", x: 42, z: -9, r: 5.5 },
-    { id: "ferris", name: "Giant Animal Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -27, r: 6.5 },
+    { id: "carousel", name: "Animal Carousel", emoji: "🎠", action: "Ride Carousel!", x: 41, z: -9, r: 5.5 },
+    { id: "trampoline", name: "Bouncy Trampoline", emoji: "🤸", action: "Bounce!", x: 50, z: -9, r: 4.5 },
+    { id: "balloons", name: "Balloon Stand", emoji: "🎈", action: "Get a Balloon!", x: 39, z: -16, r: 4.0 },
+    { id: "icecream", name: "Ice Cream Stand", emoji: "🍦", action: "Get Ice Cream!", x: 49, z: -16, r: 4.0 },
+    { id: "popcorn", name: "Popcorn Stand", emoji: "🍿", action: "Get Popcorn!", x: 49, z: -21.5, r: 4.0 },
     { id: "slide", name: "Giant Slide", emoji: "🛝", action: "Go Down Slide!", x: 41, z: -22, r: 4.8 },
-    { id: "balloons", name: "Balloon Stand", emoji: "🎈", action: "Get a Balloon!", x: 39, z: -15.5, r: 4.0 },
-    { id: "icecream", name: "Ice Cream Stand", emoji: "🍦", action: "Get Ice Cream!", x: 49, z: -15.5, r: 4.0 },
-    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -31, r: 4.8 },
+    { id: "stuffies", name: "Stuffy Gift Shop", emoji: "🧸", action: "Get a Stuffy!", x: 39, z: -27.5, r: 4.2 },
+    { id: "ferris", name: "Giant Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -29, r: 6.5 },
+    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -34, r: 4.8 },
+    { id: "swings", name: "Flying Swings", emoji: "🚀", action: "Ride Swings!", x: 50, z: -39, r: 5.2 },
     { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: 1.8, r: 5.5 }
   ];
 
@@ -610,10 +614,11 @@
       yaw: 0,
       walkPhase: 0,
       moving: false,
-      activity: null, // 'carousel' | 'slide' | 'train'
+      activity: null, // 'carousel' | 'slide' | 'train' | 'ferris' | 'trampoline' | 'swings'
       slideProgress: 0,
       balloonColor: null,
-      hasIceCream: false
+      hasIceCream: false,
+      stuffySpecies: null
     },
     camYaw: 0,
     camPitch: 0.36,
@@ -878,14 +883,19 @@
 
   function updateActionDock() {
     const p = state.player;
-    // If player is riding Carousel, Ferris Wheel, or Train, show Hop Off button!
-    if (p.activity === "carousel" || p.activity === "train" || p.activity === "ferris") {
+    // If player is on a ride/trampoline, show Hop Off button!
+    if (["carousel", "train", "ferris", "trampoline", "swings"].includes(p.activity)) {
       actionDock.classList.remove("hidden");
-      dockEmoji.textContent = p.activity === "carousel" ? "🎠" : p.activity === "ferris" ? "🎡" : "🚂";
-      dockTitle.textContent =
-        p.activity === "carousel" ? "Riding the Carousel!" :
-        p.activity === "ferris" ? "Riding the Giant Animal Ferris Wheel!" :
-        "Riding the Zoo Train!";
+      const titles = {
+        carousel: ["🎠", "Riding the Animal Carousel!"],
+        ferris: ["🎡", "Riding the Giant Ferris Wheel!"],
+        train: ["🚂", "Riding the Zoo Train!"],
+        trampoline: ["🤸", "Bouncing on the Trampoline!"],
+        swings: ["🚀", "Flying on the Swings!"]
+      };
+      const [em, title] = titles[p.activity];
+      dockEmoji.textContent = em;
+      dockTitle.textContent = title;
       dockSub.textContent = "Wheee! Press Hop Off or walk keys to jump off!";
       btnFeed.classList.add("hidden");
       btnPet.classList.add("hidden");
@@ -951,10 +961,10 @@
   function doFunAction() {
     ensureAudio();
     const p = state.player;
-    if (p.activity === "carousel" || p.activity === "train" || p.activity === "ferris") {
+    if (["carousel", "train", "ferris", "trampoline", "swings"].includes(p.activity)) {
       p.activity = null;
       p.y = 0;
-      p.x = Math.min(53, Math.max(-36, p.x));
+      p.x = Math.min(54, Math.max(-36, p.x));
       p.z = Math.min(16, Math.max(-84, p.z));
       playHappySound();
       updateActionDock();
@@ -966,12 +976,33 @@
       p.activity = "carousel";
       playWeddingFanfare();
       addPopup(f.x, 4.5, f.z, "🎠 WHEEE!", 1);
-      showToast("🎠 You're riding the Spinning Carousel!");
+      showToast("🎠 You're riding the Animal Carousel!");
     } else if (f.id === "ferris") {
       p.activity = "ferris";
       playWeddingFanfare();
       addPopup(f.x, 12.0, f.z, "🎡 SO HIGH!", 1);
-      showToast("🎡 Riding the Giant Animal Ferris Wheel!");
+      showToast("🎡 Riding the Giant Ferris Wheel!");
+    } else if (f.id === "trampoline") {
+      p.activity = "trampoline";
+      playBabyFanfare();
+      addPopup(f.x, 3.6, f.z, "🤸 BOING!", 2);
+      showToast("🤸 Boing! Boing! Bouncing super high!");
+    } else if (f.id === "swings") {
+      p.activity = "swings";
+      playWeddingFanfare();
+      addPopup(f.x, 5.2, f.z, "🚀 FLYING!", 1);
+      showToast("🚀 Wheee! Flying on the Swings!");
+    } else if (f.id === "stuffies") {
+      const stuffyPool = ["giraffe", "highlandcow", "panda", "penguin", "lion", "gorilla"];
+      const nextIdx = (stuffyPool.indexOf(p.stuffySpecies) + 1) % stuffyPool.length;
+      p.stuffySpecies = stuffyPool[nextIdx];
+      playHappySound();
+      addPopup(p.x, 3.4, p.z, "🧸 CUTE!", 3);
+      showToast(`🧸 You got a cute ${p.stuffySpecies} Stuffy!`);
+    } else if (f.id === "popcorn") {
+      playHappySound();
+      addPopup(p.x, 3.2, p.z, "🍿 POP!", 4);
+      showToast("🍿 Crunchy buttery Zoo Popcorn!");
     } else if (f.id === "slide") {
       p.activity = "slide";
       p.slideProgress = 0;
@@ -1200,6 +1231,22 @@
       drawBox(mat4Scale(mat4Translate(base, -0.58, 1.32 + bob, 0.28), 0.16, 0.3, 0.16), [0.86, 0.64, 0.34]);
       drawBox(mat4Scale(mat4Translate(base, -0.58, 1.54 + bob, 0.28), 0.24, 0.22, 0.24), [0.98, 0.56, 0.76]);
     }
+    // Held Cute 3D Plush Stuffy!
+    if (p.stuffySpecies) {
+      drawAnimal3D({
+        speciesId: p.stuffySpecies,
+        role: "baby",
+        growth: 0.24,
+        realScale: 1.0,
+        isBird: false,
+        x: p.x + Math.sin(p.yaw) * 0.55 + Math.cos(p.yaw) * 0.42,
+        y: p.y + 1.15 + bob,
+        z: p.z + Math.cos(p.yaw) * 0.55 - Math.sin(p.yaw) * 0.42,
+        yaw: p.yaw,
+        walkPhase: 0,
+        bounce: 0
+      });
+    }
   }
 
   function drawVisitor3D(v) {
@@ -1235,6 +1282,21 @@
     if (v.hasIceCream) {
       drawBox(mat4Scale(mat4Translate(base, -0.48, 1.25, 0.24), 0.15, 0.26, 0.15), [0.86, 0.64, 0.34]);
       drawBox(mat4Scale(mat4Translate(base, -0.48, 1.44, 0.24), 0.22, 0.2, 0.22), [0.98, 0.6, 0.78]);
+    }
+    if (v.stuffySpecies) {
+      drawAnimal3D({
+        speciesId: v.stuffySpecies,
+        role: "baby",
+        growth: 0.2 * sc,
+        realScale: 1.0,
+        isBird: false,
+        x: v.x + Math.sin(v.yaw) * 0.42 * sc + Math.cos(v.yaw) * 0.32 * sc,
+        y: (v.y || 0) + 1.05 * sc,
+        z: v.z + Math.cos(v.yaw) * 0.42 * sc - Math.sin(v.yaw) * 0.32 * sc,
+        yaw: v.yaw,
+        walkPhase: 0,
+        bounce: 0
+      });
     }
   }
 
@@ -1735,26 +1797,38 @@
     drawWorldBox(35.2, 2.5, -13.5, 0.7, 5.0, 0.7, [0.22, 0.68, 0.98]);
     drawWorldBox(35.2, 5.1, -16.5, 0.9, 1.0, 7.2, [1.0, 0.82, 0.18]);
 
-    // 1. Spinning 3D Carousel (x = 42, z = -9)
-    const cx = 42, cz = -9;
-    drawWorldBox(cx, 0.2, cz, 5.2, 0.4, 5.2, [0.96, 0.85, 0.32]);
-    drawWorldBox(cx, 2.2, cz, 0.55, 3.8, 0.55, [1.0, 0.78, 0.16]);
-    drawWorldBox(cx, 4.3, cz, 5.8, 0.5, 5.8, [0.92, 0.24, 0.28], state.carouselAngle);
-    drawWorldBox(cx, 4.9, cz, 3.6, 0.7, 3.6, [0.98, 0.96, 0.94], state.carouselAngle);
-    drawWorldBox(cx, 5.5, cz, 1.0, 0.6, 1.0, [1.0, 0.82, 0.16], state.carouselAngle);
-    const horseCols = [[0.98, 0.42, 0.62], [0.32, 0.72, 0.98], [0.98, 0.78, 0.22], [0.58, 0.42, 0.96]];
+    // 1. Spinning 3D ANIMAL CAROUSEL (x = 41, z = -9) with cool static statue animals!
+    const cx = 41, cz = -9;
+    drawWorldBox(cx, 0.2, cz, 5.8, 0.4, 5.8, [0.96, 0.85, 0.32]);
+    drawWorldBox(cx, 2.3, cz, 0.6, 4.0, 0.6, [1.0, 0.78, 0.16]);
+    drawWorldBox(cx, 4.6, cz, 6.4, 0.5, 6.4, [0.92, 0.24, 0.28], state.carouselAngle);
+    drawWorldBox(cx, 5.2, cz, 4.0, 0.7, 4.0, [0.98, 0.96, 0.94], state.carouselAngle);
+    drawWorldBox(cx, 5.8, cz, 1.1, 0.6, 1.1, [1.0, 0.82, 0.16], state.carouselAngle);
+    const carouselAnimals = ["giraffe", "lion", "zebra", "elephant"];
     for (let i = 0; i < 4; i++) {
       const ang = state.carouselAngle + (i * Math.PI) / 2;
-      const hx = cx + Math.cos(ang) * 2.0;
-      const hz = cz + Math.sin(ang) * 2.0;
-      const bob = Math.sin(state.time * 4 + i) * 0.25;
-      drawWorldBox(hx, 2.1, hz, 0.1, 3.4, 0.1, [0.96, 0.84, 0.32]);
-      drawWorldBox(hx, 1.35 + bob, hz, 0.52, 0.58, 1.0, horseCols[i], -ang);
+      const hx = cx + Math.cos(ang) * 2.2;
+      const hz = cz + Math.sin(ang) * 2.2;
+      const bob = Math.sin(state.time * 3.5 + i) * 0.22;
+      drawWorldBox(hx, 2.2, hz, 0.12, 3.8, 0.12, [0.98, 0.84, 0.24]);
+      // Cool static statue animal mounted on the golden carousel pole (does not walk!)
+      drawAnimal3D({
+        speciesId: carouselAnimals[i],
+        role: i % 2 === 0 ? "boy" : "girl",
+        growth: 0.48,
+        realScale: 1.0,
+        isBird: false,
+        x: hx,
+        y: 0.85 + bob,
+        z: hz,
+        yaw: -ang,
+        walkPhase: 0,
+        bounce: 0
+      });
     }
 
-    // 2. GIANT 3D ANIMAL FERRIS WHEEL (x = 50, z = -27, radius 6.2, towering 15 units tall!)
-    const wx = 50, wy = 8.2, wz = -27, wRad = 6.2;
-    // Sturdy A-frame support legs on left & right sides
+    // 2. GIANT 3D FERRIS WHEEL (x = 50, z = -29, radius 6.2 — clean empty colorful gondolas!)
+    const wx = 50, wy = 8.2, wz = -29, wRad = 6.2;
     [-1.4, 1.4].forEach((ox) => {
       let legF = mat4Translate(mat4Identity(), wx + ox, 4.2, wz + 1.8);
       legF = mat4RotateX(legF, -0.22);
@@ -1763,42 +1837,31 @@
       legB = mat4RotateX(legB, 0.22);
       drawBox(mat4Scale(legB, 0.45, 8.8, 0.45), [0.92, 0.24, 0.32]);
     });
-    // Central Axle & Golden Hub
     drawWorldBox(wx, wy, wz, 3.6, 0.7, 0.7, [1.0, 0.82, 0.18]);
-    // 8 Rotating Spokes + Colorful Gondolas + Cute Static Statue Animals inside!
     const gondolaCols = [
       [0.98, 0.36, 0.42], [0.24, 0.68, 0.98], [0.98, 0.78, 0.18], [0.58, 0.38, 0.96],
       [0.24, 0.8, 0.52], [0.98, 0.52, 0.22], [0.96, 0.42, 0.74], [0.22, 0.78, 0.88]
     ];
-    const statueAnimals = ["giraffe", "lion", "highlandcow", "panda", "penguin", "gorilla", "elephant", "monkey"];
     for (let i = 0; i < 8; i++) {
       const ang = state.ferrisAngle + (i * Math.PI) / 4;
       const gy = wy + Math.sin(ang) * wRad;
       const gz = wz + Math.cos(ang) * wRad;
-      // Spoke beam from hub to gondola
       let spk = mat4Translate(mat4Identity(), wx, wy + Math.sin(ang) * (wRad * 0.5), wz + Math.cos(ang) * (wRad * 0.5));
       spk = mat4RotateX(spk, -ang);
       drawBox(mat4Scale(spk, 0.22, 0.22, wRad), [0.98, 0.94, 0.82]);
-      // Upright Gondola Basket
       drawWorldBox(wx, gy - 0.65, gz, 1.9, 0.95, 1.5, gondolaCols[i]);
       drawWorldBox(wx, gy + 0.35, gz, 2.0, 0.18, 1.6, [0.98, 0.98, 0.98]);
-      // Cute Static Statue Animal sitting happily inside the gondola (does not walk/move on its own!)
-      drawAnimal3D({
-        speciesId: statueAnimals[i],
-        role: i % 2 === 0 ? "boy" : "girl",
-        growth: 0.42,
-        realScale: 1.0,
-        isBird: false,
-        x: wx,
-        y: gy - 0.45,
-        z: gz,
-        yaw: -Math.PI / 2,
-        walkPhase: 0,
-        bounce: 0
-      });
     }
 
-    // 3. Giant 3D Playground Slide (x = 41, z = -22)
+    // 3. Giant 3D Bouncy Trampoline (x = 50, z = -9)
+    const tx = 50, tz = -9;
+    drawWorldBox(tx, 0.45, tz, 4.4, 0.35, 4.4, [0.16, 0.52, 0.95]);
+    drawWorldBox(tx, 0.55, tz, 3.6, 0.22, 3.6, [0.14, 0.16, 0.22]);
+    [[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]].forEach(([lx, lz]) => {
+      drawWorldBox(tx + lx, 0.22, tz + lz, 0.24, 0.44, 0.24, [0.98, 0.82, 0.16]);
+    });
+
+    // 4. Giant 3D Playground Slide (x = 41, z = -22)
     const sx = 41, sz = -22;
     drawWorldBox(sx - 1.2, 1.5, sz, 1.4, 3.0, 1.4, [0.96, 0.76, 0.18]);
     drawWorldBox(sx - 1.2, 3.2, sz, 1.8, 0.5, 1.8, [0.92, 0.26, 0.28]);
@@ -1806,8 +1869,8 @@
     slideMat = mat4RotateZ(slideMat, -0.62);
     drawBox(mat4Scale(slideMat, 3.4, 0.2, 1.1), [0.2, 0.68, 0.96]);
 
-    // 4. Floating 3D Balloon Stand (x = 39, z = -15.5)
-    const bx = 39, bz = -15.5;
+    // 5. Floating 3D Balloon Stand (x = 39, z = -16)
+    const bx = 39, bz = -16;
     drawWorldBox(bx, 0.65, bz, 1.6, 1.3, 1.2, [0.96, 0.58, 0.16]);
     const bCols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
     bCols.forEach((col, i) => {
@@ -1816,14 +1879,33 @@
       drawWorldBox(bx - 0.6 + i * 0.4, 1.9, bz, 0.05, 1.2, 0.05, [0.96, 0.96, 0.96]);
     });
 
-    // 5. Ice Cream Stand (x = 49, z = -15.5)
-    const ix = 49, iz = -15.5;
+    // 6. Ice Cream Stand (x = 49, z = -16)
+    const ix = 49, iz = -16;
     drawWorldBox(ix, 0.65, iz, 1.8, 1.2, 1.2, [0.98, 0.94, 0.96]);
     drawWorldBox(ix, 2.3, iz, 2.4, 0.38, 1.6, [0.96, 0.42, 0.68]);
     drawWorldBox(ix, 1.5, iz, 0.16, 1.4, 0.16, [0.9, 0.9, 0.9]);
 
-    // 6. Sparkling 3D Splash Fountain (x = 41, z = -31)
-    const fx = 41, fz = -31;
+    // 7. Popcorn Stand (x = 49, z = -21.5)
+    const px = 49, pz = -21.5;
+    drawWorldBox(px, 0.65, pz, 1.6, 1.2, 1.2, [0.92, 0.22, 0.24]);
+    drawWorldBox(px, 1.65, pz, 1.4, 0.9, 1.0, [0.98, 0.92, 0.48]);
+    drawWorldBox(px, 2.3, pz, 1.8, 0.32, 1.4, [0.98, 0.98, 0.98]);
+
+    // 8. 🧸 STUFFY GIFT SHOP Stand with cute plushies on display (x = 39, z = -27.5)!
+    const stx = 39, stz = -27.5;
+    drawWorldBox(stx, 0.65, stz, 2.6, 1.2, 1.5, [0.68, 0.36, 0.92]);
+    drawWorldBox(stx, 2.6, stz, 3.0, 0.4, 1.9, [0.98, 0.82, 0.22]);
+    drawWorldBox(stx - 1.1, 1.6, stz, 0.16, 2.0, 0.16, [0.96, 0.96, 0.96]);
+    drawWorldBox(stx + 1.1, 1.6, stz, 0.16, 2.0, 0.16, [0.96, 0.96, 0.96]);
+    ["giraffe", "panda", "penguin"].forEach((sid, idx) => {
+      drawAnimal3D({
+        speciesId: sid, role: "baby", growth: 0.24, realScale: 1.0, isBird: false,
+        x: stx - 0.75 + idx * 0.75, y: 1.28, z: stz, yaw: 0, walkPhase: 0, bounce: 0
+      });
+    });
+
+    // 9. Sparkling 3D Splash Fountain (x = 41, z = -34)
+    const fx = 41, fz = -34;
     drawWorldBox(fx, 0.35, fz, 4.2, 0.7, 4.2, [0.82, 0.84, 0.88]);
     drawWorldBox(fx, 0.65, fz, 3.4, 0.25, 3.4, [0.22, 0.74, 0.98]);
     drawWorldBox(fx, 1.4, fz, 0.7, 1.6, 0.7, [0.84, 0.86, 0.9]);
@@ -1831,6 +1913,18 @@
       const dropY = 2.1 + Math.abs(Math.sin(state.time * 5 + i * 1.5)) * 1.1;
       const ang = i * (Math.PI / 2) + state.time;
       drawWorldBox(fx + Math.cos(ang) * 0.55, dropY, fz + Math.sin(ang) * 0.55, 0.28, 0.28, 0.28, [0.58, 0.9, 1.0]);
+    }
+
+    // 10. 🚀 Flying Swings Ride (x = 50, z = -39)
+    const swx = 50, swz = -39;
+    drawWorldBox(swx, 2.6, swz, 0.65, 5.2, 0.65, [0.22, 0.68, 0.96]);
+    drawWorldBox(swx, 5.3, swz, 4.6, 0.55, 4.6, [0.98, 0.58, 0.16], state.carouselAngle * 1.4);
+    for (let i = 0; i < 4; i++) {
+      const ang = state.carouselAngle * 1.4 + (i * Math.PI) / 2;
+      const sx2 = swx + Math.cos(ang) * 2.7;
+      const sz2 = swz + Math.sin(ang) * 2.7;
+      drawWorldBox(sx2, 2.6, sz2, 0.65, 0.22, 0.65, [0.98, 0.84, 0.18], -ang);
+      drawWorldBox((swx + sx2) * 0.5, 3.9, (swz + sz2) * 0.5, 0.08, 2.6, 0.08, [0.94, 0.94, 0.94]);
     }
 
     // 7. Zoo Train Station Platform right next to the track (x = 44, z = 1.8)
@@ -2096,8 +2190,7 @@
     if (state.keys["d"] || state.keys["arrowright"] || state.dpad.right) moveRight += 1;
 
     if (moveForward !== 0 || moveRight !== 0) {
-      // Pressing walk keys hops off Carousel, Ferris Wheel, or Train!
-      if (p.activity === "carousel" || p.activity === "train" || p.activity === "ferris") {
+      if (["carousel", "train", "ferris", "trampoline", "swings"].includes(p.activity)) {
         p.activity = null;
         p.y = 0;
         updateActionDock();
@@ -2128,17 +2221,29 @@
     // Active Player Fun Zone Rides!
     if (p.activity === "carousel") {
       const ang = state.carouselAngle;
-      p.x = 42 + Math.cos(ang) * 2.0;
-      p.z = -9 + Math.sin(ang) * 2.0;
-      p.y = 1.45 + Math.sin(state.time * 4) * 0.25;
+      p.x = 41 + Math.cos(ang) * 2.2;
+      p.z = -9 + Math.sin(ang) * 2.2;
+      p.y = 1.65 + Math.sin(state.time * 3.5) * 0.22;
       p.yaw = -ang;
       p.moving = false;
     } else if (p.activity === "ferris") {
       const ang = state.ferrisAngle;
       p.x = 50;
       p.y = 8.2 + Math.sin(ang) * 6.2 - 0.65;
-      p.z = -27 + Math.cos(ang) * 6.2;
+      p.z = -29 + Math.cos(ang) * 6.2;
       p.yaw = -Math.PI / 2;
+      p.moving = false;
+    } else if (p.activity === "trampoline") {
+      p.x = 50;
+      p.z = -9;
+      p.y = 0.65 + Math.abs(Math.sin(state.time * 5.2)) * 3.6;
+      p.moving = false;
+    } else if (p.activity === "swings") {
+      const ang = state.carouselAngle * 1.4;
+      p.x = 50 + Math.cos(ang) * 2.7;
+      p.z = -39 + Math.sin(ang) * 2.7;
+      p.y = 2.65;
+      p.yaw = -ang;
       p.moving = false;
     } else if (p.activity === "train") {
       const pt = getTrainPoint(state.trainProgress - 0.013);
@@ -2313,6 +2418,7 @@
           isKid,
           balloonColor: null,
           hasIceCream: false,
+          stuffySpecies: null,
           stopsLeft: 1,
           funStopsLeft: 3, // Stay at the Fun Zone for 3 fun activities!
           leaving: false,
@@ -2351,15 +2457,15 @@
       if (v.activity === "carousel") {
         v.activityTimer -= dt;
         const ang = state.carouselAngle + (v.horseSlot * Math.PI) / 2;
-        v.x = 42 + Math.cos(ang) * 2.0;
-        v.z = -9 + Math.sin(ang) * 2.0;
-        v.y = 1.45 + Math.sin(state.time * 4 + v.horseSlot) * 0.25;
+        v.x = 41 + Math.cos(ang) * 2.2;
+        v.z = -9 + Math.sin(ang) * 2.2;
+        v.y = 1.65 + Math.sin(state.time * 3.5 + v.horseSlot) * 0.22;
         v.yaw = -ang;
         v.moving = false;
         if (v.activityTimer <= 0) {
           v.activity = null;
           v.y = 0;
-          v.x = 39;
+          v.x = 38;
           v.z = -12;
           addPopup(v.x, 2.5, v.z, "🎠", 1);
           sendVisitorToNextFunOrExit(v);
@@ -2370,15 +2476,47 @@
         const ang = state.ferrisAngle + (v.ferrisSlot * Math.PI) / 4;
         v.x = 50;
         v.y = 8.2 + Math.sin(ang) * 6.2 - 0.65;
-        v.z = -27 + Math.cos(ang) * 6.2;
+        v.z = -29 + Math.cos(ang) * 6.2;
         v.yaw = -Math.PI / 2;
         v.moving = false;
         if (v.activityTimer <= 0) {
           v.activity = null;
           v.y = 0;
           v.x = 46;
-          v.z = -24;
+          v.z = -26;
           addPopup(v.x, 2.5, v.z, "🎡", 1);
+          sendVisitorToNextFunOrExit(v);
+        }
+        continue;
+      } else if (v.activity === "trampoline") {
+        v.activityTimer -= dt;
+        v.x = 50 + (v.isKid ? -0.6 : 0.6);
+        v.z = -9;
+        v.y = 0.65 + Math.abs(Math.sin(state.time * 5.2 + v.horseSlot)) * 3.2;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          v.x = 47;
+          v.z = -12;
+          addPopup(v.x, 2.5, v.z, "🤸", 1);
+          sendVisitorToNextFunOrExit(v);
+        }
+        continue;
+      } else if (v.activity === "swings") {
+        v.activityTimer -= dt;
+        const ang = state.carouselAngle * 1.4 + (v.horseSlot * Math.PI) / 2;
+        v.x = 50 + Math.cos(ang) * 2.7;
+        v.z = -39 + Math.sin(ang) * 2.7;
+        v.y = 2.65;
+        v.yaw = -ang;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          v.x = 46;
+          v.z = -36;
+          addPopup(v.x, 2.5, v.z, "🚀", 1);
           sendVisitorToNextFunOrExit(v);
         }
         continue;
@@ -2431,6 +2569,20 @@
         } else if (f.id === "ferris") {
           v.activity = "ferris";
           v.activityTimer = 8.0;
+        } else if (f.id === "trampoline") {
+          v.activity = "trampoline";
+          v.activityTimer = 6.0;
+        } else if (f.id === "swings") {
+          v.activity = "swings";
+          v.activityTimer = 6.5;
+        } else if (f.id === "stuffies") {
+          const pool = ["giraffe", "highlandcow", "panda", "penguin", "lion", "gorilla"];
+          v.stuffySpecies = pool[Math.floor(Math.random() * pool.length)];
+          addPopup(v.x, 2.6, v.z, "🧸", 1);
+          sendVisitorToNextFunOrExit(v);
+        } else if (f.id === "popcorn") {
+          addPopup(v.x, 2.5, v.z, "🍿", 1);
+          sendVisitorToNextFunOrExit(v);
         } else if (f.id === "slide") {
           v.activity = "slide";
           v.activityTimer = 1.5;

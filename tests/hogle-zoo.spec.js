@@ -148,10 +148,10 @@ test.describe('Hogle Zoo 3D', () => {
     await page.goto('/hogle-zoo/index.html');
     await page.locator('#btn-start-game').click();
 
-    // Move to Carousel in Fun Zone and ride it
+    // Move to Animal Carousel in Fun Zone and ride it
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
-      state.player.x = 42;
+      state.player.x = 41;
       state.player.z = -9;
     });
     await expect(page.locator('#btn-fun-action')).toBeVisible();
@@ -162,22 +162,41 @@ test.describe('Hogle Zoo 3D', () => {
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBeNull();
 
-    // Ride the Giant Animal Ferris Wheel
+    // Ride the Giant Ferris Wheel
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 50;
-      state.player.z = -27;
+      state.player.z = -29;
     });
     await expect(page.locator('#btn-fun-action')).toBeVisible();
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('ferris');
     await page.locator('#btn-fun-action').click();
 
+    // Get a Stuffy at the Stuffy Gift Shop
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 39;
+      state.player.z = -27.5;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.stuffySpecies)).not.toBeNull();
+
+    // Bounce on the Trampoline
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 50;
+      state.player.z = -9;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('trampoline');
+    await page.locator('#btn-fun-action').click();
+
     // Grab a Balloon at the Balloon Stand
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 39;
-      state.player.z = -15.5;
+      state.player.z = -16;
     });
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.balloonColor)).not.toBeNull();
@@ -186,7 +205,7 @@ test.describe('Hogle Zoo 3D', () => {
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 49;
-      state.player.z = -15.5;
+      state.player.z = -16;
     });
     await page.locator('#btn-fun-action').click();
     expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.hasIceCream)).toBe(true);
