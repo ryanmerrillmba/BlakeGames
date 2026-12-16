@@ -1379,10 +1379,16 @@
     rLeg = mat4RotateX(rLeg, -swing);
     drawBox(mat4Scale(rLeg, 0.22, 0.9, 0.24), [0.22, 0.32, 0.58]);
 
-    drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0), 0.66, 0.82, 0.4), v.shirt);
-    drawBowTie(base, v.bowRole, 0, 1.54, 0.23, 0.55);
-    drawBox(mat4Scale(mat4Translate(base, -0.44, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
-    drawBox(mat4Scale(mat4Translate(base, 0.44, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
+    const bodyW = v.bowRole === "girl" && !v.isKid ? 0.84 : 0.66;
+    const bodyD = v.bowRole === "girl" && !v.isKid ? 0.54 : 0.4;
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0), bodyW, 0.86, bodyD), v.shirt);
+    if (v.bowRole === "girl" && !v.isKid) {
+      // Cute flared dress skirt for Mom / Girl visitors!
+      drawBox(mat4Scale(mat4Translate(base, 0, 0.72, 0), 0.96, 0.48, 0.64), v.shirt);
+    }
+    drawBowTie(base, v.bowRole, 0, 1.54, bodyD * 0.55 + 0.03, 0.55);
+    drawBox(mat4Scale(mat4Translate(base, -(bodyW * 0.5 + 0.12), 1.25, 0), 0.2, 0.72, 0.2), v.skin);
+    drawBox(mat4Scale(mat4Translate(base, bodyW * 0.5 + 0.12, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
 
     const headMat = mat4Translate(base, 0, 1.95, 0);
     drawBox(mat4Scale(headMat, 0.56, 0.56, 0.56), v.skin);
@@ -1431,7 +1437,12 @@
     const s = a.growth * a.realScale;
     let base = mat4Translate(mat4Identity(), a.x, a.y + jump, a.z);
     base = mat4RotateY(base, a.yaw);
-    base = mat4Scale(base, s, s, s);
+    if (a.role === "girl") {
+      // Girl animals have a noticeably bigger, fuller body!
+      base = mat4Scale(base, s * 1.24, s * 1.08, s * 1.16);
+    } else {
+      base = mat4Scale(base, s, s, s);
+    }
     return base;
   }
 
