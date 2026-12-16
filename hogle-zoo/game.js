@@ -681,6 +681,8 @@
     { id: "coaster", name: "Mega Roller Coaster", emoji: "🎢", action: "Board Roller Coaster!", x: 69.2, z: -42, r: 6.5 },
     { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -35, r: 4.8 },
     { id: "swings", name: "Flying Swings", emoji: "🚀", action: "Ride Swings!", x: 50, z: -43, r: 5.2 },
+    { id: "castle", name: "Giant Bouncy Castle", emoji: "🏰", action: "Jump in Castle!", x: 42, z: -50, r: 5.5 },
+    { id: "bumper", name: "Bumper Cars Arena", emoji: "🚗", action: "Drive Bumper Car!", x: 57, z: -60, r: 6.2 },
     { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: 1.8, r: 5.5 }
   ];
 
@@ -986,7 +988,7 @@
   function canExitCurrentRide() {
     const act = state.player.activity;
     if (!act) return true;
-    if (act === "trampoline") return true;
+    if (act === "trampoline" || act === "castle" || act === "bumper") return true;
     if (act === "carousel") return state.carouselStopped;
     if (act === "swings") return state.swingsStopped;
     if (act === "ferris") return state.ferrisAtBottom;
@@ -1000,7 +1002,7 @@
     btnFunAction2.classList.add("hidden");
 
     // If player is on a ride/trampoline, ONLY let them get off when it's time to get off (stopped at station/platform)!
-    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper"].includes(p.activity)) {
       actionDock.classList.remove("hidden");
       const titles = {
         carousel: ["🎠", "Riding the Animal Carousel!"],
@@ -1008,6 +1010,8 @@
         coaster: ["🎢", "Riding the Mega Roller Coaster!"],
         train: ["🚂", "Riding the Zoo Train!"],
         trampoline: ["🤸", "Bouncing on the Trampoline!"],
+        castle: ["🏰", "Jumping in the Bouncy Castle!"],
+        bumper: ["🚗", "Driving a Bumper Car!"],
         swings: ["🚀", "Flying on the Swings!"]
       };
       const [em, title] = titles[p.activity];
@@ -1141,7 +1145,7 @@
   function doFunAction(slideChoice = 0) {
     ensureAudio();
     const p = state.player;
-    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper"].includes(p.activity)) {
       if (!canExitCurrentRide()) {
         showToast("🔒 Hold on! Wait until the ride stops to get off!");
         return;
@@ -1191,6 +1195,16 @@
       playBabyFanfare();
       addPopup(f.x, 3.6, f.z, "🤸 BOING!", 2);
       showToast("🤸 Boing! Boing! Bouncing super high!");
+    } else if (f.id === "castle") {
+      p.activity = "castle";
+      playBabyFanfare();
+      addPopup(f.x, 4.2, f.z, "🏰 BOUNCY!", 2);
+      showToast("🏰 Jumping inside the Giant Bouncy Castle!");
+    } else if (f.id === "bumper") {
+      p.activity = "bumper";
+      playWeddingFanfare();
+      addPopup(f.x, 3.4, f.z, "🚗 BUMP!!", 2);
+      showToast("🚗 Driving a Bumper Car in the Arena!");
     } else if (f.id === "swings") {
       if (!state.swingsStopped) { showToast("⏳ Wait for the Flying Swings to stop!"); return; }
       p.activity = "swings";
@@ -2311,6 +2325,49 @@
       drawWorldBox((swx + sx2) * 0.5, (5.3 + chairY) * 0.5, (swz + sz2) * 0.5, 0.07, 5.3 - chairY, 0.07, [0.85, 0.88, 0.92]);
     }
 
+    // 13. 🏰 GIANT 3D BOUNCY CASTLE filling the back-left Fun Zone (x = 42, z = -50)!
+    const bcx = 42, bcz = -50;
+    drawWorldBox(bcx, 0.45, bcz, 8.2, 0.9, 8.2, [0.96, 0.78, 0.18]); // Bouncy cushion floor
+    drawWorldBox(bcx, 2.0, bcz - 3.8, 8.2, 2.6, 0.7, [0.2, 0.62, 0.96]); // Back wall
+    drawWorldBox(bcx - 3.8, 2.0, bcz, 0.7, 2.6, 8.2, [0.94, 0.28, 0.42]); // Left wall
+    drawWorldBox(bcx + 3.8, 2.0, bcz, 0.7, 2.6, 8.2, [0.94, 0.28, 0.42]); // Right wall
+    // Front wall with arched entrance opening
+    drawWorldBox(bcx - 2.6, 2.0, bcz + 3.8, 2.8, 2.6, 0.7, [0.62, 0.34, 0.94]);
+    drawWorldBox(bcx + 2.6, 2.0, bcz + 3.8, 2.8, 2.6, 0.7, [0.62, 0.34, 0.94]);
+    drawWorldBox(bcx, 3.1, bcz + 3.8, 3.0, 0.9, 0.7, [0.96, 0.78, 0.18]);
+    // 4 Tall Castle Turret Towers with colorful spire flags!
+    [[-3.8, -3.8], [3.8, -3.8], [-3.8, 3.8], [3.8, 3.8]].forEach(([tx2, tz2], idx) => {
+      const tCol = idx % 2 === 0 ? [0.2, 0.62, 0.96] : [0.62, 0.34, 0.94];
+      drawWorldBox(bcx + tx2, 2.7, bcz + tz2, 1.5, 4.6, 1.5, tCol);
+      drawWorldBox(bcx + tx2, 5.4, bcz + tz2, 1.1, 1.0, 1.1, [0.96, 0.28, 0.34]);
+      drawWorldBox(bcx + tx2, 6.2, bcz + tz2, 0.15, 0.9, 0.15, [0.98, 0.86, 0.22]);
+    });
+
+    // 14. 🚗 BUMPER CARS ARENA filling the back-right Fun Zone (x = 57, z = -60)!
+    const bmx = 57, bmz = -60;
+    drawWorldBox(bmx, 0.14, bmz, 12.4, 0.28, 8.6, [0.24, 0.26, 0.32]); // Smooth metal arena floor
+    // Bright bumper railing walls around arena
+    drawWorldBox(bmx, 0.65, bmz - 4.2, 12.4, 0.8, 0.4, [0.96, 0.3, 0.34]);
+    drawWorldBox(bmx, 0.65, bmz + 4.2, 12.4, 0.8, 0.4, [0.96, 0.3, 0.34]);
+    drawWorldBox(bmx - 6.1, 0.65, bmz, 0.4, 0.8, 8.6, [0.24, 0.68, 0.98]);
+    drawWorldBox(bmx + 6.1, 0.65, bmz, 0.4, 0.8, 8.6, [0.24, 0.68, 0.98]);
+    // Overhead Bumper Car Pavilion Roof & Pillars
+    [[-5.8, -3.9], [5.8, -3.9], [-5.8, 3.9], [5.8, 3.9]].forEach(([px2, pz2]) => {
+      drawWorldBox(bmx + px2, 2.4, bmz + pz2, 0.32, 4.4, 0.32, [0.85, 0.88, 0.92]);
+    });
+    drawWorldBox(bmx, 4.7, bmz, 12.8, 0.4, 9.0, [0.22, 0.32, 0.68]);
+    drawWorldBox(bmx, 4.95, bmz, 11.6, 0.2, 7.8, [0.98, 0.82, 0.18]);
+    // 4 Colorful 3D Bumper Cars zooming & spinning inside the Arena!
+    const bumperCols = [[0.96, 0.22, 0.28], [0.2, 0.72, 0.98], [0.98, 0.82, 0.18], [0.26, 0.82, 0.46]];
+    for (let c = 0; c < 4; c++) {
+      const ang = state.time * (1.2 + c * 0.2) + c * 1.6;
+      const carX = bmx + Math.cos(ang) * (3.6 - c * 0.4);
+      const carZ = bmz + Math.sin(ang * 1.2) * (2.4 - c * 0.2);
+      drawWorldBox(carX, 0.48, carZ, 1.5, 0.32, 2.0, [0.14, 0.14, 0.18], -ang); // Rubber bumper ring
+      drawWorldBox(carX, 0.82, carZ, 1.25, 0.48, 1.65, bumperCols[c], -ang);    // Colorful car body
+      drawWorldBox(carX, 2.6, carZ, 0.08, 3.8, 0.08, [0.82, 0.85, 0.9]);        // Power pole to ceiling!
+    }
+
     // 7. Zoo Train Station Platform + Realistic Railroad Tracks (x = 44, z = 1.8)
     drawWorldBox(44, 0.2, 1.8, 6.4, 0.4, 2.4, [0.64, 0.42, 0.22]);
     drawWorldBox(44, 2.9, 1.8, 6.6, 0.35, 2.6, [0.88, 0.2, 0.24]);
@@ -2655,7 +2712,7 @@
 
     if (moveForward !== 0 || moveRight !== 0) {
       // Can ONLY get off a ride when it is stopped at the station/loading platform!
-      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster"].includes(p.activity)) {
+      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper"].includes(p.activity)) {
         if (canExitCurrentRide()) {
           p.activity = null;
           p.y = 0;
@@ -2743,6 +2800,18 @@
       p.x = 50;
       p.z = -9;
       p.y = 0.65 + Math.abs(Math.sin(state.time * 5.2)) * 3.6;
+      p.moving = false;
+    } else if (p.activity === "castle") {
+      p.x = 42 + Math.sin(state.time * 1.8) * 1.8;
+      p.z = -50 + Math.cos(state.time * 1.5) * 1.8;
+      p.y = 0.9 + Math.abs(Math.sin(state.time * 6.0)) * 2.8;
+      p.moving = false;
+    } else if (p.activity === "bumper") {
+      const ang = state.time * 1.2;
+      p.x = 57 + Math.cos(ang) * 3.6;
+      p.z = -60 + Math.sin(ang * 1.2) * 2.4;
+      p.y = 0.72;
+      p.yaw = -ang;
       p.moving = false;
     } else if (p.activity === "swings") {
       const ang = state.swingsAngle;
@@ -2908,12 +2977,12 @@
         addPopup(8.6, 3.6, 8.6, `🎟️ +${ticket} 🪙`, 1);
 
         const spawnMomAndKid = state.visitors.length % 2 === 0;
-        const goFunFirst = state.visitors.length % 3 === 0;
+        const goFunFirst = spawnMomAndKid && state.visitors.length % 4 === 0;
         const funChoicesInit = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
         const initFun = funChoicesInit[idx % funChoicesInit.length];
         const momHairStyles = ["long", "ponytail", "curly"];
 
-        // Grown-up (or Mom bringing her Kid!)
+        // Grown-up (or Mom bringing her Kid — only Moms with Kids go to the Fun Zone to watch their Kid play!)
         const parentVisitor = {
           x: (Math.random() - 0.5) * 1.8,
           y: 0,
@@ -2921,18 +2990,21 @@
           waypoints: goFunFirst ? buildSafePathToFun(0, 15.5, initFun) : buildSafePathToPen(0, 15.5, targetSp),
           targetSp: goFunFirst ? null : targetSp,
           targetFun: goFunFirst ? initFun : null,
+          watchingRide: null,
+          watchingTimer: 0,
           activity: null,
           activityTimer: 0,
           horseSlot: (idx % 3) + 1,
           ferrisSlot: (idx % 7) + 1,
           isKid: false,
+          hasKid: spawnMomAndKid,
           mom: null,
           balloonColor: null,
           hasIceCream: false,
           hasPopcorn: false,
           stuffySpecies: null,
           stopsLeft: 2,
-          funStopsLeft: 5, // Moms & Kids stay MUCH longer at the Fun Park!
+          funStopsLeft: spawnMomAndKid ? 5 : 0, // Only Moms with Kids stay at the Fun Zone!
           leaving: false,
           yaw: Math.PI,
           walkPhase: 0,
@@ -2946,7 +3018,7 @@
         };
         state.visitors.push(parentVisitor);
 
-        // Every Kid ALWAYS comes with their Mom, who takes them to the animals & Fun Zone!
+        // Every Kid ALWAYS comes with their Mom, who takes them to the animals & watches them play at the Fun Zone!
         if (spawnMomAndKid && state.visitors.length < maxVisitors + 4) {
           state.visitors.push({
             x: parentVisitor.x + 1.0,
@@ -2955,11 +3027,14 @@
             waypoints: [],
             targetSp: null,
             targetFun: null,
+            watchingRide: null,
+            watchingTimer: 0,
             activity: null,
             activityTimer: 0,
             horseSlot: ((idx + 1) % 3) + 1,
             ferrisSlot: ((idx + 1) % 7) + 1,
             isKid: true,
+            hasKid: false,
             mom: parentVisitor,
             balloonColor: null,
             hasIceCream: false,
@@ -2984,7 +3059,7 @@
     }
 
     function sendVisitorToNextFunOrExit(v) {
-      if (v.funStopsLeft > 0) {
+      if (v.hasKid && v.funStopsLeft > 0) {
         v.funStopsLeft -= 1;
         const funChoices = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
         const pickFun = funChoices[Math.floor(Math.random() * funChoices.length)];
@@ -2997,11 +3072,11 @@
       }
     }
 
-    // Move Visitors, Moms & Kids strictly on walkways + Fun Zone activities (NEVER inside any pen or hitting wall!)
+    // Move Visitors, Moms & Kids strictly on walkways (Grown-ups NEVER ride Fun Zone rides — they watch their Kids!)
     for (let i = state.visitors.length - 1; i >= 0; i--) {
       const v = state.visitors[i];
 
-      // Kids ALWAYS stay with their Mom and do rides/stands right alongside Mom!
+      // Kids ALWAYS stay with their Mom, and when Mom stops to watch a Fun Zone ride, the KID rides it!
       if (v.isKid && v.mom) {
         if (!state.visitors.includes(v.mom)) {
           state.visitors.splice(i, 1);
@@ -3009,48 +3084,66 @@
           continue;
         }
         const m = v.mom;
-        // Share treats & rides with Mom!
         if (m.balloonColor && !v.balloonColor) v.balloonColor = m.balloonColor;
         if (m.hasIceCream) v.hasIceCream = true;
         if (m.hasPopcorn) v.hasPopcorn = true;
         if (m.stuffySpecies && !v.stuffySpecies) v.stuffySpecies = m.stuffySpecies;
 
-        if (m.activity === "carousel") {
+        const ride = m.watchingRide;
+        if (ride === "carousel") {
           const ang = state.carouselAngle + (v.horseSlot * Math.PI) / 2;
           v.x = 41 + Math.cos(ang) * 2.2;
           v.z = -9 + Math.sin(ang) * 2.2;
           v.y = 1.65 + Math.sin(state.time * 3.5 + v.horseSlot) * 0.22;
           v.yaw = -ang;
           v.moving = false;
-        } else if (m.activity === "ferris") {
+        } else if (ride === "ferris") {
           const ang = state.ferrisAngle + (m.ferrisSlot * Math.PI) / 4;
-          v.x = 50 + 0.45;
+          v.x = 50;
           v.y = 8.4 + Math.sin(ang) * 6.2 - 0.65;
           v.z = -30 + Math.cos(ang) * 6.2;
           v.yaw = -Math.PI / 2;
           v.moving = false;
-        } else if (m.activity === "coaster") {
+        } else if (ride === "coaster") {
           const cp = getCoasterPoint((state.coasterProgress - 0.048 + 1) % 1);
           v.x = cp.x;
           v.y = cp.y + 0.72;
           v.z = cp.z;
           v.yaw = cp.yaw;
           v.moving = false;
-        } else if (m.activity === "waterslide") {
-          // Kid zooms down the Turquoise Water Slide right next to Mom on the Yellow Slide!
-          const t = Math.min(1, 1 - m.activityTimer / 2.0);
+        } else if (ride === "waterslide") {
+          const t = Math.min(1, 1 - m.watchingTimer / 2.2);
           const wave = Math.sin(t * Math.PI) * 1.1;
           v.x = 60.2 - wave;
           v.z = -16.5 + t * 9.5;
           v.y = 7.4 - t * 6.8;
           v.yaw = 0;
           v.moving = false;
-        } else if (m.activity === "trampoline") {
-          v.x = 49.4;
+        } else if (ride === "slide") {
+          const t = Math.min(1, 1 - m.watchingTimer / 1.8);
+          v.x = 40.0 + t * 3.2;
+          v.z = -22;
+          v.y = (1 - t) * 2.7;
+          v.yaw = Math.PI / 2;
+          v.moving = false;
+        } else if (ride === "trampoline") {
+          v.x = 50;
           v.z = -9;
           v.y = 0.65 + Math.abs(Math.sin(state.time * 5.2 + 1.2)) * 3.2;
           v.moving = false;
-        } else if (m.activity === "swings") {
+        } else if (ride === "castle") {
+          v.x = 42 + Math.sin(state.time * 2.2 + v.horseSlot) * 1.8;
+          v.z = -50 + Math.cos(state.time * 2.0 + v.horseSlot) * 1.8;
+          v.y = 0.9 + Math.abs(Math.sin(state.time * 6.2 + v.horseSlot)) * 2.4;
+          v.moving = false;
+        } else if (ride === "bumper") {
+          const ang = state.time * 1.4 + v.horseSlot * 1.6;
+          v.x = 57 + Math.cos(ang) * 3.0;
+          v.z = -60 + Math.sin(ang * 1.2) * 2.0;
+          v.y = 0.72;
+          v.yaw = -ang;
+          v.moving = false;
+        } else if (ride === "swings") {
           const ang = state.swingsAngle + (v.horseSlot * Math.PI) / 3;
           const swingOut = state.swingsStopped ? 2.1 : 3.0;
           v.x = 50 + Math.cos(ang) * swingOut;
@@ -3085,118 +3178,14 @@
         continue;
       }
 
-      if (v.activity === "carousel") {
-        v.activityTimer -= dt;
-        const ang = state.carouselAngle + (v.horseSlot * Math.PI) / 2;
-        v.x = 41 + Math.cos(ang) * 2.2;
-        v.z = -9 + Math.sin(ang) * 2.2;
-        v.y = 1.65 + Math.sin(state.time * 3.5 + v.horseSlot) * 0.22;
-        v.yaw = -ang;
+      // Mom stands safely outside watching & cheering her Kid on the Fun Zone ride!
+      if (v.watchingRide) {
+        v.watchingTimer -= dt;
         v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          v.x = 38;
-          v.z = -12;
-          addPopup(v.x, 2.5, v.z, "🎠", 1);
-          sendVisitorToNextFunOrExit(v);
-        }
-        continue;
-      } else if (v.activity === "ferris") {
-        v.activityTimer -= dt;
-        const ang = state.ferrisAngle + (v.ferrisSlot * Math.PI) / 4;
-        v.x = 50;
-        v.y = 8.2 + Math.sin(ang) * 6.2 - 0.65;
-        v.z = -29 + Math.cos(ang) * 6.2;
-        v.yaw = -Math.PI / 2;
-        v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          v.x = 46;
-          v.z = -26;
-          addPopup(v.x, 2.5, v.z, "🎡", 1);
-          sendVisitorToNextFunOrExit(v);
-        }
-        continue;
-      } else if (v.activity === "trampoline") {
-        v.activityTimer -= dt;
-        v.x = 50 + (v.isKid ? -0.6 : 0.6);
-        v.z = -9;
-        v.y = 0.65 + Math.abs(Math.sin(state.time * 5.2 + v.horseSlot)) * 3.2;
-        v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          v.x = 47;
-          v.z = -12;
-          addPopup(v.x, 2.5, v.z, "🤸", 1);
-          sendVisitorToNextFunOrExit(v);
-        }
-        continue;
-      } else if (v.activity === "swings") {
-        v.activityTimer -= dt;
-        const ang = state.swingsAngle + (v.horseSlot * Math.PI) / 3;
-        const swingOut = state.swingsStopped ? 2.1 : 3.0;
-        v.x = 50 + Math.cos(ang) * swingOut;
-        v.z = -43 + Math.sin(ang) * swingOut;
-        v.y = state.swingsStopped ? 1.4 : 2.8;
-        v.yaw = -ang;
-        v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          v.x = 46;
-          v.z = -40;
-          addPopup(v.x, 2.5, v.z, "🚀", 1);
-          sendVisitorToNextFunOrExit(v);
-        }
-        continue;
-      } else if (v.activity === "coaster") {
-        v.activityTimer -= dt;
-        const cp = getCoasterPoint((state.coasterProgress - 0.025 + 1) % 1);
-        v.x = cp.x;
-        v.y = cp.y + 0.75;
-        v.z = cp.z;
-        v.yaw = cp.yaw;
-        v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          v.x = 56;
-          v.z = -38;
-          addPopup(v.x, 2.5, v.z, "🎢 WHEEE!", 1);
-          sendVisitorToNextFunOrExit(v);
-        }
-        continue;
-      } else if (v.activity === "waterslide") {
-        v.activityTimer -= dt;
-        const t = Math.min(1, 1 - v.activityTimer / 1.8);
-        const wave = Math.sin(t * Math.PI) * 1.1;
-        v.x = 63.8 + wave;
-        v.z = -16.5 + t * 9.5;
-        v.y = 7.4 - t * 6.8;
-        v.yaw = 0;
-        v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          addPopup(v.x, 2.4, v.z, "💦 SPLASH!", 2);
-          sendVisitorToNextFunOrExit(v);
-        }
-        continue;
-      } else if (v.activity === "slide") {
-        v.activityTimer -= dt;
-        const t = Math.min(1, 1 - v.activityTimer / 1.5);
-        v.x = 40.0 + t * 3.2;
-        v.z = -22;
-        v.y = (1 - t) * 2.7;
-        v.yaw = Math.PI / 2;
-        v.moving = false;
-        if (v.activityTimer <= 0) {
-          v.activity = null;
-          v.y = 0;
-          addPopup(v.x, 2.4, v.z, "🛝 WHEEE!", 1);
+        v.y = 0;
+        if (Math.random() < dt * 0.4) addPopup(v.x, 2.5, v.z, "💖", 1);
+        if (v.watchingTimer <= 0) {
+          v.watchingRide = null;
           sendVisitorToNextFunOrExit(v);
         }
         continue;
@@ -3208,7 +3197,7 @@
         const dz = wp.z - v.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 0.35) {
-          const step = Math.min(dist, (v.isKid ? 3.8 : 3.4) * dt);
+          const step = Math.min(dist, 3.4 * dt);
           const nx = v.x + (dx / dist) * step;
           const nz = v.z + (dz / dist) * step;
           if (!isInsideAnyPen(nx, nz, 0.8)) {
@@ -3225,39 +3214,19 @@
         state.visitors.splice(i, 1);
         updateHUD();
       } else if (v.targetFun) {
-        // Visitor/Kid arrived at a Fun Zone attraction — DO IT & stay longer!
+        // Mom arrived at a Fun Zone attraction — she WATCHES while her Kid rides, or gets treats for her Kid!
         const f = v.targetFun;
         v.targetFun = null;
-        if (f.id === "carousel") {
-          v.activity = "carousel";
-          v.activityTimer = 7.0;
-        } else if (f.id === "ferris") {
-          v.activity = "ferris";
-          v.activityTimer = 8.0;
-        } else if (f.id === "trampoline") {
-          v.activity = "trampoline";
-          v.activityTimer = 6.0;
-        } else if (f.id === "swings") {
-          v.activity = "swings";
-          v.activityTimer = 6.5;
-        } else if (f.id === "stuffies") {
-          const pool = ["giraffe", "highlandcow", "panda", "penguin", "lion", "gorilla"];
-          v.stuffySpecies = pool[Math.floor(Math.random() * pool.length)];
-          addPopup(v.x, 2.6, v.z, "🧸", 1);
-          sendVisitorToNextFunOrExit(v);
-        } else if (f.id === "coaster") {
-          v.activity = "coaster";
-          v.activityTimer = 7.5;
+        v.yaw = Math.atan2(f.x - v.x, f.z - v.z);
+        if (["carousel", "ferris", "coaster", "trampoline", "swings", "castle", "bumper"].includes(f.id)) {
+          v.watchingRide = f.id;
+          v.watchingTimer = 7.5;
         } else if (f.id === "waterslide") {
-          v.activity = "waterslide";
-          v.activityTimer = 1.8;
-        } else if (f.id === "popcorn") {
-          v.hasPopcorn = true;
-          addPopup(v.x, 2.5, v.z, "🍿", 1);
-          sendVisitorToNextFunOrExit(v);
+          v.watchingRide = "waterslide";
+          v.watchingTimer = 2.2;
         } else if (f.id === "slide") {
-          v.activity = "slide";
-          v.activityTimer = 1.5;
+          v.watchingRide = "slide";
+          v.watchingTimer = 1.8;
         } else if (f.id === "balloons") {
           const bCols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
           v.balloonColor = bCols[Math.floor(Math.random() * bCols.length)];
@@ -3266,6 +3235,15 @@
         } else if (f.id === "icecream") {
           v.hasIceCream = true;
           addPopup(v.x, 2.5, v.z, "🍦", 1);
+          sendVisitorToNextFunOrExit(v);
+        } else if (f.id === "popcorn") {
+          v.hasPopcorn = true;
+          addPopup(v.x, 2.5, v.z, "🍿", 1);
+          sendVisitorToNextFunOrExit(v);
+        } else if (f.id === "stuffies") {
+          const pool = ["giraffe", "highlandcow", "panda", "penguin", "lion", "gorilla"];
+          v.stuffySpecies = pool[Math.floor(Math.random() * pool.length)];
+          addPopup(v.x, 2.6, v.z, "🧸", 1);
           sendVisitorToNextFunOrExit(v);
         } else {
           addPopup(f.x, 2.8, f.z, "💦", 2);
@@ -3280,7 +3258,16 @@
         if (v.viewTimer <= 0) {
           addPopup(v.x, 2.5, v.z, "😊", 1);
           v.stopsLeft -= 1;
-          sendVisitorToNextFunOrExit(v);
+          const ownedPens = SPECIES.filter((s) => s.boyOwned);
+          if (!v.hasKid && v.stopsLeft > 0 && ownedPens.length > 0) {
+            // Grown-ups without kids visit more animal enclosures!
+            const pick = ownedPens[Math.floor(Math.random() * ownedPens.length)];
+            v.targetSp = pick;
+            v.waypoints = buildSafePathToPen(v.x, v.z, pick);
+            v.viewTimer = 5.0 + Math.random() * 2.5;
+          } else {
+            sendVisitorToNextFunOrExit(v);
+          }
         }
       }
     }
