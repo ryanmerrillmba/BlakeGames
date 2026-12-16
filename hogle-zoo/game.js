@@ -666,12 +666,13 @@
     babyTimer: 0
   }));
 
-  // HUGE Realistic 🎪 FUN PARK (Boardwalk Plaza on the East Side with Roller Coaster & Water Slides!)
-  const FUN_ZONE = { x: 54, z: -30, w: 36, d: 68 };
+  // MASSIVE Realistic 🎪 MEGA FUN ZONE (52x80 Boardwalk Theme Park on the East Side!)
+  const FUN_ZONE = { x: 62, z: -36, w: 52, d: 80 };
   const FUN_ATTRACTIONS = [
-    { id: "carousel", name: "Animal Carousel", emoji: "🎠", action: "Ride Carousel!", x: 42, z: -9, r: 5.5 },
+    { id: "carousel", name: "Animal Carousel", emoji: "🎠", action: "Ride Carousel!", x: 41, z: -9, r: 5.5 },
     { id: "trampoline", name: "Bouncy Trampoline", emoji: "🤸", action: "Bounce!", x: 50, z: -9, r: 4.5 },
     { id: "waterslide", name: "Giant Water Slides", emoji: "🌊", action: "Ride Water Slide!", x: 62, z: -12, r: 6.5 },
+    { id: "pirate", name: "Swinging Pirate Ship", emoji: "🏴‍☠️", action: "Ride Pirate Ship!", x: 77, z: -16, r: 6.5 },
     { id: "balloons", name: "Balloon Stand", emoji: "🎈", action: "Get a Balloon!", x: 39, z: -16, r: 4.0 },
     { id: "icecream", name: "Ice Cream Stand", emoji: "🍦", action: "Get Ice Cream!", x: 49, z: -16, r: 4.0 },
     { id: "popcorn", name: "Popcorn Stand", emoji: "🍿", action: "Get Popcorn!", x: 49, z: -21.5, r: 4.0 },
@@ -679,10 +680,13 @@
     { id: "stuffies", name: "Stuffy Gift Shop", emoji: "🧸", action: "Get a Stuffy!", x: 39, z: -27.5, r: 4.2 },
     { id: "ferris", name: "Giant Ferris Wheel", emoji: "🎡", action: "Ride Ferris Wheel!", x: 50, z: -30, r: 6.5 },
     { id: "coaster", name: "Mega Roller Coaster", emoji: "🎢", action: "Board Roller Coaster!", x: 69.2, z: -42, r: 6.5 },
+    { id: "droptower", name: "Mega Drop Tower", emoji: "🗼", action: "Ride Drop Tower!", x: 80, z: -38, r: 5.5 },
     { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 41, z: -35, r: 4.8 },
     { id: "swings", name: "Flying Swings", emoji: "🚀", action: "Ride Swings!", x: 50, z: -43, r: 5.2 },
     { id: "castle", name: "Giant Bouncy Castle", emoji: "🏰", action: "Jump in Castle!", x: 42, z: -50, r: 5.5 },
     { id: "bumper", name: "Bumper Cars Arena", emoji: "🚗", action: "Drive Bumper Car!", x: 57, z: -60, r: 6.2 },
+    { id: "teacups", name: "Spinning Teacups", emoji: "☕", action: "Ride Teacups!", x: 77, z: -56, r: 5.8 },
+    { id: "cottoncandy", name: "Cotton Candy & Games", emoji: "🍭", action: "Get Cotton Candy!", x: 74, z: -68, r: 4.5 },
     { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: 1.8, r: 5.5 }
   ];
 
@@ -710,6 +714,7 @@
       balloonColor: null,
       hasIceCream: false,
       hasPopcorn: false,
+      hasCottonCandy: false,
       stuffySpecies: null
     },
     camYaw: 0,
@@ -739,6 +744,12 @@
     swingsAngle: 0,
     swingsCycle: 0,
     swingsStopped: true,
+    piratePhase: 0,
+    pirateStopped: true,
+    dropCycle: 0,
+    dropHeight: 1.0,
+    dropAtBottom: true,
+    teacupAngle: 0,
     time: 0
   };
 
@@ -988,21 +999,55 @@
   function canExitCurrentRide() {
     const act = state.player.activity;
     if (!act) return true;
-    if (act === "trampoline" || act === "castle" || act === "bumper") return true;
+    if (act === "trampoline" || act === "castle" || act === "bumper" || act === "teacups") return true;
     if (act === "carousel") return state.carouselStopped;
     if (act === "swings") return state.swingsStopped;
     if (act === "ferris") return state.ferrisAtBottom;
     if (act === "coaster") return state.coasterAtStation;
     if (act === "train") return state.trainAtStation;
+    if (act === "pirate") return state.pirateStopped;
+    if (act === "droptower") return state.dropAtBottom;
     return false;
   }
 
   function updateActionDock() {
+    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
+    const prevPirateStopped = state.pirateStopped;
+    state.piratePhase = (state.piratePhase + dt) % 12.0;
+    state.pirateStopped = state.piratePhase < 3.5;
+    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
+      updateActionDock();
+    }
+
+    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
+    const prevDropBottom = state.dropAtBottom;
+    state.dropCycle = (state.dropCycle + dt) % 9.2;
+    if (state.dropCycle < 3.0) {
+      state.dropHeight = 1.1;
+      state.dropAtBottom = true;
+    } else if (state.dropCycle < 7.2) {
+      state.dropAtBottom = false;
+      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
+    } else if (state.dropCycle < 8.4) {
+      state.dropAtBottom = false;
+      state.dropHeight = 16.3;
+    } else {
+      state.dropAtBottom = false;
+      const df = (state.dropCycle - 8.4) / 0.8;
+      state.dropHeight = 16.3 - df * df * 15.2;
+    }
+    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
+      updateActionDock();
+    }
+
+    // 8. Spinning Teacups rotation
+    state.teacupAngle += dt * 1.3;
+
     const p = state.player;
     btnFunAction2.classList.add("hidden");
 
     // If player is on a ride/trampoline, ONLY let them get off when it's time to get off (stopped at station/platform)!
-    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups"].includes(p.activity)) {
       actionDock.classList.remove("hidden");
       const titles = {
         carousel: ["🎠", "Riding the Animal Carousel!"],
@@ -1012,7 +1057,10 @@
         trampoline: ["🤸", "Bouncing on the Trampoline!"],
         castle: ["🏰", "Jumping in the Bouncy Castle!"],
         bumper: ["🚗", "Driving a Bumper Car!"],
-        swings: ["🚀", "Flying on the Swings!"]
+        swings: ["🚀", "Flying on the Swings!"],
+        pirate: ["🏴‍☠️", "Swinging on the Pirate Ship!"],
+        droptower: ["🗼", "Riding the Mega Drop Tower!"],
+        teacups: ["☕", "Spinning in the Teacups!"]
       };
       const [em, title] = titles[p.activity];
       const canExit = canExitCurrentRide();
@@ -1060,6 +1108,12 @@
       } else if (f.id === "swings") {
         canBoard = state.swingsStopped;
         waitMsg = canBoard ? "🚀 Swings are stopped for boarding! Hop in!" : "⏳ Wait for the Flying Swings to stop...";
+      } else if (f.id === "pirate") {
+        canBoard = state.pirateStopped;
+        waitMsg = canBoard ? "🏴‍☠️ Pirate Ship is docked for boarding! Hop aboard!" : "⏳ Wait for the Pirate Ship to stop swinging...";
+      } else if (f.id === "droptower") {
+        canBoard = state.dropAtBottom;
+        waitMsg = canBoard ? "🗼 Drop Tower seats are at the bottom! Buckle up!" : "⏳ Wait for the Drop Tower to come back down...";
       } else if (f.id === "waterslide") {
         waitMsg = "🌊 Climb the stairs and pick EITHER Water Slide!";
         funActionEmoji.textContent = "🌊";
@@ -1144,15 +1198,47 @@
 
   function doFunAction(slideChoice = 0) {
     ensureAudio();
+    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
+    const prevPirateStopped = state.pirateStopped;
+    state.piratePhase = (state.piratePhase + dt) % 12.0;
+    state.pirateStopped = state.piratePhase < 3.5;
+    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
+      updateActionDock();
+    }
+
+    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
+    const prevDropBottom = state.dropAtBottom;
+    state.dropCycle = (state.dropCycle + dt) % 9.2;
+    if (state.dropCycle < 3.0) {
+      state.dropHeight = 1.1;
+      state.dropAtBottom = true;
+    } else if (state.dropCycle < 7.2) {
+      state.dropAtBottom = false;
+      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
+    } else if (state.dropCycle < 8.4) {
+      state.dropAtBottom = false;
+      state.dropHeight = 16.3;
+    } else {
+      state.dropAtBottom = false;
+      const df = (state.dropCycle - 8.4) / 0.8;
+      state.dropHeight = 16.3 - df * df * 15.2;
+    }
+    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
+      updateActionDock();
+    }
+
+    // 8. Spinning Teacups rotation
+    state.teacupAngle += dt * 1.3;
+
     const p = state.player;
-    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups"].includes(p.activity)) {
       if (!canExitCurrentRide()) {
         showToast("🔒 Hold on! Wait until the ride stops to get off!");
         return;
       }
       p.activity = null;
       p.y = 0;
-      p.x = Math.min(70, Math.max(-36, p.x));
+      p.x = Math.min(86, Math.max(-36, p.x));
       p.z = Math.min(16, Math.max(-84, p.z));
       playHappySound();
       updateActionDock();
@@ -1205,6 +1291,32 @@
       playWeddingFanfare();
       addPopup(f.x, 3.4, f.z, "🚗 BUMP!!", 2);
       showToast("🚗 Driving a Bumper Car in the Arena!");
+    } else if (f.id === "pirate") {
+      if (!state.pirateStopped) { showToast("⏳ Wait for the Pirate Ship to stop!"); return; }
+      p.activity = "pirate";
+      state.piratePhase = 3.8;
+      state.pirateStopped = false;
+      playWeddingFanfare();
+      addPopup(f.x, 6.0, f.z, "🏴‍☠️ AHOY!!", 2);
+      showToast("🏴‍☠️ Swinging high on the Pirate Ship!");
+    } else if (f.id === "droptower") {
+      if (!state.dropAtBottom) { showToast("⏳ Wait for the Drop Tower to come down!"); return; }
+      p.activity = "droptower";
+      state.dropCycle = 3.2;
+      state.dropAtBottom = false;
+      playWeddingFanfare();
+      addPopup(f.x, 8.0, f.z, "🗼 GOING UP!!", 2);
+      showToast("🗼 Climbing to the top of the Mega Drop Tower!");
+    } else if (f.id === "teacups") {
+      p.activity = "teacups";
+      playBabyFanfare();
+      addPopup(f.x, 3.4, f.z, "☕ SPIN!!", 2);
+      showToast("☕ Spinning around in the Giant Teacups!");
+    } else if (f.id === "cottoncandy") {
+      p.hasCottonCandy = true;
+      playHappySound();
+      addPopup(p.x, 3.4, p.z, "🍭 SWEET!", 3);
+      showToast("🍭 Fluffy pink Cotton Candy!");
     } else if (f.id === "swings") {
       if (!state.swingsStopped) { showToast("⏳ Wait for the Flying Swings to stop!"); return; }
       p.activity = "swings";
@@ -1465,6 +1577,11 @@
       drawBox(mat4Scale(mat4Translate(pm, 0.09, 0.28, -0.04), 0.17, 0.17, 0.17), [1.0, 0.96, 0.72]);
       drawBox(mat4Scale(mat4Translate(pm, 0, 0.32, 0.02), 0.16, 0.16, 0.16), [0.99, 0.9, 0.46]);
     }
+    // Held Fluffy 3D Pink Cotton Candy!
+    if (p.hasCottonCandy) {
+      drawCyl(mat4Scale(mat4Translate(base, -0.56, 1.45 + bob, 0.28), 0.05, 0.55, 0.05), [0.98, 0.98, 0.98]);
+      drawSphere(mat4Scale(mat4Translate(base, -0.56, 1.88 + bob, 0.28), 0.44, 0.52, 0.44), [1.0, 0.62, 0.84]);
+    }
     // Held Cute 3D Plush Stuffy!
     if (p.stuffySpecies) {
       drawAnimal3D({
@@ -1523,6 +1640,10 @@
       drawBox(mat4Scale(mat4Translate(pm, 0, 0, 0.01), 0.1, 0.39, 0.32), [0.99, 0.99, 0.99]);
       drawBox(mat4Scale(mat4Translate(pm, -0.07, 0.23, 0.03), 0.14, 0.14, 0.14), [0.99, 0.93, 0.56]);
       drawBox(mat4Scale(mat4Translate(pm, 0.07, 0.25, -0.03), 0.15, 0.15, 0.15), [1.0, 0.96, 0.72]);
+    }
+    if (v.hasCottonCandy) {
+      drawCyl(mat4Scale(mat4Translate(base, -0.48, 1.38, 0.26), 0.05, 0.5, 0.05), [0.98, 0.98, 0.98]);
+      drawSphere(mat4Scale(mat4Translate(base, -0.48, 1.75, 0.26), 0.4, 0.46, 0.4), [1.0, 0.62, 0.84]);
     }
     if (v.stuffySpecies) {
       drawAnimal3D({
@@ -2368,6 +2489,62 @@
       drawWorldBox(carX, 2.6, carZ, 0.08, 3.8, 0.08, [0.82, 0.85, 0.9]);        // Power pole to ceiling!
     }
 
+    // 15. 🏴‍☠️ SWINGING PIRATE SHIP (x = 77, z = -16)!
+    const psx = 77, psz = -16, pivotY = 10.2;
+    const shipSwing = state.pirateStopped ? 0 : Math.sin(state.piratePhase * 1.45) * 0.88;
+    // Tall steel A-frame support towers
+    [-2.4, 2.4].forEach((ox) => {
+      let l1 = mat4RotateX(mat4Translate(mat4Identity(), psx + ox, 5.2, psz + 2.2), -0.2);
+      drawBox(mat4Scale(l1, 0.44, 10.6, 0.44), [0.32, 0.36, 0.42]);
+      let l2 = mat4RotateX(mat4Translate(mat4Identity(), psx + ox, 5.2, psz - 2.2), 0.2);
+      drawBox(mat4Scale(l2, 0.44, 10.6, 0.44), [0.32, 0.36, 0.42]);
+    });
+    drawWorldBox(psx, pivotY, psz, 5.6, 0.6, 0.6, [0.96, 0.78, 0.18]);
+    // Swinging ship arm + wooden hull + mast + white sail + red flag!
+    let shipPivot = mat4RotateX(mat4Translate(mat4Identity(), psx, pivotY, psz), shipSwing);
+    drawBox(mat4Scale(mat4Translate(shipPivot, -1.6, -4.0, 0), 0.22, 8.0, 0.22), [0.76, 0.78, 0.82]);
+    drawBox(mat4Scale(mat4Translate(shipPivot, 1.6, -4.0, 0), 0.22, 8.0, 0.22), [0.76, 0.78, 0.82]);
+    drawBox(mat4Scale(mat4Translate(shipPivot, 0, -7.8, 0), 2.8, 1.5, 8.4), [0.48, 0.26, 0.12]);
+    drawBox(mat4Scale(mat4Translate(shipPivot, 0, -7.0, 4.3), 2.2, 1.3, 1.4), [0.62, 0.36, 0.16]);
+    drawBox(mat4Scale(mat4Translate(shipPivot, 0, -7.0, -4.3), 2.2, 1.3, 1.4), [0.62, 0.36, 0.16]);
+    drawCyl(mat4Scale(mat4Translate(shipPivot, 0, -4.8, 0), 0.22, 5.6, 0.22), [0.54, 0.34, 0.16]);
+    drawBox(mat4Scale(mat4Translate(shipPivot, 0, -4.4, 0.22), 2.4, 2.6, 0.14), [0.98, 0.97, 0.94]);
+    drawBox(mat4Scale(mat4Translate(shipPivot, 0, -2.0, 0.4), 0.9, 0.55, 0.12), [0.9, 0.16, 0.18]);
+
+    // 16. 🗼 MEGA 18-UNIT DROP TOWER (x = 80, z = -38)!
+    const dtx = 80, dtz = -38;
+    drawWorldBox(dtx, 0.25, dtz, 5.6, 0.5, 5.6, [0.54, 0.38, 0.22]);
+    drawCyl(mat4Scale(mat4Translate(mat4Identity(), dtx, 9.2, dtz), 1.35, 18.0, 1.35), [0.88, 0.22, 0.24]);
+    drawSphere(mat4Scale(mat4Translate(mat4Identity(), dtx, 18.6, dtz), 2.2, 1.4, 2.2), [1.0, 0.82, 0.16]);
+    // Moving circular seat ring!
+    drawCyl(mat4Scale(mat4Translate(mat4Identity(), dtx, state.dropHeight, dtz), 4.0, 0.75, 4.0), [0.2, 0.64, 0.98]);
+    drawCyl(mat4Scale(mat4Translate(mat4Identity(), dtx, state.dropHeight + 0.55, dtz), 3.6, 0.45, 3.6), [0.98, 0.82, 0.16]);
+
+    // 17. ☕ SPINNING TEACUPS RIDE (x = 77, z = -56)!
+    const tcx = 77, tcz = -56;
+    drawCyl(mat4Scale(mat4Translate(mat4Identity(), tcx, 0.22, tcz), 9.2, 0.44, 9.2), [0.98, 0.86, 0.92]);
+    drawCyl(mat4Scale(mat4Translate(mat4Identity(), tcx, 1.4, tcz), 1.6, 2.2, 1.6), [0.98, 0.78, 0.18]); // Center Teapot!
+    drawSphere(mat4Scale(mat4Translate(mat4Identity(), tcx, 2.5, tcz), 1.7, 0.7, 1.7), [0.96, 0.34, 0.58]);
+    const cupCols = [[0.98, 0.42, 0.68], [0.22, 0.78, 0.88], [0.98, 0.82, 0.18], [0.64, 0.38, 0.96]];
+    for (let c = 0; c < 4; c++) {
+      const ang = state.teacupAngle + (c * Math.PI) / 2;
+      const cupX = tcx + Math.cos(ang) * 2.9;
+      const cupZ = tcz + Math.sin(ang) * 2.9;
+      drawCyl(mat4Scale(mat4Translate(mat4Identity(), cupX, 0.9, cupZ), 1.9, 1.1, 1.9), cupCols[c]);
+      drawCyl(mat4Scale(mat4Translate(mat4Identity(), cupX, 0.46, cupZ), 2.3, 0.16, 2.3), [0.98, 0.98, 0.99]);
+    }
+
+    // 18. 🍭 COTTON CANDY & CARNIVAL GAMES BOOTH (x = 74, z = -68)!
+    const ccx = 74, ccz = -68;
+    drawWorldBox(ccx, 0.65, ccz, 3.6, 1.3, 1.8, [0.96, 0.38, 0.66]);
+    drawWorldBox(ccx, 2.9, ccz, 4.0, 0.45, 2.2, [0.99, 0.96, 0.98]);
+    drawWorldBox(ccx - 1.6, 1.7, ccz, 0.18, 2.2, 0.18, [0.98, 0.82, 0.2]);
+    drawWorldBox(ccx + 1.6, 1.7, ccz, 0.18, 2.2, 0.18, [0.98, 0.82, 0.2]);
+    // Fluffy pink & blue 3D cotton candy clouds on display!
+    drawSphere(mat4Scale(mat4Translate(mat4Identity(), ccx - 0.8, 1.75, ccz), 0.55, 0.65, 0.55), [1.0, 0.62, 0.84]);
+    drawSphere(mat4Scale(mat4Translate(mat4Identity(), ccx, 1.8, ccz), 0.55, 0.65, 0.55), [0.56, 0.84, 1.0]);
+    drawSphere(mat4Scale(mat4Translate(mat4Identity(), ccx + 0.8, 1.75, ccz), 0.55, 0.65, 0.55), [1.0, 0.72, 0.88]);
+
     // 7. Zoo Train Station Platform + Realistic Railroad Tracks (x = 44, z = 1.8)
     drawWorldBox(44, 0.2, 1.8, 6.4, 0.4, 2.4, [0.64, 0.42, 0.22]);
     drawWorldBox(44, 2.9, 1.8, 6.6, 0.35, 2.6, [0.88, 0.2, 0.24]);
@@ -2410,7 +2587,7 @@
   }
 
   function getTrainPoint(t) {
-    const minX = -35.5, maxX = 73.5, minZ = -85.5, maxZ = 4.2;
+    const minX = -35.5, maxX = 89.5, minZ = -85.5, maxZ = 4.2;
     const w = maxX - minX, h = maxZ - minZ;
     const perim = 2 * (w + h);
     let d = (((t % 1) + 1) % 1) * perim;
@@ -2544,7 +2721,7 @@
   }
 
   function isPlayerBlocked(x, z) {
-    if (x < -38 || x > 74 || z < -86 || z > 19) return true;
+    if (x < -38 || x > 90 || z < -86 || z > 19) return true;
     if (Math.abs(z - 6.0) < 0.9 && Math.abs(x) > 4.2) return true;
     return false;
   }
@@ -2701,6 +2878,38 @@
       state.trainProgress = (state.trainProgress + dt * 0.024) % 1;
     }
 
+    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
+    const prevPirateStopped = state.pirateStopped;
+    state.piratePhase = (state.piratePhase + dt) % 12.0;
+    state.pirateStopped = state.piratePhase < 3.5;
+    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
+      updateActionDock();
+    }
+
+    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
+    const prevDropBottom = state.dropAtBottom;
+    state.dropCycle = (state.dropCycle + dt) % 9.2;
+    if (state.dropCycle < 3.0) {
+      state.dropHeight = 1.1;
+      state.dropAtBottom = true;
+    } else if (state.dropCycle < 7.2) {
+      state.dropAtBottom = false;
+      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
+    } else if (state.dropCycle < 8.4) {
+      state.dropAtBottom = false;
+      state.dropHeight = 16.3;
+    } else {
+      state.dropAtBottom = false;
+      const df = (state.dropCycle - 8.4) / 0.8;
+      state.dropHeight = 16.3 - df * df * 15.2;
+    }
+    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
+      updateActionDock();
+    }
+
+    // 8. Spinning Teacups rotation
+    state.teacupAngle += dt * 1.3;
+
     const p = state.player;
     let moveForward = 0;
     let moveRight = 0;
@@ -2712,7 +2921,7 @@
 
     if (moveForward !== 0 || moveRight !== 0) {
       // Can ONLY get off a ride when it is stopped at the station/loading platform!
-      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper"].includes(p.activity)) {
+      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups"].includes(p.activity)) {
         if (canExitCurrentRide()) {
           p.activity = null;
           p.y = 0;
@@ -2812,6 +3021,26 @@
       p.z = -60 + Math.sin(ang * 1.2) * 2.4;
       p.y = 0.72;
       p.yaw = -ang;
+      p.moving = false;
+    } else if (p.activity === "pirate") {
+      const shipSwing = state.pirateStopped ? 0 : Math.sin(state.piratePhase * 1.45) * 0.88;
+      p.x = 77;
+      p.y = 10.2 - Math.cos(shipSwing) * 7.2;
+      p.z = -16 + Math.sin(shipSwing) * 7.2;
+      p.yaw = 0;
+      p.moving = false;
+    } else if (p.activity === "droptower") {
+      p.x = 80;
+      p.y = state.dropHeight + 0.4;
+      p.z = -38 + 1.6;
+      p.yaw = 0;
+      p.moving = false;
+    } else if (p.activity === "teacups") {
+      const ang = state.teacupAngle;
+      p.x = 77 + Math.cos(ang) * 2.9;
+      p.z = -56 + Math.sin(ang) * 2.9;
+      p.y = 0.9;
+      p.yaw = -ang * 2.5;
       p.moving = false;
     } else if (p.activity === "swings") {
       const ang = state.swingsAngle;
@@ -3087,6 +3316,7 @@
         if (m.balloonColor && !v.balloonColor) v.balloonColor = m.balloonColor;
         if (m.hasIceCream) v.hasIceCream = true;
         if (m.hasPopcorn) v.hasPopcorn = true;
+        if (m.hasCottonCandy) v.hasCottonCandy = true;
         if (m.stuffySpecies && !v.stuffySpecies) v.stuffySpecies = m.stuffySpecies;
 
         const ride = m.watchingRide;
@@ -3143,6 +3373,26 @@
           v.y = 0.72;
           v.yaw = -ang;
           v.moving = false;
+        } else if (ride === "pirate") {
+          const shipSwing = state.pirateStopped ? 0 : Math.sin(state.piratePhase * 1.45) * 0.88;
+          v.x = 77;
+          v.y = 10.2 - Math.cos(shipSwing) * 7.2;
+          v.z = -16 + Math.sin(shipSwing) * 7.2;
+          v.yaw = 0;
+          v.moving = false;
+        } else if (ride === "droptower") {
+          v.x = 80 - 1.5;
+          v.y = state.dropHeight + 0.4;
+          v.z = -38;
+          v.yaw = -Math.PI / 2;
+          v.moving = false;
+        } else if (ride === "teacups") {
+          const ang = state.teacupAngle + (v.horseSlot * Math.PI) / 2;
+          v.x = 77 + Math.cos(ang) * 2.9;
+          v.z = -56 + Math.sin(ang) * 2.9;
+          v.y = 0.9;
+          v.yaw = -ang * 2.5;
+          v.moving = false;
         } else if (ride === "swings") {
           const ang = state.swingsAngle + (v.horseSlot * Math.PI) / 3;
           const swingOut = state.swingsStopped ? 2.1 : 3.0;
@@ -3178,12 +3428,15 @@
         continue;
       }
 
-      // Mom stands safely outside watching & cheering her Kid on the Fun Zone ride!
+      // Mom stands safely outside watching, clapping & snapping photos of her Kid on the Fun Zone ride!
       if (v.watchingRide) {
         v.watchingTimer -= dt;
         v.moving = false;
         v.y = 0;
-        if (Math.random() < dt * 0.4) addPopup(v.x, 2.5, v.z, "💖", 1);
+        if (Math.random() < dt * 0.55) {
+          const cheers = ["👏", "💖", "📸"];
+          addPopup(v.x, 2.5, v.z, cheers[Math.floor(Math.random() * cheers.length)], 1);
+        }
         if (v.watchingTimer <= 0) {
           v.watchingRide = null;
           sendVisitorToNextFunOrExit(v);
@@ -3218,9 +3471,13 @@
         const f = v.targetFun;
         v.targetFun = null;
         v.yaw = Math.atan2(f.x - v.x, f.z - v.z);
-        if (["carousel", "ferris", "coaster", "trampoline", "swings", "castle", "bumper"].includes(f.id)) {
+        if (["carousel", "ferris", "coaster", "trampoline", "swings", "castle", "bumper", "pirate", "droptower", "teacups"].includes(f.id)) {
           v.watchingRide = f.id;
-          v.watchingTimer = 7.5;
+          v.watchingTimer = 8.0;
+        } else if (f.id === "cottoncandy") {
+          v.hasCottonCandy = true;
+          addPopup(v.x, 2.6, v.z, "🍭", 1);
+          sendVisitorToNextFunOrExit(v);
         } else if (f.id === "waterslide") {
           v.watchingRide = "waterslide";
           v.watchingTimer = 2.2;
@@ -3296,6 +3553,38 @@
     const aspect = glCanvas.width / Math.max(1, glCanvas.height);
     const proj = mat4Perspective((55 * Math.PI) / 180, aspect, 0.2, 220);
 
+    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
+    const prevPirateStopped = state.pirateStopped;
+    state.piratePhase = (state.piratePhase + dt) % 12.0;
+    state.pirateStopped = state.piratePhase < 3.5;
+    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
+      updateActionDock();
+    }
+
+    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
+    const prevDropBottom = state.dropAtBottom;
+    state.dropCycle = (state.dropCycle + dt) % 9.2;
+    if (state.dropCycle < 3.0) {
+      state.dropHeight = 1.1;
+      state.dropAtBottom = true;
+    } else if (state.dropCycle < 7.2) {
+      state.dropAtBottom = false;
+      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
+    } else if (state.dropCycle < 8.4) {
+      state.dropAtBottom = false;
+      state.dropHeight = 16.3;
+    } else {
+      state.dropAtBottom = false;
+      const df = (state.dropCycle - 8.4) / 0.8;
+      state.dropHeight = 16.3 - df * df * 15.2;
+    }
+    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
+      updateActionDock();
+    }
+
+    // 8. Spinning Teacups rotation
+    state.teacupAngle += dt * 1.3;
+
     const p = state.player;
     const camX = p.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
     const camY = p.y + 2.2 + Math.sin(state.camPitch) * state.camDist;
@@ -3306,8 +3595,8 @@
 
     beginColorPass(vp);
 
-    // HUGE lush green 3D grass ground for all 20 Enclosures!
-    drawWorldBox(0, -0.5, -34, 200, 1.0, 220, [0.36, 0.76, 0.34]);
+    // HUGE lush green 3D grass ground for all 20 Enclosures + MASSIVE Fun Zone!
+    drawWorldBox(20, -0.5, -34, 240, 1.0, 230, [0.36, 0.76, 0.34]);
 
     // Wide stone walkways connecting all 5 rows and 4 columns!
     const pathCol = [0.89, 0.83, 0.69];
