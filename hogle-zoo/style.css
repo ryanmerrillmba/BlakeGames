@@ -109,6 +109,11 @@ html, body {
   color: #9d174d;
 }
 
+.visitors-pill {
+  border-color: #0284c7;
+  color: #075985;
+}
+
 .hud-btn {
   display: flex;
   align-items: center;

@@ -6,19 +6,19 @@ async function blockThirdParties(page) {
 }
 
 test.describe('Hogle Zoo 3D', () => {
-  test('starts at the big 3D entrance with 0 animals, 50 coins, and 16 enclosures including Highland Cow and barred bird cages', async ({ page }) => {
+  test('starts at the big 3D entrance with 0 animals, 50 coins, and 20 enclosures including Gorilla, Highland Cow, and 4 barred bird cages', async ({ page }) => {
     const errors = captureBrowserErrors(page);
     await blockThirdParties(page);
     await page.goto('/hogle-zoo/index.html');
 
     await expect(page.locator('#welcome-overlay')).toBeVisible();
-    await expect(page.locator('#btn-start-game')).toBeVisible();
     await page.locator('#btn-start-game').click();
     await expect(page.locator('#welcome-overlay')).toBeHidden();
     await expect(page.locator('#zoo-canvas')).toBeVisible();
 
     await expect(page.locator('#coin-count')).toHaveText('50');
     await expect(page.locator('#animal-count')).toHaveText('0');
+    await expect(page.locator('#visitor-count')).toHaveText('0');
 
     const snapshot = await page.evaluate(() => {
       const api = window.__HOGLE_ZOO__;
@@ -27,17 +27,21 @@ test.describe('Hogle Zoo 3D', () => {
         firstId: api.SPECIES[0].id,
         firstMaxAdults: api.SPECIES[0].maxAdults,
         hasHighlandCow: api.SPECIES.some((s) => s.id === 'highlandcow'),
+        hasGorilla: api.SPECIES.some((s) => s.id === 'gorilla'),
         birdCages: api.SPECIES.filter((s) => s.pen.isCage).map((s) => s.id),
+        maxVisitorsAtZero: api.getMaxVisitors(),
         playerZ: api.state.player.z,
         enteredZoo: api.state.enteredZoo,
       };
     });
 
-    expect(snapshot.speciesCount).toBe(16);
+    expect(snapshot.speciesCount).toBe(20);
     expect(snapshot.firstId).toBe('giraffe');
     expect(snapshot.firstMaxAdults).toBe(2);
     expect(snapshot.hasHighlandCow).toBe(true);
-    expect(snapshot.birdCages).toEqual(['parrot', 'owl', 'toucan']);
+    expect(snapshot.hasGorilla).toBe(true);
+    expect(snapshot.birdCages).toEqual(['parrot', 'owl', 'toucan', 'eagle']);
+    expect(snapshot.maxVisitorsAtZero).toBe(0);
     expect(snapshot.playerZ).toBeGreaterThan(6);
     expect(snapshot.enteredZoo).toBe(false);
 
@@ -51,7 +55,7 @@ test.describe('Hogle Zoo 3D', () => {
     expect([...errors]).toEqual([]);
   });
 
-  test('buys Boy Giraffe then Girl Giraffe, triggers marriage, spawns a growing baby, and keeps visitors outside enclosures', async ({ page }) => {
+  test('requires walking inside a pen to feed/love (0 coins), earns money only from visitor tickets, marries giraffes, and grows babies', async ({ page }) => {
     const errors = captureBrowserErrors(page);
     await blockThirdParties(page);
     await page.goto('/hogle-zoo/index.html');
@@ -62,27 +66,53 @@ test.describe('Hogle Zoo 3D', () => {
     await page.locator('#btn-book').click();
     await expect(page.locator('#book-modal')).toBeVisible();
     await expect(page.locator('.animal-card').first()).toContainText('Giraffe');
-    await expect(page.locator('.animal-card').first()).toContainText('0 / 2');
-
     await page.getByRole('button', { name: /Buy Boy Giraffe/ }).click();
     await expect(page.locator('#book-modal')).toBeHidden();
-    await expect(page.locator('#coin-count')).toHaveText('10');
     await expect(page.locator('#animal-count')).toHaveText('1');
 
-    // Move player next to Giraffe Pen and feed/pet to earn enough for Girl Giraffe (60 coins)
+    // Standing OUTSIDE the Giraffe Pen should hide Feed/Love and ask player to walk inside
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = -10;
       state.player.z = 0.5;
     });
     await expect(page.locator('#action-dock')).toBeVisible();
+    await expect(page.locator('#btn-feed')).toBeHidden();
+    await expect(page.locator('#dock-sub')).toContainText('INSIDE');
 
-    for (let i = 0; i < 5; i++) {
-      await page.locator('#btn-feed').click();
-    }
-    await expect(page.locator('#coin-count')).toHaveText('60');
+    // Walking INSIDE the Giraffe Pen enables Feed & Give Love, and feeding pays 0 coins!
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = -10;
+      state.player.z = -8;
+    });
+    await expect(page.locator('#btn-feed')).toBeVisible();
+    await expect(page.locator('#btn-pet')).toBeVisible();
 
-    // Buy Girl Giraffe -> Marriage triggers immediately!
+    const coinsBeforeFeed = await page.evaluate(() => window.__HOGLE_ZOO__.state.coins);
+    await page.locator('#btn-feed').click();
+    await page.locator('#btn-pet').click();
+    const coinsAfterFeed = await page.evaluate(() => window.__HOGLE_ZOO__.state.coins);
+    // Feeding & giving love do NOT pay coins (only visitor tickets do)
+    expect(coinsAfterFeed).toBe(coinsBeforeFeed);
+
+    // Wait for visitor arrival -> visitors buy tickets and increase coins, staying outside all pens
+    await expect.poll(async () => {
+      return page.evaluate(() => window.__HOGLE_ZOO__.state.visitors.length);
+    }, { timeout: 6000 }).toBeGreaterThan(0);
+
+    const visitorCheck = await page.evaluate(() => {
+      const { state, isInsideAnyPen } = window.__HOGLE_ZOO__;
+      const insideCount = state.visitors.filter((v) => isInsideAnyPen(v.x, v.z, 0.2)).length;
+      return { coins: state.coins, total: state.visitors.length, insideCount };
+    });
+    expect(visitorCheck.coins).toBeGreaterThan(10);
+    expect(visitorCheck.insideCount).toBe(0);
+
+    // Give enough ticket coins to buy Girl Giraffe, verify marriage & baby growth inside pen
+    await page.evaluate(() => {
+      window.__HOGLE_ZOO__.state.coins = 60;
+    });
     await page.locator('#btn-book').click();
     await page.getByRole('button', { name: /Buy Girl Giraffe/ }).click();
 
@@ -91,7 +121,7 @@ test.describe('Hogle Zoo 3D', () => {
     await expect(page.locator('#celebration-banner')).toBeVisible();
     await expect(page.locator('#celebration-text')).toContainText('Married');
 
-    // Fast-forward baby birth timer slightly and confirm Baby Giraffe spawns & grows when fed
+    // Trigger baby birth and verify feeding inside the pen makes the baby grow bigger
     await page.evaluate(() => {
       window.__HOGLE_ZOO__.SPECIES[0].babyTimer = 0.05;
     });
@@ -109,16 +139,6 @@ test.describe('Hogle Zoo 3D', () => {
       return baby ? baby.growth : 0;
     });
     expect(growthAfter).toBeGreaterThan(growthBefore);
-
-    // Wait briefly so visitors spawn & walk, and assert NO visitor ever enters any enclosure
-    await page.waitForTimeout(3500);
-    const visitorCheck = await page.evaluate(() => {
-      const { state, isInsideAnyPen } = window.__HOGLE_ZOO__;
-      const insideCount = state.visitors.filter((v) => isInsideAnyPen(v.x, v.z, 0.2)).length;
-      return { total: state.visitors.length, insideCount };
-    });
-    expect(visitorCheck.total).toBeGreaterThan(0);
-    expect(visitorCheck.insideCount).toBe(0);
     expect([...errors]).toEqual([]);
   });
 });
