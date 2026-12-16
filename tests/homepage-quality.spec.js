@@ -40,6 +40,14 @@ const localInteractions = {
     await expect(page.locator('#start-overlay')).toBeHidden();
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
   },
+  '/hogle-zoo/index.html': async (page) => {
+    await expect(page.locator('#btn-start-game')).toBeVisible();
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#welcome-overlay')).toBeHidden();
+    await expect(page.locator('#zoo-canvas')).toBeVisible();
+    await page.locator('#btn-book').click();
+    await expect(page.locator('#book-modal')).toBeVisible();
+  },
 };
 
 test('every homepage Play link is publicly reachable and each local game starts without browser errors', async ({ page, request }) => {

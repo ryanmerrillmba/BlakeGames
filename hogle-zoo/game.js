@@ -1,0 +1,1945 @@
+(() => {
+  const glCanvas = document.getElementById("zoo-canvas");
+  const overlayCanvas = document.getElementById("overlay-canvas");
+  const octx = overlayCanvas.getContext("2d");
+
+  const gl = glCanvas.getContext("webgl", { antialias: true, alpha: false });
+  if (!gl) {
+    alert("Oops! Your browser needs WebGL to play Hogle Zoo 3D.");
+    return;
+  }
+
+  // DOM Elements
+  const coinEl = document.getElementById("coin-count");
+  const animalCountEl = document.getElementById("animal-count");
+  const missionEmojiEl = document.getElementById("mission-emoji");
+  const missionTextEl = document.getElementById("mission-text");
+  const actionDock = document.getElementById("action-dock");
+  const dockEmoji = document.getElementById("dock-emoji");
+  const dockTitle = document.getElementById("dock-title");
+  const dockSub = document.getElementById("dock-sub");
+  const feedEmojiEl = document.getElementById("feed-emoji");
+  const btnFeed = document.getElementById("btn-feed");
+  const btnPet = document.getElementById("btn-pet");
+  const btnOpenBookFromPen = document.getElementById("btn-open-book-from-pen");
+  const btnBook = document.getElementById("btn-book");
+  const btnSound = document.getElementById("btn-sound");
+  const soundIcon = document.getElementById("sound-icon");
+  const welcomeOverlay = document.getElementById("welcome-overlay");
+  const btnStartGame = document.getElementById("btn-start-game");
+  const bookModal = document.getElementById("book-modal");
+  const bookGrid = document.getElementById("book-grid");
+  const toastEl = document.getElementById("toast");
+  const celebrationBanner = document.getElementById("celebration-banner");
+  const celebrationEmoji = document.getElementById("celebration-emoji");
+  const celebrationText = document.getElementById("celebration-text");
+
+  // ========================
+  // Web Audio Sound Effects
+  // ========================
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, dur = 0.14, type = "sine", vol = 0.14, delay = 0) {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  function playCoinSound() {
+    playTone(880, 0.09, "triangle", 0.15, 0);
+    playTone(1320, 0.16, "triangle", 0.15, 0.07);
+  }
+
+  function playHappySound() {
+    playTone(523, 0.1, "sine", 0.14, 0);
+    playTone(659, 0.1, "sine", 0.14, 0.08);
+    playTone(784, 0.16, "sine", 0.15, 0.16);
+  }
+
+  function playWeddingFanfare() {
+    const notes = [523, 698, 698, 698, 523, 784, 659, 698];
+    const times = [0, 0.18, 0.36, 0.54, 0.78, 0.96, 1.14, 1.32];
+    notes.forEach((n, i) => playTone(n, 0.22, "triangle", 0.16, times[i]));
+  }
+
+  function playBabyFanfare() {
+    const notes = [659, 784, 987, 1318];
+    notes.forEach((n, i) => playTone(n, 0.2, "sine", 0.16, i * 0.1));
+  }
+
+  function playGrowSound() {
+    playTone(440, 0.1, "triangle", 0.13, 0);
+    playTone(587, 0.1, "triangle", 0.13, 0.08);
+    playTone(880, 0.18, "triangle", 0.14, 0.16);
+  }
+
+  // ========================
+  // Minimal 3D Matrix Math
+  // ========================
+  function mat4Identity() {
+    return new Float32Array([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] =
+          a[0 * 4 + r] * b[c * 4 + 0] +
+          a[1 * 4 + r] * b[c * 4 + 1] +
+          a[2 * 4 + r] * b[c * 4 + 2] +
+          a[3 * 4 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function mat4Translate(m, x, y, z) {
+    const t = mat4Identity();
+    t[12] = x; t[13] = y; t[14] = z;
+    return mat4Mul(m, t);
+  }
+
+  function mat4Scale(m, x, y, z) {
+    const s = mat4Identity();
+    s[0] = x; s[5] = y; s[10] = z;
+    return mat4Mul(m, s);
+  }
+
+  function mat4RotateY(m, rad) {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const r = new Float32Array([
+      c, 0, -s, 0,
+      0, 1, 0, 0,
+      s, 0, c, 0,
+      0, 0, 0, 1
+    ]);
+    return mat4Mul(m, r);
+  }
+
+  function mat4RotateX(m, rad) {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const r = new Float32Array([
+      1, 0, 0, 0,
+      0, c, s, 0,
+      0, -s, c, 0,
+      0, 0, 0, 1
+    ]);
+    return mat4Mul(m, r);
+  }
+
+  function mat4RotateZ(m, rad) {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const r = new Float32Array([
+      c, s, 0, 0,
+      -s, c, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1
+    ]);
+    return mat4Mul(m, r);
+  }
+
+  function projectToScreen(vp, wx, wy, wz) {
+    const x = vp[0] * wx + vp[4] * wy + vp[8] * wz + vp[12];
+    const y = vp[1] * wx + vp[5] * wy + vp[9] * wz + vp[13];
+    const z = vp[2] * wx + vp[6] * wy + vp[10] * wz + vp[14];
+    const w = vp[3] * wx + vp[7] * wy + vp[11] * wz + vp[15];
+    if (w <= 0.1) return null;
+    const ndcX = x / w;
+    const ndcY = y / w;
+    if (ndcX < -1.2 || ndcX > 1.2 || ndcY < -1.2 || ndcY > 1.2) return null;
+    return {
+      x: (ndcX * 0.5 + 0.5) * overlayCanvas.width,
+      y: (-ndcY * 0.5 + 0.5) * overlayCanvas.height,
+      depth: z / w
+    };
+  }
+
+  // ========================
+  // WebGL Shaders & Geometry
+  // ========================
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    return p;
+  }
+
+  const colorProg = createProgram(
+    `
+    attribute vec3 aPos;
+    attribute vec3 aNormal;
+    uniform mat4 uVP;
+    uniform mat4 uModel;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(mat3(uModel) * aNormal);
+      gl_Position = uVP * wp;
+    }
+    `,
+    `
+    precision mediump float;
+    uniform vec3 uColor;
+    varying vec3 vNormal;
+    varying vec3 vWorldPos;
+    void main() {
+      vec3 sunDir = normalize(vec3(0.45, 0.85, 0.35));
+      float diff = max(dot(normalize(vNormal), sunDir), 0.0);
+      float hemi = 0.5 + 0.5 * normalize(vNormal).y;
+      vec3 lit = uColor * (0.48 + 0.24 * hemi + 0.42 * diff);
+      float dist = length(vWorldPos.xz) / 160.0;
+      float fog = clamp(dist * dist * 0.28, 0.0, 0.32);
+      vec3 skyColor = vec3(0.54, 0.84, 0.99);
+      gl_FragColor = vec4(mix(lit, skyColor, fog), 1.0);
+    }
+    `
+  );
+
+  const texProg = createProgram(
+    `
+    attribute vec3 aPos;
+    attribute vec2 aUv;
+    uniform mat4 uVP;
+    uniform mat4 uModel;
+    varying vec2 vUv;
+    void main() {
+      vUv = aUv;
+      gl_Position = uVP * uModel * vec4(aPos, 1.0);
+    }
+    `,
+    `
+    precision mediump float;
+    uniform sampler2D uTex;
+    varying vec2 vUv;
+    void main() {
+      gl_FragColor = texture2D(uTex, vUv);
+    }
+    `
+  );
+
+  const cubeData = new Float32Array([
+    // +Z front
+    -0.5,-0.5, 0.5,  0, 0, 1,   0.5,-0.5, 0.5,  0, 0, 1,   0.5, 0.5, 0.5,  0, 0, 1,
+    -0.5,-0.5, 0.5,  0, 0, 1,   0.5, 0.5, 0.5,  0, 0, 1,  -0.5, 0.5, 0.5,  0, 0, 1,
+    // -Z back
+     0.5,-0.5,-0.5,  0, 0,-1,  -0.5,-0.5,-0.5,  0, 0,-1,  -0.5, 0.5,-0.5,  0, 0,-1,
+     0.5,-0.5,-0.5,  0, 0,-1,  -0.5, 0.5,-0.5,  0, 0,-1,   0.5, 0.5,-0.5,  0, 0,-1,
+    // +X right
+     0.5,-0.5, 0.5,  1, 0, 0,   0.5,-0.5,-0.5,  1, 0, 0,   0.5, 0.5,-0.5,  1, 0, 0,
+     0.5,-0.5, 0.5,  1, 0, 0,   0.5, 0.5,-0.5,  1, 0, 0,   0.5, 0.5, 0.5,  1, 0, 0,
+    // -X left
+    -0.5,-0.5,-0.5, -1, 0, 0,  -0.5,-0.5, 0.5, -1, 0, 0,  -0.5, 0.5, 0.5, -1, 0, 0,
+    -0.5,-0.5,-0.5, -1, 0, 0,  -0.5, 0.5, 0.5, -1, 0, 0,  -0.5, 0.5,-0.5, -1, 0, 0,
+    // +Y top
+    -0.5, 0.5, 0.5,  0, 1, 0,   0.5, 0.5, 0.5,  0, 1, 0,   0.5, 0.5,-0.5,  0, 1, 0,
+    -0.5, 0.5, 0.5,  0, 1, 0,   0.5, 0.5,-0.5,  0, 1, 0,  -0.5, 0.5,-0.5,  0, 1, 0,
+    // -Y bottom
+    -0.5,-0.5,-0.5,  0,-1, 0,   0.5,-0.5,-0.5,  0,-1, 0,   0.5,-0.5, 0.5,  0,-1, 0,
+    -0.5,-0.5,-0.5,  0,-1, 0,   0.5,-0.5, 0.5,  0,-1, 0,  -0.5,-0.5, 0.5,  0,-1, 0
+  ]);
+
+  const cubeBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, cubeData, gl.STATIC_DRAW);
+
+  const quadData = new Float32Array([
+    -0.5,-0.5, 0.01,  0, 1,   0.5,-0.5, 0.01,  1, 1,   0.5, 0.5, 0.01,  1, 0,
+    -0.5,-0.5, 0.01,  0, 1,   0.5, 0.5, 0.01,  1, 0,  -0.5, 0.5, 0.01,  0, 0,
+     0.5,-0.5,-0.01,  0, 1,  -0.5,-0.5,-0.01,  1, 1,  -0.5, 0.5,-0.01,  1, 0,
+     0.5,-0.5,-0.01,  0, 1,  -0.5, 0.5,-0.01,  1, 0,   0.5, 0.5,-0.01,  0, 0
+  ]);
+  const quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, quadData, gl.STATIC_DRAW);
+
+  function createSignTexture() {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 256;
+    const g = c.getContext("2d");
+
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, "#ffe066");
+    grad.addColorStop(1, "#ffaa00");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 1024, 256);
+
+    g.strokeStyle = "#6b3e1b";
+    g.lineWidth = 24;
+    g.strokeRect(12, 12, 1000, 232);
+
+    g.strokeStyle = "#ffffff";
+    g.lineWidth = 8;
+    g.strokeRect(28, 28, 968, 200);
+
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "900 120px 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif";
+    g.lineWidth = 16;
+    g.strokeStyle = "#5b2c00";
+    g.strokeText("HOGLE ZOO", 512, 134);
+    g.fillStyle = "#16a34a";
+    g.fillText("HOGLE ZOO", 512, 134);
+
+    g.font = "84px sans-serif";
+    g.fillText("🦒", 105, 132);
+    g.fillText("🐮", 919, 132);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  const signTexture = createSignTexture();
+
+  const cLoc = {
+    aPos: gl.getAttribLocation(colorProg, "aPos"),
+    aNormal: gl.getAttribLocation(colorProg, "aNormal"),
+    uVP: gl.getUniformLocation(colorProg, "uVP"),
+    uModel: gl.getUniformLocation(colorProg, "uModel"),
+    uColor: gl.getUniformLocation(colorProg, "uColor")
+  };
+
+  const tLoc = {
+    aPos: gl.getAttribLocation(texProg, "aPos"),
+    aUv: gl.getAttribLocation(texProg, "aUv"),
+    uVP: gl.getUniformLocation(texProg, "uVP"),
+    uModel: gl.getUniformLocation(texProg, "uModel"),
+    uTex: gl.getUniformLocation(texProg, "uTex")
+  };
+
+  function beginColorPass(vp) {
+    gl.useProgram(colorProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
+    gl.enableVertexAttribArray(cLoc.aPos);
+    gl.vertexAttribPointer(cLoc.aPos, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(cLoc.aNormal);
+    gl.vertexAttribPointer(cLoc.aNormal, 3, gl.FLOAT, false, 24, 12);
+    gl.uniformMatrix4fv(cLoc.uVP, false, vp);
+  }
+
+  function drawBox(model, color) {
+    gl.uniformMatrix4fv(cLoc.uModel, false, model);
+    gl.uniform3fv(cLoc.uColor, color);
+    gl.drawArrays(gl.TRIANGLES, 0, 36);
+  }
+
+  function drawWorldBox(x, y, z, sx, sy, sz, color, rotY = 0) {
+    let m = mat4Translate(mat4Identity(), x, y, z);
+    if (rotY) m = mat4RotateY(m, rotY);
+    m = mat4Scale(m, sx, sy, sz);
+    drawBox(m, color);
+  }
+
+  function drawEntranceSign(vp) {
+    gl.useProgram(texProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.enableVertexAttribArray(tLoc.aPos);
+    gl.vertexAttribPointer(tLoc.aPos, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(tLoc.aUv);
+    gl.vertexAttribPointer(tLoc.aUv, 2, gl.FLOAT, false, 20, 12);
+    gl.uniformMatrix4fv(tLoc.uVP, false, vp);
+
+    let m = mat4Translate(mat4Identity(), 0, 6.2, 6.0);
+    m = mat4Scale(m, 10.6, 2.7, 1);
+    gl.uniformMatrix4fv(tLoc.uModel, false, m);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, signTexture);
+    gl.uniform1i(tLoc.uTex, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 12);
+  }
+
+  // Cute bright 3D eyes with white sclera + dark pupil + tiny shine!
+  function drawEyes(headMat, xOff, yOff, zOff, eyeSize = 0.14) {
+    const white = [0.99, 0.99, 1.0];
+    const black = [0.07, 0.07, 0.09];
+    [-xOff, xOff].forEach((ex) => {
+      drawBox(mat4Scale(mat4Translate(headMat, ex, yOff, zOff), eyeSize, eyeSize, 0.06), white);
+      drawBox(mat4Scale(mat4Translate(headMat, ex, yOff, zOff + 0.03), eyeSize * 0.58, eyeSize * 0.58, 0.05), black);
+    });
+  }
+
+  // Neat cute bow tie on EVERY animal (blue for Boy, pink for Girl, sunny yellow for Baby!)
+  function drawBowTie(mat, role, x, y, z, size = 1.0) {
+    const col =
+      role === "boy" ? [0.14, 0.5, 0.95] :
+      role === "girl" ? [0.95, 0.32, 0.65] :
+      [0.98, 0.78, 0.15];
+    const knotCol =
+      role === "boy" ? [0.08, 0.34, 0.74] :
+      role === "girl" ? [0.76, 0.18, 0.48] :
+      [0.82, 0.58, 0.08];
+    // Left wing, right wing, center knot of bow tie
+    drawBox(mat4Scale(mat4Translate(mat, x - 0.16 * size, y, z), 0.22 * size, 0.2 * size, 0.1 * size), col);
+    drawBox(mat4Scale(mat4Translate(mat, x + 0.16 * size, y, z), 0.22 * size, 0.2 * size, 0.1 * size), col);
+    drawBox(mat4Scale(mat4Translate(mat, x, y, z + 0.02 * size), 0.12 * size, 0.12 * size, 0.12 * size), knotCol);
+  }
+
+  // ========================
+  // 16 HUGE 3D Zoo Enclosures (with Highland Cow + 3 Full-Bar Bird Cages + Realistic Sizes!)
+  // ========================
+  const SPECIES = [
+    // Row 1 (right inside the BIG entrance!)
+    {
+      id: "giraffe", name: "Giraffe", plural: "Giraffes", emoji: "🦒", food: "🌿",
+      maxAdults: 2, boyCost: 40, girlCost: 60, realScale: 1.25, isBird: false,
+      pen: { x: -10, z: -8, w: 12, d: 12, ground: [0.84, 0.77, 0.44], hasWater: false, tree: "acacia", isCage: false }
+    },
+    {
+      id: "highlandcow", name: "Highland Cow", plural: "Highland Cows", emoji: "🐮", food: "🌾",
+      maxAdults: 2, boyCost: 50, girlCost: 70, realScale: 0.95, isBird: false,
+      pen: { x: 10, z: -8, w: 12, d: 12, ground: [0.46, 0.74, 0.34], hasWater: false, tree: "meadow", isCage: false }
+    },
+    {
+      id: "zebra", name: "Zebra", plural: "Zebras", emoji: "🦓", food: "🥕",
+      maxAdults: 2, boyCost: 55, girlCost: 75, realScale: 0.92, isBird: false,
+      pen: { x: -27, z: -8, w: 12, d: 12, ground: [0.82, 0.77, 0.46], hasWater: false, tree: "acacia", isCage: false }
+    },
+    {
+      id: "lion", name: "Lion", plural: "Lions", emoji: "🦁", food: "🥩",
+      maxAdults: 2, boyCost: 70, girlCost: 90, realScale: 0.95, isBird: false,
+      pen: { x: 27, z: -8, w: 12, d: 12, ground: [0.87, 0.75, 0.41], hasWater: false, tree: "acacia", isCage: false }
+    },
+
+    // Row 2
+    {
+      id: "elephant", name: "Elephant", plural: "Elephants", emoji: "🐘", food: "🍉",
+      maxAdults: 2, boyCost: 90, girlCost: 110, realScale: 1.32, isBird: false,
+      pen: { x: -10, z: -25, w: 12, d: 12, ground: [0.76, 0.73, 0.52], hasWater: true, tree: null, isCage: false }
+    },
+    {
+      id: "penguin", name: "Penguin", plural: "Penguins", emoji: "🐧", food: "🐟",
+      maxAdults: 2, boyCost: 60, girlCost: 80, realScale: 0.68, isBird: false,
+      pen: { x: 10, z: -25, w: 12, d: 12, ground: [0.92, 0.97, 1.0], hasWater: true, tree: null, isCage: false }
+    },
+    {
+      id: "monkey", name: "Monkey", plural: "Monkeys", emoji: "🐒", food: "🍌",
+      maxAdults: 2, boyCost: 50, girlCost: 70, realScale: 0.68, isBird: false,
+      pen: { x: -27, z: -25, w: 12, d: 12, ground: [0.38, 0.76, 0.34], hasWater: false, tree: "jungle", isCage: false }
+    },
+    {
+      id: "tiger", name: "Tiger", plural: "Tigers", emoji: "🐯", food: "🍗",
+      maxAdults: 2, boyCost: 75, girlCost: 95, realScale: 0.96, isBird: false,
+      pen: { x: 27, z: -25, w: 12, d: 12, ground: [0.42, 0.74, 0.36], hasWater: true, tree: "jungle", isCage: false }
+    },
+
+    // Row 3
+    {
+      id: "panda", name: "Panda", plural: "Pandas", emoji: "🐼", food: "🎋",
+      maxAdults: 2, boyCost: 80, girlCost: 100, realScale: 0.92, isBird: false,
+      pen: { x: -10, z: -42, w: 12, d: 12, ground: [0.46, 0.79, 0.42], hasWater: false, tree: "bamboo", isCage: false }
+    },
+    {
+      id: "flamingo", name: "Flamingo", plural: "Flamingos", emoji: "🦩", food: "🦐",
+      maxAdults: 2, boyCost: 55, girlCost: 75, realScale: 0.82, isBird: false,
+      pen: { x: 10, z: -42, w: 12, d: 12, ground: [0.68, 0.86, 0.68], hasWater: true, tree: null, isCage: false }
+    },
+    {
+      id: "crocodile", name: "Crocodile", plural: "Crocodiles", emoji: "🐊", food: "🐟",
+      maxAdults: 2, boyCost: 70, girlCost: 90, realScale: 0.98, isBird: false,
+      pen: { x: -27, z: -42, w: 12, d: 12, ground: [0.54, 0.68, 0.42], hasWater: true, tree: "jungle", isCage: false }
+    },
+    {
+      id: "polarbear", name: "Polar Bear", plural: "Polar Bears", emoji: "🐻‍❄️", food: "🐟",
+      maxAdults: 2, boyCost: 85, girlCost: 105, realScale: 1.12, isBird: false,
+      pen: { x: 27, z: -42, w: 12, d: 12, ground: [0.94, 0.98, 1.0], hasWater: true, tree: null, isCage: false }
+    },
+
+    // Row 4 — Bird Aviaries (Full Barred Cages so birds can't fly out!) + Hippo!
+    {
+      id: "parrot", name: "Parrot", plural: "Parrots", emoji: "🦜", food: "🍓",
+      maxAdults: 2, boyCost: 45, girlCost: 65, realScale: 0.62, isBird: true,
+      pen: { x: -10, z: -59, w: 12, d: 12, ground: [0.42, 0.74, 0.38], hasWater: false, tree: "perch", isCage: true }
+    },
+    {
+      id: "owl", name: "Owl", plural: "Owls", emoji: "🦉", food: "🫐",
+      maxAdults: 2, boyCost: 45, girlCost: 65, realScale: 0.64, isBird: true,
+      pen: { x: 10, z: -59, w: 12, d: 12, ground: [0.48, 0.66, 0.4], hasWater: false, tree: "perch", isCage: true }
+    },
+    {
+      id: "toucan", name: "Toucan", plural: "Toucans", emoji: "🐦", food: "🥭",
+      maxAdults: 2, boyCost: 50, girlCost: 70, realScale: 0.62, isBird: true,
+      pen: { x: -27, z: -59, w: 12, d: 12, ground: [0.4, 0.76, 0.36], hasWater: false, tree: "perch", isCage: true }
+    },
+    {
+      id: "hippo", name: "Hippo", plural: "Hippos", emoji: "🦛", food: "🍉",
+      maxAdults: 2, boyCost: 85, girlCost: 105, realScale: 1.15, isBird: false,
+      pen: { x: 27, z: -59, w: 12, d: 12, ground: [0.7, 0.68, 0.54], hasWater: true, tree: null, isCage: false }
+    }
+  ].map((s) => ({
+    ...s,
+    boyOwned: false,
+    girlOwned: false,
+    married: false,
+    babyCount: 0,
+    weddingTimer: 0,
+    babyTimer: 0
+  }));
+
+  // Game State
+  const state = {
+    started: false,
+    coins: 50,
+    enteredZoo: false,
+    animals: [],
+    visitors: [],
+    worldCoins: [],
+    floatingPopups: [],
+    trees: [],
+    clouds: [],
+    player: {
+      x: 0,
+      y: 0,
+      z: 14.5,
+      yaw: 0,
+      walkPhase: 0,
+      moving: false
+    },
+    camYaw: 0,
+    camPitch: 0.36,
+    camDist: 11.5,
+    keys: {},
+    dpad: { up: false, down: false, left: false, right: false },
+    nearestSpecies: null,
+    visitorSpawnTimer: 2.5
+  };
+
+  // Perimeter trees around the HUGE 16-enclosure zoo
+  const treePositions = [
+    [-36, 12], [36, 12], [-37, -2], [37, -2], [-37, -18], [37, -18],
+    [-37, -34], [37, -34], [-37, -50], [37, -50], [-36, -68], [36, -68],
+    [-18, -70], [18, -70], [0, -71], [-14, 15], [14, 15], [-26, 14], [26, 14]
+  ];
+  treePositions.forEach(([x, z], i) => {
+    state.trees.push({ x, z, scale: 0.95 + (i % 3) * 0.25 });
+  });
+
+  for (let i = 0; i < 16; i++) {
+    state.clouds.push({
+      x: -60 + i * 8,
+      y: 18 + (i % 3) * 2.5,
+      z: -68 + (i % 6) * 14,
+      speed: 0.6 + (i % 3) * 0.28
+    });
+  }
+
+  // ========================
+  // UI Helpers & Popups
+  // ========================
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2800);
+  }
+
+  let celebTimer = null;
+  function showCelebration(emoji, text) {
+    celebrationEmoji.textContent = emoji;
+    celebrationText.textContent = text;
+    celebrationBanner.classList.remove("hidden");
+    clearTimeout(celebTimer);
+    celebTimer = setTimeout(() => celebrationBanner.classList.add("hidden"), 3400);
+  }
+
+  function addPopup(x, y, z, text, count = 1) {
+    for (let i = 0; i < count; i++) {
+      state.floatingPopups.push({
+        x: x + (Math.random() - 0.5) * 1.4,
+        y: y + Math.random() * 0.6,
+        z: z + (Math.random() - 0.5) * 1.4,
+        vy: 1.5 + Math.random() * 0.8,
+        text,
+        life: 1.4 + Math.random() * 0.5
+      });
+    }
+  }
+
+  function updateHUD() {
+    coinEl.textContent = state.coins;
+    animalCountEl.textContent = state.animals.length;
+
+    const giraffe = SPECIES[0];
+    if (!state.enteredZoo) {
+      missionEmojiEl.textContent = "🚪";
+      missionTextEl.textContent = "Walk through the BIG Hogle Zoo Entrance!";
+    } else if (!giraffe.boyOwned) {
+      missionEmojiEl.textContent = "📖";
+      missionTextEl.textContent = "Open Zoo Book to buy your first Boy Giraffe (40 🪙)!";
+      btnBook.classList.add("pulse-glow");
+    } else if (!giraffe.girlOwned && state.coins < giraffe.girlCost) {
+      missionEmojiEl.textContent = "🦒";
+      missionTextEl.textContent = `Feed & pet your Boy Giraffe to earn ${giraffe.girlCost} 🪙 for a Girl Giraffe!`;
+      btnBook.classList.remove("pulse-glow");
+    } else if (!giraffe.girlOwned && state.coins >= giraffe.girlCost) {
+      missionEmojiEl.textContent = "💖";
+      missionTextEl.textContent = "Open Zoo Book to buy the Girl Giraffe so they can MARRY! 💍";
+      btnBook.classList.add("pulse-glow");
+    } else if (giraffe.babyCount === 0) {
+      missionEmojiEl.textContent = "💍";
+      missionTextEl.textContent = "Watch your Giraffes get married and have a Baby Giraffe!";
+      btnBook.classList.remove("pulse-glow");
+    } else {
+      missionEmojiEl.textContent = "🎉";
+      missionTextEl.textContent = "Explore all 16 Enclosures: Highland Cows 🐮 & Barred Bird Cages 🦜!";
+      btnBook.classList.remove("pulse-glow");
+    }
+  }
+
+  // ========================
+  // Spawn 3D Animals, Growth, Marriage & Babies!
+  // ========================
+  function spawnAnimal(sp, role) {
+    const offset = role === "boy" ? -2.0 : role === "girl" ? 2.0 : (Math.random() - 0.5) * 2.2;
+    const animal = {
+      speciesId: sp.id,
+      role,
+      // Growth multiplier: babies start at 0.48 and grow to 1.0 (multiplied by species realScale!)
+      growth: role === "baby" ? 0.48 : 1.0,
+      realScale: sp.realScale,
+      isBird: sp.isBird,
+      grownUp: role !== "baby",
+      x: sp.pen.x + offset,
+      y: sp.isBird ? 2.6 + Math.random() * 1.4 : 0,
+      z: sp.pen.z + (role === "baby" ? 1.2 : 0),
+      tx: sp.pen.x + offset,
+      ty: sp.isBird ? 2.8 + Math.random() * 1.5 : 0,
+      tz: sp.pen.z,
+      yaw: 0,
+      walkPhase: Math.random() * 6,
+      moveTimer: 1 + Math.random() * 2,
+      bounce: 1.0
+    };
+    state.animals.push(animal);
+    return animal;
+  }
+
+  function buyAnimal(sp) {
+    ensureAudio();
+    if (!sp.boyOwned) {
+      if (state.coins < sp.boyCost) {
+        playTone(220, 0.16, "sawtooth", 0.1);
+        showToast(`Need ${sp.boyCost - state.coins} more 🪙!`);
+        return;
+      }
+      state.coins -= sp.boyCost;
+      sp.boyOwned = true;
+      const boy = spawnAnimal(sp, "boy");
+      playHappySound();
+      addPopup(boy.x, boy.y + 3.4, boy.z, "💙", 6);
+      addPopup(boy.x, boy.y + 3.6, boy.z, sp.emoji, 3);
+      showToast(`🎉 You bought a Boy ${sp.name}! Look in the ${sp.name} ${sp.pen.isCage ? "Cage" : "Pen"}!`);
+      bookModal.classList.add("hidden");
+    } else if (!sp.girlOwned) {
+      if (state.coins < sp.girlCost) {
+        playTone(220, 0.16, "sawtooth", 0.1);
+        showToast(`Need ${sp.girlCost - state.coins} more 🪙! Feed your animals!`);
+        return;
+      }
+      state.coins -= sp.girlCost;
+      sp.girlOwned = true;
+      const girl = spawnAnimal(sp, "girl");
+      sp.married = true;
+      sp.weddingTimer = 3.6;
+      sp.babyTimer = 3.8;
+
+      const boy = state.animals.find((a) => a.speciesId === sp.id && a.role === "boy");
+      if (boy) {
+        boy.tx = sp.pen.x - 1.1;
+        boy.tz = sp.pen.z;
+        boy.bounce = 1.4;
+      }
+      girl.tx = sp.pen.x + 1.1;
+      girl.tz = sp.pen.z;
+      girl.bounce = 1.4;
+
+      playWeddingFanfare();
+      showCelebration(`💍 ${sp.emoji} 💖 ${sp.emoji} 💍`, `Your ${sp.plural} Got Married!!`);
+      addPopup(sp.pen.x, 4.2, sp.pen.z, "💍", 6);
+      addPopup(sp.pen.x, 4.0, sp.pen.z, "💖", 10);
+      addPopup(sp.pen.x, 4.4, sp.pen.z, "🔔", 4);
+      bookModal.classList.add("hidden");
+    }
+
+    updateHUD();
+    updateActionDock();
+    renderZooBook();
+  }
+
+  function renderZooBook() {
+    bookGrid.innerHTML = "";
+    SPECIES.forEach((sp, index) => {
+      const adultCount = (sp.boyOwned ? 1 : 0) + (sp.girlOwned ? 1 : 0);
+      const card = document.createElement("div");
+      card.className = `animal-card ${index <= 1 ? "featured" : ""} ${sp.married ? "married" : ""}`;
+
+      let buttonHTML = "";
+      if (!sp.boyOwned) {
+        buttonHTML = `<button class="buy-animal-btn buy-boy" type="button">💙 Buy Boy ${sp.name} (${sp.boyCost} 🪙)</button>`;
+      } else if (!sp.girlOwned) {
+        buttonHTML = `<button class="buy-animal-btn buy-girl" type="button">💖 Buy Girl ${sp.name} (${sp.girlCost} 🪙)</button>`;
+      } else {
+        buttonHTML = `<button class="buy-animal-btn" type="button" disabled>💍 Married! (Max 2 / 2 Adults)</button>`;
+      }
+
+      const cageNote = sp.pen.isCage ? " (Barred Bird Cage!)" : "";
+      const familyHTML = sp.married
+        ? `<div class="family-status">💍 Married Couple! • 🍼 Babies Born: ${sp.babyCount}</div>`
+        : sp.boyOwned
+        ? `<div class="family-status">💙 Boy ${sp.name} is inside! Get a Girl 💖 so they can marry!</div>`
+        : `<div class="family-status">Max <strong>2 ${sp.plural}</strong> (1 Boy 💙 + 1 Girl 💖)${cageNote}</div>`;
+
+      card.innerHTML = `
+        <div class="animal-card-top">
+          <div class="animal-card-title">
+            <span class="animal-big-emoji">${sp.emoji}</span>
+            <span class="animal-species-name">${sp.name}</span>
+          </div>
+          <span class="animal-limit-badge">${adultCount} / ${sp.maxAdults}</span>
+        </div>
+        <div class="animal-slots">
+          <div class="slot-pill ${sp.boyOwned ? "boy-owned" : ""}">
+            ${sp.boyOwned ? `✅ 💙 Boy ${sp.name}` : `1. 💙 Boy (${sp.boyCost} 🪙)`}
+          </div>
+          <div class="slot-pill ${sp.girlOwned ? "girl-owned" : ""}">
+            ${sp.girlOwned ? `✅ 💖 Girl ${sp.name}` : `2. 💖 Girl (${sp.girlCost} 🪙)`}
+          </div>
+        </div>
+        ${familyHTML}
+        ${buttonHTML}
+      `;
+
+      const btn = card.querySelector(".buy-animal-btn");
+      if (btn && !btn.disabled) {
+        btn.addEventListener("click", () => buyAnimal(sp));
+      }
+      bookGrid.appendChild(card);
+    });
+  }
+
+  function updateActionDock() {
+    const sp = state.nearestSpecies;
+    if (!sp) {
+      actionDock.classList.add("hidden");
+      return;
+    }
+    actionDock.classList.remove("hidden");
+    dockEmoji.textContent = sp.emoji;
+    dockTitle.textContent = `${sp.name} ${sp.pen.isCage ? "Bird Cage" : "Pen"}`;
+    feedEmojiEl.textContent = sp.food;
+
+    const adultCount = (sp.boyOwned ? 1 : 0) + (sp.girlOwned ? 1 : 0);
+    if (adultCount === 0) {
+      dockSub.textContent = `Empty (0 / 2) — Open Zoo Book to buy a Boy ${sp.name}!`;
+      btnFeed.classList.add("hidden");
+      btnPet.classList.add("hidden");
+      btnOpenBookFromPen.classList.remove("hidden");
+    } else {
+      const babyText = sp.babyCount > 0 ? ` + ${sp.babyCount} Baby!` : "";
+      const marryText = sp.married ? " 💍 Feed babies to help them GROW!" : " (Buy a Girl 💖 next!)";
+      dockSub.textContent = `${adultCount} / 2 ${sp.plural}${babyText}${marryText}`;
+      btnFeed.classList.remove("hidden");
+      btnPet.classList.remove("hidden");
+      btnOpenBookFromPen.classList.toggle("hidden", sp.girlOwned);
+    }
+  }
+
+  function careForPen(type) {
+    const sp = state.nearestSpecies;
+    if (!sp || !sp.boyOwned) return;
+    ensureAudio();
+    const penAnimals = state.animals.filter((a) => a.speciesId === sp.id);
+    const earned = type === "feed" ? 10 : 8;
+    state.coins += earned;
+    playHappySound();
+
+    penAnimals.forEach((a) => {
+      a.bounce = 1.0;
+      addPopup(a.x, a.y + 3.0 * a.growth + 0.8, a.z, type === "feed" ? sp.food : "💖", 2);
+
+      if (a.role === "baby" && a.growth < 1.0) {
+        const boost = type === "feed" ? 0.14 : 0.08;
+        a.growth = Math.min(1.0, a.growth + boost);
+        if (a.growth >= 1.0 && !a.grownUp) {
+          a.grownUp = true;
+          playGrowSound();
+          addPopup(a.x, a.y + 3.8, a.z, "🌟 ALL GROWN UP!", 1);
+          showToast(`🌟 Your Baby ${sp.name} grew all the way BIG!!`);
+        } else {
+          addPopup(a.x, a.y + 2.8 * a.growth + 1.0, a.z, "⬆️ Growing!", 1);
+        }
+      }
+    });
+
+    addPopup(sp.pen.x, 4.0, sp.pen.z, `+${earned} 🪙`, 1);
+    updateHUD();
+  }
+
+  // ========================
+  // Input Handling
+  // ========================
+  btnStartGame.addEventListener("click", () => {
+    ensureAudio();
+    playHappySound();
+    state.started = true;
+    welcomeOverlay.classList.add("hidden");
+    showToast("🚪 Walk forward through the BIG Hogle Zoo Entrance!");
+  });
+
+  btnBook.addEventListener("click", () => {
+    ensureAudio();
+    renderZooBook();
+    bookModal.classList.remove("hidden");
+  });
+
+  btnOpenBookFromPen.addEventListener("click", () => {
+    ensureAudio();
+    renderZooBook();
+    bookModal.classList.remove("hidden");
+  });
+
+  btnFeed.addEventListener("click", () => careForPen("feed"));
+  btnPet.addEventListener("click", () => careForPen("pet"));
+
+  btnSound.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+    if (soundEnabled) {
+      ensureAudio();
+      playCoinSound();
+    }
+  });
+
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById(btn.getAttribute("data-close")).classList.add("hidden");
+    });
+  });
+
+  window.addEventListener("keydown", (e) => {
+    state.keys[e.key.toLowerCase()] = true;
+    if (e.key === " " && state.nearestSpecies && state.nearestSpecies.boyOwned) {
+      e.preventDefault();
+      careForPen("feed");
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    state.keys[e.key.toLowerCase()] = false;
+  });
+
+  document.querySelectorAll(".dpad-btn").forEach((btn) => {
+    const dir = btn.getAttribute("data-dir");
+    const setDir = (val) => { state.dpad[dir] = val; };
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); ensureAudio(); setDir(true); });
+    btn.addEventListener("pointerup", () => setDir(false));
+    btn.addEventListener("pointerleave", () => setDir(false));
+    btn.addEventListener("pointercancel", () => setDir(false));
+  });
+
+  let dragging = false;
+  let lastX = 0, lastY = 0;
+  glCanvas.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    state.camYaw -= dx * 0.007;
+    state.camPitch = Math.max(0.14, Math.min(0.85, state.camPitch + dy * 0.005));
+  });
+  window.addEventListener("pointerup", () => { dragging = false; });
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    glCanvas.width = Math.floor(window.innerWidth * dpr);
+    glCanvas.height = Math.floor(window.innerHeight * dpr);
+    overlayCanvas.width = window.innerWidth;
+    overlayCanvas.height = window.innerHeight;
+    gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ========================
+  // 3D People (with Eyes & 6 Different Hairstyles!)
+  // ========================
+  function drawPersonHair(headMat, hairStyle, hairCol) {
+    if (hairStyle === "short") {
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.28, 0), 0.62, 0.16, 0.62), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.1, -0.26), 0.6, 0.42, 0.14), hairCol);
+    } else if (hairStyle === "spiky") {
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.26, 0), 0.6, 0.16, 0.6), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, -0.16, 0.42, 0.08), 0.16, 0.22, 0.16), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0.04, 0.46, -0.02), 0.18, 0.26, 0.18), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0.18, 0.4, 0.08), 0.16, 0.2, 0.16), hairCol);
+    } else if (hairStyle === "long") {
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.28, -0.02), 0.64, 0.16, 0.64), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0, -0.12, -0.28), 0.66, 0.86, 0.18), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, -0.32, -0.04, -0.04), 0.14, 0.62, 0.42), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0.32, -0.04, -0.04), 0.14, 0.62, 0.42), hairCol);
+    } else if (hairStyle === "pigtails") {
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.28, 0), 0.62, 0.16, 0.62), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, -0.44, 0.2, -0.05), 0.28, 0.32, 0.28), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0.44, 0.2, -0.05), 0.28, 0.32, 0.28), hairCol);
+    } else if (hairStyle === "curly") {
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.34, -0.04), 0.84, 0.44, 0.82), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.14, -0.34), 0.72, 0.42, 0.24), hairCol);
+    } else if (hairStyle === "ponytail") {
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.28, 0), 0.62, 0.16, 0.62), hairCol);
+      drawBox(mat4Scale(mat4Translate(headMat, 0, 0.04, -0.42), 0.26, 0.56, 0.26), hairCol);
+    }
+  }
+
+  function drawZookeeper(p) {
+    let base = mat4Translate(mat4Identity(), p.x, p.y, p.z);
+    base = mat4RotateY(base, p.yaw);
+    const swing = p.moving ? Math.sin(p.walkPhase) * 0.5 : 0;
+    const bob = p.moving ? Math.abs(Math.sin(p.walkPhase)) * 0.12 : 0;
+
+    const legCol = [0.68, 0.56, 0.36];
+    let lLeg = mat4Translate(base, -0.22, 0.45, 0);
+    lLeg = mat4RotateX(lLeg, swing);
+    drawBox(mat4Scale(lLeg, 0.28, 0.9, 0.28), legCol);
+
+    let rLeg = mat4Translate(base, 0.22, 0.45, 0);
+    rLeg = mat4RotateX(rLeg, -swing);
+    drawBox(mat4Scale(rLeg, 0.28, 0.9, 0.28), legCol);
+
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.3 + bob, 0), 0.78, 0.92, 0.45), [0.16, 0.65, 0.28]);
+
+    const skin = [0.98, 0.82, 0.66];
+    let lArm = mat4Translate(base, -0.54, 1.3 + bob, 0);
+    lArm = mat4RotateX(lArm, -swing);
+    drawBox(mat4Scale(lArm, 0.24, 0.8, 0.24), skin);
+
+    let rArm = mat4Translate(base, 0.54, 1.3 + bob, 0);
+    rArm = mat4RotateX(rArm, swing);
+    drawBox(mat4Scale(rArm, 0.24, 0.8, 0.24), skin);
+
+    const headMat = mat4Translate(base, 0, 2.08 + bob, 0);
+    drawBox(mat4Scale(headMat, 0.64, 0.64, 0.64), skin);
+    drawEyes(headMat, 0.15, 0.06, 0.33, 0.13);
+    drawBox(mat4Scale(mat4Translate(headMat, 0, -0.14, 0.33), 0.22, 0.06, 0.04), [0.65, 0.25, 0.25]);
+    drawBox(mat4Scale(mat4Translate(headMat, 0, 0.14, -0.28), 0.66, 0.36, 0.14), [0.36, 0.22, 0.1]);
+
+    drawBox(mat4Scale(mat4Translate(headMat, 0, 0.34, 0), 0.98, 0.12, 0.98), [0.76, 0.6, 0.35]);
+    drawBox(mat4Scale(mat4Translate(headMat, 0, 0.5, 0), 0.64, 0.28, 0.64), [0.72, 0.56, 0.31]);
+  }
+
+  function drawVisitor3D(v) {
+    let base = mat4Translate(mat4Identity(), v.x, 0, v.z);
+    base = mat4RotateY(base, v.yaw);
+    const swing = v.moving ? Math.sin(v.walkPhase) * 0.35 : 0;
+
+    let lLeg = mat4Translate(base, -0.16, 0.45, 0);
+    lLeg = mat4RotateX(lLeg, swing);
+    drawBox(mat4Scale(lLeg, 0.22, 0.9, 0.24), [0.22, 0.32, 0.58]);
+    let rLeg = mat4Translate(base, 0.16, 0.45, 0);
+    rLeg = mat4RotateX(rLeg, -swing);
+    drawBox(mat4Scale(rLeg, 0.22, 0.9, 0.24), [0.22, 0.32, 0.58]);
+
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0), 0.66, 0.82, 0.4), v.shirt);
+    drawBox(mat4Scale(mat4Translate(base, -0.44, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
+    drawBox(mat4Scale(mat4Translate(base, 0.44, 1.25, 0), 0.2, 0.72, 0.2), v.skin);
+
+    const headMat = mat4Translate(base, 0, 1.95, 0);
+    drawBox(mat4Scale(headMat, 0.56, 0.56, 0.56), v.skin);
+    drawEyes(headMat, 0.14, 0.05, 0.29, 0.12);
+    drawBox(mat4Scale(mat4Translate(headMat, 0, -0.12, 0.29), 0.18, 0.05, 0.04), [0.65, 0.25, 0.25]);
+    drawPersonHair(headMat, v.hairStyle, v.hairColor);
+  }
+
+  // ========================
+  // 16 Realistic & Cute 3D Animals (Real-Life Proportions, Eyes, and Bow Ties!)
+  // ========================
+  function getAnimalBase(a) {
+    const jump = a.isBird ? 0 : Math.sin(Math.min(1, a.bounce) * Math.PI) * 0.55;
+    const s = a.growth * a.realScale;
+    let base = mat4Translate(mat4Identity(), a.x, a.y + jump, a.z);
+    base = mat4RotateY(base, a.yaw);
+    base = mat4Scale(base, s, s, s);
+    return base;
+  }
+
+  function drawGiraffe3D(a) {
+    const base = getAnimalBase(a);
+    const coat = [0.92, 0.76, 0.32];
+    const belly = [0.96, 0.88, 0.62];
+    const spot = [0.48, 0.27, 0.11];
+    const hoof = [0.22, 0.16, 0.11];
+    const swing = Math.sin(a.walkPhase) * 0.26;
+
+    [[-0.38, 0.74], [0.38, 0.74], [-0.38, -0.74], [0.38, -0.74]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.92, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.2, 1.84, 0.2), coat);
+      drawBox(mat4Scale(mat4Translate(lm, 0, -0.88, 0), 0.22, 0.16, 0.22), hoof);
+    });
+
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.98, 0), 1.06, 0.92, 1.85), coat);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.56, 0), 0.88, 0.18, 1.65), belly);
+    drawBox(mat4Scale(mat4Translate(base, 0.55, 2.06, 0.32), 0.05, 0.3, 0.34), spot);
+    drawBox(mat4Scale(mat4Translate(base, 0.55, 1.84, -0.35), 0.05, 0.26, 0.3), spot);
+    drawBox(mat4Scale(mat4Translate(base, -0.55, 2.02, -0.2), 0.05, 0.32, 0.32), spot);
+    drawBox(mat4Scale(mat4Translate(base, -0.55, 1.86, 0.42), 0.05, 0.26, 0.28), spot);
+
+    let neck = mat4Translate(base, 0, 3.45, 0.72);
+    neck = mat4RotateX(neck, 0.14);
+    drawBox(mat4Scale(neck, 0.42, 2.35, 0.44), coat);
+    drawBox(mat4Scale(mat4Translate(neck, 0.22, 0.35, 0), 0.05, 0.26, 0.22), spot);
+    drawBox(mat4Scale(mat4Translate(neck, -0.22, -0.25, 0), 0.05, 0.26, 0.22), spot);
+    drawBox(mat4Scale(mat4Translate(neck, 0, 0, -0.24), 0.1, 2.1, 0.12), spot);
+
+    const head = mat4Translate(base, 0, 4.62, 0.98);
+    drawBox(mat4Scale(head, 0.54, 0.48, 0.82), coat);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.46), 0.4, 0.32, 0.34), [0.88, 0.74, 0.52]);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.04, 0.64), 0.22, 0.12, 0.06), [0.35, 0.25, 0.18]);
+    drawEyes(head, 0.18, 0.1, 0.42, 0.14);
+    drawBox(mat4Scale(mat4Translate(head, 0.34, 0.18, -0.15), 0.24, 0.12, 0.14), coat);
+    drawBox(mat4Scale(mat4Translate(head, -0.34, 0.18, -0.15), 0.24, 0.12, 0.14), coat);
+    drawBox(mat4Scale(mat4Translate(head, 0.14, 0.36, -0.06), 0.09, 0.3, 0.09), spot);
+    drawBox(mat4Scale(mat4Translate(head, -0.14, 0.36, -0.06), 0.09, 0.3, 0.09), spot);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.65, -1.02), 0.1, 0.72, 0.1), spot);
+
+    drawBowTie(base, a.role, 0, 2.65, 1.0, 0.95);
+  }
+
+  // NEW! Adorable Realistic 3D Highland Cow!!
+  function drawHighlandCow3D(a) {
+    const base = getAnimalBase(a);
+    const ginger = [0.76, 0.38, 0.16];
+    const shaggyDark = [0.62, 0.29, 0.11];
+    const snoutCol = [0.88, 0.68, 0.54];
+    const hornCol = [0.92, 0.88, 0.76];
+    const hoof = [0.2, 0.15, 0.12];
+    const swing = Math.sin(a.walkPhase) * 0.24;
+
+    // 4 Sturdy Legs with dark hooves
+    [[-0.48, 0.66], [0.48, 0.66], [-0.48, -0.66], [0.48, -0.66]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.48, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.32, 0.96, 0.32), shaggyDark);
+      drawBox(mat4Scale(mat4Translate(lm, 0, -0.44, 0), 0.34, 0.16, 0.34), hoof);
+    });
+
+    // Big fluffy shaggy Highland Cow body (layered fur!)
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.25, 0), 1.38, 1.05, 1.98), ginger);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.88, 0), 1.44, 0.42, 1.85), shaggyDark); // Shaggy skirt!
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.72, 0.25), 1.22, 0.26, 1.25), ginger);  // Fluffy back hump
+
+    // Fluffy Head + Iconic Shaggy Bangs + Cute Eyes + Big Curved Horns!
+    const head = mat4Translate(base, 0, 1.52, 1.22);
+    drawBox(mat4Scale(head, 0.94, 0.86, 0.88), ginger);
+    // Cute tan muzzle + nostrils
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.16, 0.48), 0.64, 0.42, 0.32), snoutCol);
+    drawBox(mat4Scale(mat4Translate(head, -0.14, -0.12, 0.65), 0.1, 0.08, 0.05), [0.3, 0.18, 0.14]);
+    drawBox(mat4Scale(mat4Translate(head, 0.14, -0.12, 0.65), 0.1, 0.08, 0.05), [0.3, 0.18, 0.14]);
+    // Cute Eyes peeking right under the shaggy forehead bangs!
+    drawEyes(head, 0.24, 0.08, 0.46, 0.16);
+    // Iconic Highland Cow shaggy forehead bangs!
+    drawBox(mat4Scale(mat4Translate(head, 0, 0.36, 0.38), 0.96, 0.34, 0.32), shaggyDark);
+    drawBox(mat4Scale(mat4Translate(head, -0.26, 0.24, 0.48), 0.26, 0.22, 0.14), ginger);
+    drawBox(mat4Scale(mat4Translate(head, 0.26, 0.24, 0.48), 0.26, 0.22, 0.14), ginger);
+    // Floppy ears
+    drawBox(mat4Scale(mat4Translate(head, -0.58, 0.16, -0.05), 0.28, 0.16, 0.2), shaggyDark);
+    drawBox(mat4Scale(mat4Translate(head, 0.58, 0.16, -0.05), 0.28, 0.16, 0.2), shaggyDark);
+    // Wide curved Highland Cow Horns!
+    drawBox(mat4Scale(mat4Translate(head, -0.68, 0.44, -0.02), 0.58, 0.16, 0.16), hornCol);
+    drawBox(mat4Scale(mat4Translate(head, -0.94, 0.66, 0.04), 0.16, 0.44, 0.16), hornCol);
+    drawBox(mat4Scale(mat4Translate(head, 0.68, 0.44, -0.02), 0.58, 0.16, 0.16), hornCol);
+    drawBox(mat4Scale(mat4Translate(head, 0.94, 0.66, 0.04), 0.16, 0.44, 0.16), hornCol);
+
+    // Swishing tufted tail
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.15, -1.08), 0.14, 0.68, 0.14), shaggyDark);
+
+    // Cute Bow Tie!
+    drawBowTie(base, a.role, 0, 1.0, 1.12, 0.95);
+  }
+
+  function drawLion3D(a) {
+    const base = getAnimalBase(a);
+    const gold = [0.88, 0.66, 0.28];
+    const belly = [0.95, 0.85, 0.6];
+    const mane = [0.46, 0.23, 0.08];
+    const swing = Math.sin(a.walkPhase) * 0.25;
+
+    [[-0.42, 0.62], [0.42, 0.62], [-0.42, -0.62], [0.42, -0.62]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.48, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.3, 0.96, 0.3), gold);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.18, 0), 1.16, 0.88, 1.82), gold);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.78, 0), 0.96, 0.16, 1.55), belly);
+    if (a.role === "boy") {
+      drawBox(mat4Scale(mat4Translate(base, 0, 1.48, 0.9), 1.38, 1.38, 0.72), mane);
+    }
+    const head = mat4Translate(base, 0, 1.48, 1.08);
+    drawBox(mat4Scale(head, 0.84, 0.8, 0.84), gold);
+    drawBox(mat4Scale(mat4Translate(head, -0.34, 0.42, -0.05), 0.22, 0.22, 0.14), gold);
+    drawBox(mat4Scale(mat4Translate(head, 0.34, 0.42, -0.05), 0.22, 0.22, 0.14), gold);
+    drawEyes(head, 0.22, 0.12, 0.44, 0.16);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.08, 0.46), 0.26, 0.16, 0.12), [0.35, 0.18, 0.1]);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.15, -1.06), 0.14, 0.62, 0.14), gold);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.82, -1.1), 0.24, 0.24, 0.24), mane);
+    drawBowTie(base, a.role, 0, 0.95, 1.02, 0.9);
+  }
+
+  function drawZebra3D(a) {
+    const base = getAnimalBase(a);
+    const white = [0.95, 0.95, 0.96];
+    const black = [0.12, 0.12, 0.14];
+    const swing = Math.sin(a.walkPhase) * 0.28;
+
+    [[-0.38, 0.66], [0.38, 0.66], [-0.38, -0.66], [0.38, -0.66]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.64, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.24, 1.28, 0.24), white);
+      drawBox(mat4Scale(mat4Translate(lm, 0, -0.6, 0), 0.26, 0.18, 0.26), black);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.44, 0), 1.02, 0.86, 1.85), white);
+    [-0.55, -0.15, 0.25, 0.6].forEach((sz) => {
+      drawBox(mat4Scale(mat4Translate(base, 0, 1.46, sz), 1.06, 0.72, 0.16), black);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 2.08, 0.74), 0.46, 0.95, 0.5), white);
+    drawBox(mat4Scale(mat4Translate(base, 0, 2.18, 0.46), 0.14, 0.95, 0.14), black);
+    const head = mat4Translate(base, 0, 2.5, 1.02);
+    drawBox(mat4Scale(head, 0.52, 0.48, 0.84), white);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.05, 0.42), 0.42, 0.34, 0.22), black);
+    drawEyes(head, 0.18, 0.1, 0.38, 0.14);
+    drawBowTie(base, a.role, 0, 1.72, 1.02, 0.85);
+  }
+
+  function drawTiger3D(a) {
+    const base = getAnimalBase(a);
+    const orange = [0.92, 0.48, 0.14];
+    const black = [0.12, 0.12, 0.14];
+    const white = [0.96, 0.96, 0.96];
+    const swing = Math.sin(a.walkPhase) * 0.25;
+
+    [[-0.44, 0.62], [0.44, 0.62], [-0.44, -0.62], [0.44, -0.62]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.48, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.3, 0.96, 0.3), orange);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.18, 0), 1.16, 0.86, 1.88), orange);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.78, 0), 0.96, 0.16, 1.6), white);
+    [-0.5, -0.1, 0.3, 0.65].forEach((sz) => {
+      drawBox(mat4Scale(mat4Translate(base, 0, 1.22, sz), 1.2, 0.56, 0.14), black);
+    });
+    const head = mat4Translate(base, 0, 1.48, 1.08);
+    drawBox(mat4Scale(head, 0.86, 0.78, 0.84), orange);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.12, 0.42), 0.54, 0.32, 0.14), white);
+    drawEyes(head, 0.22, 0.12, 0.44, 0.16);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.15, -1.08), 0.16, 0.65, 0.16), orange);
+    drawBowTie(base, a.role, 0, 0.96, 1.04, 0.9);
+  }
+
+  function drawElephant3D(a) {
+    const base = getAnimalBase(a);
+    const gray = [0.58, 0.61, 0.65];
+    const earCol = [0.52, 0.55, 0.6];
+    const tusk = [0.96, 0.94, 0.86];
+    const swing = Math.sin(a.walkPhase) * 0.2;
+
+    [[-0.62, 0.76], [0.62, 0.76], [-0.62, -0.76], [0.62, -0.76]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.62, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.48, 1.24, 0.48), gray);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.68, 0), 1.82, 1.46, 2.24), gray);
+    const head = mat4Translate(base, 0, 1.88, 1.26);
+    drawBox(mat4Scale(head, 1.26, 1.16, 1.1), gray);
+    drawEyes(head, 0.34, 0.18, 0.57, 0.2);
+    drawBox(mat4Scale(mat4Translate(head, 0.86, 0.05, -0.1), 0.22, 1.05, 0.92), earCol);
+    drawBox(mat4Scale(mat4Translate(head, -0.86, 0.05, -0.1), 0.22, 1.05, 0.92), earCol);
+    // Cute Ivory Tusks!
+    drawBox(mat4Scale(mat4Translate(head, -0.34, -0.32, 0.66), 0.14, 0.14, 0.52), tusk);
+    drawBox(mat4Scale(mat4Translate(head, 0.34, -0.32, 0.66), 0.14, 0.14, 0.52), tusk);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.62, 0.65), 0.32, 1.3, 0.32), gray);
+    drawBowTie(base, a.role, 0, 1.2, 1.32, 1.15);
+  }
+
+  function drawPenguin3D(a) {
+    let base = getAnimalBase(a);
+    base = mat4RotateZ(base, Math.sin(a.walkPhase) * 0.14);
+    const black = [0.14, 0.16, 0.22];
+    const white = [0.97, 0.98, 1.0];
+    const orange = [0.96, 0.54, 0.12];
+
+    drawBox(mat4Scale(mat4Translate(base, -0.22, 0.08, 0.12), 0.28, 0.14, 0.38), orange);
+    drawBox(mat4Scale(mat4Translate(base, 0.22, 0.08, 0.12), 0.28, 0.14, 0.38), orange);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.82, 0), 0.85, 1.35, 0.72), black);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.76, 0.28), 0.62, 1.05, 0.26), white);
+    const head = mat4Translate(base, 0, 1.65, 0.05);
+    drawBox(mat4Scale(head, 0.68, 0.62, 0.65), black);
+    drawEyes(head, 0.18, 0.08, 0.34, 0.15);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.07, 0.44), 0.26, 0.16, 0.32), orange);
+    drawBox(mat4Scale(mat4Translate(base, 0.52, 0.9, 0), 0.16, 0.72, 0.32), black);
+    drawBox(mat4Scale(mat4Translate(base, -0.52, 0.9, 0), 0.16, 0.72, 0.32), black);
+    drawBowTie(base, a.role, 0, 1.28, 0.42, 0.85);
+  }
+
+  function drawMonkey3D(a) {
+    const base = getAnimalBase(a);
+    const brown = [0.52, 0.31, 0.15];
+    const tan = [0.88, 0.72, 0.52];
+    const swing = Math.sin(a.walkPhase) * 0.32;
+
+    [[-0.28, 0.15], [0.28, 0.15]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.38, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.24, 0.76, 0.24), brown);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.05, 0), 0.78, 0.88, 0.62), brown);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.02, 0.26), 0.54, 0.62, 0.18), tan);
+    drawBox(mat4Scale(mat4Translate(base, -0.52, 1.0, 0.08), 0.2, 0.75, 0.2), brown);
+    drawBox(mat4Scale(mat4Translate(base, 0.52, 1.0, 0.08), 0.2, 0.75, 0.2), brown);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.95, -0.52), 0.14, 0.14, 0.65), brown);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.32, -0.78), 0.14, 0.68, 0.14), brown);
+
+    const head = mat4Translate(base, 0, 1.78, 0.06);
+    drawBox(mat4Scale(head, 0.68, 0.64, 0.64), brown);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.28), 0.5, 0.42, 0.16), tan);
+    drawBox(mat4Scale(mat4Translate(head, -0.44, 0.04, 0), 0.24, 0.28, 0.14), tan);
+    drawBox(mat4Scale(mat4Translate(head, 0.44, 0.04, 0), 0.24, 0.28, 0.14), tan);
+    drawEyes(head, 0.16, 0.08, 0.37, 0.14);
+    drawBowTie(base, a.role, 0, 1.4, 0.36, 0.8);
+  }
+
+  function drawPolarBear3D(a) {
+    const base = getAnimalBase(a);
+    const white = [0.95, 0.97, 0.99];
+    const swing = Math.sin(a.walkPhase) * 0.22;
+
+    [[-0.52, 0.7], [0.52, 0.7], [-0.52, -0.7], [0.52, -0.7]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.52, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.42, 1.04, 0.42), white);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.38, 0), 1.48, 1.15, 2.05), white);
+    const head = mat4Translate(base, 0, 1.65, 1.18);
+    drawBox(mat4Scale(head, 0.92, 0.85, 0.95), white);
+    drawBox(mat4Scale(mat4Translate(head, -0.35, 0.45, -0.1), 0.24, 0.24, 0.18), white);
+    drawBox(mat4Scale(mat4Translate(head, 0.35, 0.45, -0.1), 0.24, 0.24, 0.18), white);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.12, 0.5), 0.26, 0.18, 0.14), [0.12, 0.12, 0.14]);
+    drawEyes(head, 0.22, 0.14, 0.49, 0.16);
+    drawBowTie(base, a.role, 0, 1.12, 1.12, 0.95);
+  }
+
+  function drawPanda3D(a) {
+    const base = getAnimalBase(a);
+    const white = [0.96, 0.96, 0.96];
+    const black = [0.12, 0.12, 0.14];
+    const swing = Math.sin(a.walkPhase) * 0.22;
+
+    [[-0.45, 0.58], [0.45, 0.58], [-0.45, -0.58], [0.45, -0.58]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.45, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.38, 0.9, 0.38), black);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.2, 0), 1.35, 1.05, 1.75), white);
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.24, 0.45), 1.38, 1.08, 0.52), black);
+    const head = mat4Translate(base, 0, 1.58, 1.02);
+    drawBox(mat4Scale(head, 0.95, 0.88, 0.88), white);
+    drawBox(mat4Scale(mat4Translate(head, -0.38, 0.48, 0), 0.28, 0.28, 0.18), black);
+    drawBox(mat4Scale(mat4Translate(head, 0.38, 0.48, 0), 0.28, 0.28, 0.18), black);
+    drawBox(mat4Scale(mat4Translate(head, -0.22, 0.1, 0.45), 0.26, 0.22, 0.06), black);
+    drawBox(mat4Scale(mat4Translate(head, 0.22, 0.1, 0.45), 0.26, 0.22, 0.06), black);
+    drawEyes(head, 0.22, 0.1, 0.48, 0.13);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.1, 0.46), 0.22, 0.14, 0.12), black);
+    drawBowTie(base, a.role, 0, 1.08, 0.96, 0.9);
+  }
+
+  function drawFlamingo3D(a) {
+    const base = getAnimalBase(a);
+    const pink = [0.98, 0.52, 0.68];
+    const darkPink = [0.88, 0.36, 0.54];
+    const swing = Math.sin(a.walkPhase) * 0.25;
+
+    [[-0.16, 0], [0.16, 0]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.68, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.12, 1.36, 0.12), darkPink);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.48, 0), 0.72, 0.62, 1.08), pink);
+    drawBox(mat4Scale(mat4Translate(base, 0, 2.32, 0.38), 0.2, 1.2, 0.2), pink);
+    const head = mat4Translate(base, 0, 2.95, 0.48);
+    drawBox(mat4Scale(head, 0.42, 0.38, 0.46), pink);
+    drawEyes(head, 0.14, 0.06, 0.24, 0.12);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.08, 0.34), 0.18, 0.18, 0.3), [0.16, 0.16, 0.18]);
+    drawBowTie(base, a.role, 0, 2.1, 0.5, 0.7);
+  }
+
+  function drawCrocodile3D(a) {
+    const base = getAnimalBase(a);
+    const green = [0.24, 0.56, 0.24];
+    const dark = [0.16, 0.4, 0.16];
+    const swing = Math.sin(a.walkPhase) * 0.25;
+
+    [[-0.55, 0.7], [0.55, 0.7], [-0.55, -0.7], [0.55, -0.7]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.22, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.32, 0.44, 0.32), dark);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.48, 0), 1.05, 0.52, 2.3), green);
+    [-1.4, -0.8, -0.2, 0.4].forEach((rz) => {
+      drawBox(mat4Scale(mat4Translate(base, 0, 0.8, rz), 0.34, 0.18, 0.34), dark);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.42, -1.65), 0.62, 0.36, 1.25), green);
+    const head = mat4Translate(base, 0, 0.56, 1.48);
+    drawBox(mat4Scale(head, 0.84, 0.48, 1.18), green);
+    drawEyes(head, 0.24, 0.26, 0.12, 0.16);
+    drawBowTie(base, a.role, 0, 0.52, 0.98, 0.8);
+  }
+
+  function drawHippo3D(a) {
+    const base = getAnimalBase(a);
+    const hippoCol = [0.54, 0.46, 0.54];
+    const swing = Math.sin(a.walkPhase) * 0.2;
+
+    [[-0.6, 0.72], [0.6, 0.72], [-0.6, -0.72], [0.6, -0.72]].forEach(([lx, lz], idx) => {
+      let lm = mat4Translate(base, lx, 0.42, lz);
+      lm = mat4RotateX(lm, idx % 2 === 0 ? swing : -swing);
+      drawBox(mat4Scale(lm, 0.48, 0.84, 0.48), hippoCol);
+    });
+    drawBox(mat4Scale(mat4Translate(base, 0, 1.22, 0), 1.72, 1.28, 2.2), hippoCol);
+    const head = mat4Translate(base, 0, 1.38, 1.38);
+    drawBox(mat4Scale(head, 1.28, 0.98, 1.18), hippoCol);
+    drawBox(mat4Scale(mat4Translate(head, -0.45, 0.54, -0.2), 0.22, 0.22, 0.16), hippoCol);
+    drawBox(mat4Scale(mat4Translate(head, 0.45, 0.54, -0.2), 0.22, 0.22, 0.16), hippoCol);
+    drawEyes(head, 0.34, 0.24, 0.6, 0.18);
+    drawBowTie(base, a.role, 0, 0.88, 1.22, 1.05);
+  }
+
+  // NEW! 3 Flying Bird Guys (Parrot, Owl, Toucan) with Flapping Wings, Cute Eyes & Bow Ties!
+  function drawBird3D(a, bodyCol, wingCol, chestCol, beakCol, beakLen = 0.36, earTufts = false) {
+    const base = getAnimalBase(a);
+    const flap = Math.sin(a.walkPhase * 2.8) * 0.65;
+
+    // Body + Chest
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.5, 0), 0.68, 0.74, 0.92), bodyCol);
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.44, 0.34), 0.48, 0.56, 0.28), chestCol);
+    // Tail feathers
+    drawBox(mat4Scale(mat4Translate(base, 0, 0.42, -0.68), 0.38, 0.16, 0.64), wingCol);
+
+    // Flapping Left & Right Wings!
+    let lWing = mat4Translate(base, -0.42, 0.62, 0);
+    lWing = mat4RotateZ(lWing, flap);
+    drawBox(mat4Scale(mat4Translate(lWing, -0.35, 0, 0), 0.72, 0.12, 0.56), wingCol);
+
+    let rWing = mat4Translate(base, 0.42, 0.62, 0);
+    rWing = mat4RotateZ(rWing, -flap);
+    drawBox(mat4Scale(mat4Translate(rWing, 0.35, 0, 0), 0.72, 0.12, 0.56), wingCol);
+
+    // Head + Cute Eyes + Beak
+    const head = mat4Translate(base, 0, 1.06, 0.22);
+    drawBox(mat4Scale(head, 0.58, 0.54, 0.58), bodyCol);
+    drawEyes(head, 0.18, 0.08, 0.3, 0.16);
+    drawBox(mat4Scale(mat4Translate(head, 0, -0.06, 0.32 + beakLen * 0.4), 0.22, 0.2, beakLen), beakCol);
+    if (earTufts) {
+      drawBox(mat4Scale(mat4Translate(head, -0.22, 0.34, 0), 0.14, 0.22, 0.14), wingCol);
+      drawBox(mat4Scale(mat4Translate(head, 0.22, 0.34, 0), 0.14, 0.22, 0.14), wingCol);
+    }
+
+    // Little Bow Tie!
+    drawBowTie(base, a.role, 0, 0.74, 0.5, 0.72);
+  }
+
+  function drawAnimal3D(a) {
+    switch (a.speciesId) {
+      case "giraffe": drawGiraffe3D(a); break;
+      case "highlandcow": drawHighlandCow3D(a); break;
+      case "lion": drawLion3D(a); break;
+      case "zebra": drawZebra3D(a); break;
+      case "tiger": drawTiger3D(a); break;
+      case "elephant": drawElephant3D(a); break;
+      case "penguin": drawPenguin3D(a); break;
+      case "monkey": drawMonkey3D(a); break;
+      case "polarbear": drawPolarBear3D(a); break;
+      case "panda": drawPanda3D(a); break;
+      case "flamingo": drawFlamingo3D(a); break;
+      case "crocodile": drawCrocodile3D(a); break;
+      case "hippo": drawHippo3D(a); break;
+      case "parrot":
+        drawBird3D(a, [0.9, 0.18, 0.18], [0.16, 0.52, 0.92], [0.98, 0.84, 0.16], [0.95, 0.72, 0.16], 0.32, false);
+        break;
+      case "owl":
+        drawBird3D(a, [0.58, 0.42, 0.28], [0.42, 0.28, 0.18], [0.92, 0.86, 0.76], [0.92, 0.68, 0.18], 0.24, true);
+        break;
+      case "toucan":
+        drawBird3D(a, [0.14, 0.14, 0.16], [0.18, 0.18, 0.22], [0.98, 0.94, 0.26], [0.98, 0.54, 0.12], 0.62, false);
+        break;
+    }
+  }
+
+  function drawTree3D(x, z, scale = 1) {
+    drawWorldBox(x, 1.3 * scale, z, 0.65 * scale, 2.6 * scale, 0.65 * scale, [0.48, 0.3, 0.14]);
+    drawWorldBox(x, 3.1 * scale, z, 2.5 * scale, 1.8 * scale, 2.5 * scale, [0.18, 0.66, 0.24]);
+    drawWorldBox(x, 4.2 * scale, z, 1.7 * scale, 1.2 * scale, 1.7 * scale, [0.24, 0.74, 0.28]);
+  }
+
+  function drawFencePen(sp) {
+    const { x, z, w, d, ground, hasWater, tree, isCage } = sp.pen;
+    drawWorldBox(x, 0.04, z, w, 0.08, d, ground);
+
+    if (hasWater) {
+      drawWorldBox(x + 2.2, 0.09, z - 2.0, 4.4, 0.06, 4.0, [0.22, 0.74, 0.97]);
+    }
+
+    if (tree === "acacia") {
+      drawWorldBox(x - 3.6, 1.8, z - 3.6, 0.5, 3.6, 0.5, [0.5, 0.32, 0.14]);
+      drawWorldBox(x - 3.6, 3.7, z - 3.6, 3.2, 0.9, 3.2, [0.28, 0.66, 0.24]);
+    } else if (tree === "jungle" || tree === "meadow") {
+      drawWorldBox(x - 3.6, 1.9, z - 3.6, 0.55, 3.8, 0.55, [0.44, 0.28, 0.12]);
+      drawWorldBox(x - 3.6, 3.8, z - 3.6, 2.8, 1.5, 2.8, [0.18, 0.62, 0.22]);
+    } else if (tree === "bamboo") {
+      [-3.8, -3.1, -2.5].forEach((bx, idx) => {
+        drawWorldBox(x + bx, 1.9 + idx * 0.25, z - 3.8, 0.24, 3.8 + idx * 0.5, 0.24, [0.28, 0.72, 0.26]);
+      });
+    } else if (tree === "perch") {
+      // Wooden bird perch tree inside the aviary cage!
+      drawWorldBox(x, 1.6, z, 0.32, 3.2, 0.32, [0.54, 0.35, 0.16]);
+      drawWorldBox(x, 2.5, z, 4.2, 0.2, 0.2, [0.6, 0.4, 0.2]);
+      drawWorldBox(x, 3.1, z, 0.2, 0.2, 4.2, [0.6, 0.4, 0.2]);
+    }
+
+    const hw = w / 2, hd = d / 2;
+
+    if (isCage) {
+      // FULL BARRED BIRD AVIARY CAGE (bars all around all 4 sides + bars across the entire roof!)
+      const barCol = [0.34, 0.38, 0.44];
+      const frameCol = [0.24, 0.28, 0.34];
+      const cageH = 6.2;
+
+      // 4 sturdy corner pillars
+      [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([cx, cz]) => {
+        drawWorldBox(x + cx, cageH / 2, z + cz, 0.28, cageH, 0.28, frameCol);
+      });
+
+      // Top & bottom perimeter frame rails
+      [0.2, cageH].forEach((ry) => {
+        drawWorldBox(x, ry, z - hd, w, 0.22, 0.22, frameCol);
+        drawWorldBox(x, ry, z + hd, w, 0.22, 0.22, frameCol);
+        drawWorldBox(x - hw, ry, z, 0.22, 0.22, d, frameCol);
+        drawWorldBox(x + hw, ry, z, 0.22, 0.22, d, frameCol);
+      });
+
+      // Vertical bars surrounding all 4 sides so birds can't fly out!
+      for (let i = -hw + 1.2; i < hw; i += 1.2) {
+        drawWorldBox(x + i, cageH / 2, z - hd, 0.09, cageH, 0.09, barCol);
+        drawWorldBox(x + i, cageH / 2, z + hd, 0.09, cageH, 0.09, barCol);
+      }
+      for (let i = -hd + 1.2; i < hd; i += 1.2) {
+        drawWorldBox(x - hw, cageH / 2, z + i, 0.09, cageH, 0.09, barCol);
+        drawWorldBox(x + hw, cageH / 2, z + i, 0.09, cageH, 0.09, barCol);
+      }
+
+      // Roof bars covering the entire top so birds can't fly out the top either!
+      for (let i = -hw + 1.5; i < hw; i += 1.5) {
+        drawWorldBox(x + i, cageH, z, 0.09, 0.09, d, barCol);
+      }
+      for (let i = -hd + 1.5; i < hd; i += 1.5) {
+        drawWorldBox(x, cageH, z + i, w, 0.09, 0.09, barCol);
+      }
+    } else {
+      // Standard Wooden Fence Pen
+      const wood = [0.62, 0.4, 0.18];
+      const rail = [0.72, 0.48, 0.24];
+
+      [0.55, 1.15].forEach((ry) => {
+        drawWorldBox(x, ry, z - hd, w, 0.14, 0.14, rail);
+        drawWorldBox(x, ry, z + hd, w, 0.14, 0.14, rail);
+        drawWorldBox(x - hw, ry, z, 0.14, 0.14, d, rail);
+        drawWorldBox(x + hw, ry, z, 0.14, 0.14, d, rail);
+      });
+
+      for (let i = -hw; i <= hw; i += 3) {
+        drawWorldBox(x + i, 0.75, z - hd, 0.26, 1.5, 0.26, wood);
+        drawWorldBox(x + i, 0.75, z + hd, 0.26, 1.5, 0.26, wood);
+      }
+      for (let i = -hd + 3; i <= hd - 3; i += 3) {
+        drawWorldBox(x - hw, 0.75, z + i, 0.26, 1.5, 0.26, wood);
+        drawWorldBox(x + hw, 0.75, z + i, 0.26, 1.5, 0.26, wood);
+      }
+    }
+  }
+
+  function drawEntranceGate() {
+    const stone = [0.76, 0.72, 0.66];
+    const wood = [0.54, 0.32, 0.14];
+    const gold = [1.0, 0.8, 0.18];
+
+    [-5.5, 5.5].forEach((px) => {
+      drawWorldBox(px, 0.7, 6.0, 1.9, 1.4, 1.9, stone);
+      drawWorldBox(px, 4.1, 6.0, 1.3, 5.8, 1.3, wood);
+      drawWorldBox(px, 7.2, 6.0, 1.7, 0.5, 1.7, gold);
+    });
+
+    drawWorldBox(0, 6.2, 6.0, 11.4, 3.1, 0.65, wood);
+    drawWorldBox(-22.5, 1.1, 6.0, 32.0, 2.2, 0.7, stone);
+    drawWorldBox(22.5, 1.1, 6.0, 32.0, 2.2, 0.7, stone);
+
+    drawWorldBox(8.6, 1.4, 8.6, 2.6, 2.8, 2.4, [0.95, 0.35, 0.32]);
+    drawWorldBox(8.6, 3.0, 8.6, 3.2, 0.5, 3.0, [1.0, 0.94, 0.82]);
+  }
+
+  // ========================
+  // Collision & Strict Walkway Pathing (NO people inside pens!)
+  // ========================
+  function isInsideAnyPen(x, z, pad = 0.7) {
+    return SPECIES.some((sp) => {
+      const hw = sp.pen.w / 2 + pad;
+      const hd = sp.pen.d / 2 + pad;
+      return x > sp.pen.x - hw && x < sp.pen.x + hw && z > sp.pen.z - hd && z < sp.pen.z + hd;
+    });
+  }
+
+  function isBlocked(x, z) {
+    if (x < -38 || x > 38 || z < -70 || z > 19) return true;
+    if (Math.abs(z - 6.0) < 0.9 && Math.abs(x) > 4.2) return true;
+    return isInsideAnyPen(x, z, 0.55);
+  }
+
+  // Build safe walkway-only waypoints from visitor's current spot to outside a target pen!
+  function buildSafePathToPen(fromX, fromZ, targetSp) {
+    const roadZ = targetSp.pen.z + 8.5; // Always right on the front stone walkway (0.5, -16.5, -33.5, -50.5)!
+    const viewX = targetSp.pen.x + (Math.random() - 0.5) * 6;
+    const pts = [];
+    // If visitor is currently off the center road, return to x=0 along their current row road first
+    if (Math.abs(fromX) > 2.0 && fromZ < 4.5) {
+      pts.push({ x: 0, z: fromZ });
+    }
+    // Walk down the center main avenue x=0 to the target row's walkway
+    pts.push({ x: 0, z: roadZ });
+    // Walk horizontally along the walkway right up to the front fence of the enclosure!
+    pts.push({ x: viewX, z: roadZ });
+    return pts;
+  }
+
+  // ========================
+  // Simulation Update
+  // ========================
+  function update(dt) {
+    const p = state.player;
+    let moveForward = 0;
+    let moveRight = 0;
+
+    if (state.keys["w"] || state.keys["arrowup"] || state.dpad.up) moveForward += 1;
+    if (state.keys["s"] || state.keys["arrowdown"] || state.dpad.down) moveForward -= 1;
+    if (state.keys["a"] || state.keys["arrowleft"] || state.dpad.left) moveRight -= 1;
+    if (state.keys["d"] || state.keys["arrowright"] || state.dpad.right) moveRight += 1;
+
+    if (moveForward !== 0 || moveRight !== 0) {
+      const len = Math.hypot(moveForward, moveRight);
+      moveForward /= len;
+      moveRight /= len;
+
+      const sinY = Math.sin(state.camYaw);
+      const cosY = Math.cos(state.camYaw);
+      const vx = (-sinY * moveForward + cosY * moveRight) * 12.2;
+      const vz = (-cosY * moveForward - sinY * moveRight) * 12.2;
+
+      const nx = p.x + vx * dt;
+      const nz = p.z + vz * dt;
+      if (!isBlocked(nx, p.z)) p.x = nx;
+      if (!isBlocked(p.x, nz)) p.z = nz;
+
+      p.yaw = Math.atan2(vx, vz);
+      p.walkPhase += dt * 11;
+      p.moving = true;
+    } else {
+      p.moving = false;
+    }
+
+    if (!state.enteredZoo && p.z < 5.0) {
+      state.enteredZoo = true;
+      playHappySound();
+      showToast("🎉 Welcome inside Hogle Zoo! Open 📖 Zoo Book to buy a Giraffe!");
+      updateHUD();
+    }
+
+    let nearest = null;
+    let bestDist = 9.5;
+    SPECIES.forEach((sp) => {
+      const dist = Math.hypot(p.x - sp.pen.x, p.z - sp.pen.z);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = sp;
+      }
+    });
+    if (nearest !== state.nearestSpecies) {
+      state.nearestSpecies = nearest;
+      updateActionDock();
+    }
+
+    // Marriage & Baby Birth Timers
+    SPECIES.forEach((sp) => {
+      if (sp.weddingTimer > 0) {
+        sp.weddingTimer -= dt;
+        if (Math.random() < dt * 5) {
+          addPopup(sp.pen.x, 3.6, sp.pen.z, Math.random() < 0.5 ? "💖" : "💍", 1);
+        }
+      }
+      if (sp.married && sp.babyCount < 3) {
+        sp.babyTimer -= dt;
+        if (sp.babyTimer <= 0) {
+          sp.babyCount += 1;
+          sp.babyTimer = 26;
+          const baby = spawnAnimal(sp, "baby");
+          playBabyFanfare();
+          showCelebration(`🍼 ${sp.emoji} 💛 ${sp.emoji} 🍼`, `A Baby ${sp.name} Was Born!!`);
+          addPopup(baby.x, baby.y + 2.8, baby.z, "🍼", 5);
+          addPopup(baby.x, baby.y + 3.2, baby.z, "⭐", 6);
+          updateHUD();
+          updateActionDock();
+          renderZooBook();
+        }
+      }
+    });
+
+    // Update Animals + Flying Birds Inside Cages + Natural Baby Growth!
+    state.animals.forEach((a) => {
+      const sp = SPECIES.find((s) => s.id === a.speciesId);
+      if (a.bounce > 0) a.bounce = Math.max(0, a.bounce - dt * 1.8);
+
+      if (a.role === "baby" && a.growth < 1.0) {
+        a.growth = Math.min(1.0, a.growth + dt * 0.012);
+        if (a.growth >= 1.0 && !a.grownUp) {
+          a.grownUp = true;
+          playGrowSound();
+          addPopup(a.x, a.y + 3.8, a.z, "🌟 ALL GROWN UP!", 1);
+          showToast(`🌟 Your Baby ${sp.name} grew all the way BIG!!`);
+        }
+      }
+
+      const dx = a.tx - a.x;
+      const dy = a.ty - a.y;
+      const dz = a.tz - a.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > 0.3) {
+        const speed = a.isBird ? 3.2 : a.role === "baby" ? 2.4 : 1.7;
+        a.x += (dx / dist) * speed * dt;
+        a.y += (dy / dist) * speed * dt;
+        a.z += (dz / dist) * speed * dt;
+        a.yaw = Math.atan2(dx, dz);
+        a.walkPhase += dt * 7;
+      } else {
+        if (a.isBird) a.walkPhase += dt * 6; // Keep gently flapping!
+        a.moveTimer -= dt;
+        if (a.moveTimer <= 0 && sp.weddingTimer <= 0) {
+          a.tx = sp.pen.x + (Math.random() - 0.5) * (sp.pen.w - 3.6);
+          a.tz = sp.pen.z + (Math.random() - 0.5) * (sp.pen.d - 3.6);
+          if (a.isBird) {
+            // Stay strictly inside the barred bird cage (below roof y=6.2!)
+            a.ty = 1.8 + Math.random() * 2.8;
+          }
+          a.moveTimer = a.isBird ? 1.2 + Math.random() * 2.0 : 2 + Math.random() * 3;
+        }
+      }
+    });
+
+    // Spawn Happy Visitors strictly on walkways!
+    if (state.animals.length > 0 && state.visitors.length < 10) {
+      state.visitorSpawnTimer -= dt;
+      if (state.visitorSpawnTimer <= 0) {
+        state.visitorSpawnTimer = 4.0;
+        const shirts = [
+          [0.95, 0.3, 0.35], [0.25, 0.65, 0.95], [0.98, 0.72, 0.15],
+          [0.68, 0.35, 0.92], [0.2, 0.8, 0.55], [0.98, 0.45, 0.75]
+        ];
+        const hairStyles = ["short", "spiky", "long", "pigtails", "curly", "ponytail"];
+        const hairColors = [
+          [0.22, 0.14, 0.08], [0.92, 0.76, 0.28], [0.12, 0.12, 0.14],
+          [0.78, 0.3, 0.12], [0.52, 0.34, 0.18], [0.82, 0.28, 0.68]
+        ];
+        const skins = [
+          [0.98, 0.82, 0.66], [0.9, 0.7, 0.52], [0.68, 0.46, 0.3], [0.98, 0.86, 0.74]
+        ];
+        const ownedPens = SPECIES.filter((s) => s.boyOwned);
+        const targetSp = ownedPens[Math.floor(Math.random() * ownedPens.length)];
+        const idx = state.visitors.length;
+        state.visitors.push({
+          x: (Math.random() - 0.5) * 2.2,
+          z: 15.5,
+          waypoints: buildSafePathToPen(0, 15.5, targetSp),
+          targetSp,
+          yaw: Math.PI,
+          walkPhase: 0,
+          moving: true,
+          shirt: shirts[idx % shirts.length],
+          hairStyle: hairStyles[idx % hairStyles.length],
+          hairColor: hairColors[(idx * 2) % hairColors.length],
+          skin: skins[idx % skins.length],
+          coinTimer: 6 + Math.random() * 6
+        });
+      }
+    }
+
+    // Move Visitors ONLY along safe walkways (NEVER inside any pen!)
+    state.visitors.forEach((v) => {
+      if (v.waypoints.length > 0) {
+        const wp = v.waypoints[0];
+        const dx = wp.x - v.x;
+        const dz = wp.z - v.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.35) {
+          const step = Math.min(dist, 3.4 * dt);
+          const nx = v.x + (dx / dist) * step;
+          const nz = v.z + (dz / dist) * step;
+          // Extra safety guarantee: never allow stepping into any pen!
+          if (!isInsideAnyPen(nx, nz, 0.8)) {
+            v.x = nx;
+            v.z = nz;
+          }
+          v.yaw = Math.atan2(dx, dz);
+          v.walkPhase += dt * 8;
+          v.moving = true;
+        } else {
+          v.waypoints.shift();
+        }
+      } else {
+        // Face the animals inside the pen from outside the fence!
+        v.moving = false;
+        if (v.targetSp) {
+          v.yaw = Math.atan2(v.targetSp.pen.x - v.x, v.targetSp.pen.z - v.z);
+        }
+        v.coinTimer -= dt;
+        if (v.coinTimer <= 0) {
+          v.coinTimer = 9 + Math.random() * 8;
+          if (state.worldCoins.length < 16) {
+            state.worldCoins.push({ x: v.x, z: v.z, spin: 0 });
+            addPopup(v.x, 2.5, v.z, "💖", 1);
+          }
+          const ownedPens = SPECIES.filter((s) => s.boyOwned);
+          if (ownedPens.length > 0) {
+            const pick = ownedPens[Math.floor(Math.random() * ownedPens.length)];
+            v.targetSp = pick;
+            v.waypoints = buildSafePathToPen(v.x, v.z, pick);
+          }
+        }
+      }
+    });
+
+    for (let i = state.worldCoins.length - 1; i >= 0; i--) {
+      const c = state.worldCoins[i];
+      c.spin += dt * 4;
+      if (Math.hypot(p.x - c.x, p.z - c.z) < 2.2) {
+        state.coins += 10;
+        playCoinSound();
+        addPopup(c.x, 1.5, c.z, "+10 🪙", 1);
+        state.worldCoins.splice(i, 1);
+        updateHUD();
+      }
+    }
+
+    state.clouds.forEach((cl) => {
+      cl.x += cl.speed * dt;
+      if (cl.x > 65) cl.x = -65;
+    });
+
+    for (let i = state.floatingPopups.length - 1; i >= 0; i--) {
+      const fp = state.floatingPopups[i];
+      fp.y += fp.vy * dt;
+      fp.life -= dt;
+      if (fp.life <= 0) state.floatingPopups.splice(i, 1);
+    }
+  }
+
+  // ========================
+  // Main 3D Render Pass
+  // ========================
+  function render() {
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0.52, 0.83, 0.99, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const aspect = glCanvas.width / Math.max(1, glCanvas.height);
+    const proj = mat4Perspective((55 * Math.PI) / 180, aspect, 0.2, 200);
+
+    const p = state.player;
+    const camX = p.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
+    const camY = p.y + 2.2 + Math.sin(state.camPitch) * state.camDist;
+    const camZ = p.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
+
+    const view = mat4LookAt([camX, camY, camZ], [p.x, p.y + 1.8, p.z - 1.2], [0, 1, 0]);
+    const vp = mat4Mul(proj, view);
+
+    beginColorPass(vp);
+
+    // HUGE lush green 3D grass ground for all 16 Enclosures!
+    drawWorldBox(0, -0.5, -26, 180, 1.0, 190, [0.36, 0.76, 0.34]);
+
+    // Wide stone walkways connecting all 4 rows and 4 columns!
+    const pathCol = [0.89, 0.83, 0.69];
+    drawWorldBox(0, 0.02, -25, 6.2, 0.06, 94, pathCol);      // Center avenue
+    drawWorldBox(-18.5, 0.02, -33, 4.4, 0.06, 70, pathCol);  // Left avenue
+    drawWorldBox(18.5, 0.02, -33, 4.4, 0.06, 70, pathCol);   // Right avenue
+    drawWorldBox(0, 0.02, 0.5, 66, 0.06, 4.4, pathCol);      // Row 1 walkway
+    drawWorldBox(0, 0.02, -16.5, 66, 0.06, 4.4, pathCol);    // Row 2 walkway
+    drawWorldBox(0, 0.02, -33.5, 66, 0.06, 4.4, pathCol);    // Row 3 walkway
+    drawWorldBox(0, 0.02, -50.5, 66, 0.06, 4.4, pathCol);    // Row 4 walkway
+    drawWorldBox(0, 0.02, -67.5, 66, 0.06, 4.4, pathCol);    // Back walkway
+
+    drawEntranceGate();
+    SPECIES.forEach((sp) => drawFencePen(sp));
+    state.trees.forEach((t) => drawTree3D(t.x, t.z, t.scale));
+
+    // Sun & Clouds
+    drawWorldBox(30, 28, -74, 5.2, 5.2, 5.2, [1.0, 0.94, 0.35]);
+    state.clouds.forEach((cl) => {
+      drawWorldBox(cl.x, cl.y, cl.z, 5.2, 1.4, 2.8, [0.98, 0.99, 1.0]);
+      drawWorldBox(cl.x + 1.2, cl.y + 0.8, cl.z, 3.0, 1.2, 2.2, [0.98, 0.99, 1.0]);
+    });
+
+    state.worldCoins.forEach((c) => {
+      drawWorldBox(c.x, 0.8 + Math.sin(c.spin) * 0.18, c.z, 0.7, 0.7, 0.18, [1.0, 0.84, 0.12], c.spin);
+    });
+
+    state.animals.forEach((a) => drawAnimal3D(a));
+    state.visitors.forEach((v) => drawVisitor3D(v));
+    drawZookeeper(p);
+
+    drawEntranceSign(vp);
+
+    // 2D Overlay for floating pen/cage signs & popups
+    octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    SPECIES.forEach((sp) => {
+      const labelY = sp.pen.isCage ? 6.6 : 2.4;
+      const pos = projectToScreen(vp, sp.pen.x, labelY, sp.pen.z + sp.pen.d / 2);
+      if (!pos) return;
+      const adults = (sp.boyOwned ? 1 : 0) + (sp.girlOwned ? 1 : 0);
+      const label = `${sp.emoji} ${sp.name} (${adults}/2)`;
+      octx.font = "900 14px 'Comic Sans MS', sans-serif";
+      const tw = octx.measureText(label).width;
+      octx.fillStyle = "rgba(255,255,255,0.88)";
+      octx.beginPath();
+      octx.roundRect(pos.x - tw / 2 - 9, pos.y - 13, tw + 18, 26, 13);
+      octx.fill();
+      octx.strokeStyle = sp.married ? "#ec4899" : sp.pen.isCage ? "#0284c7" : "#f59e0b";
+      octx.lineWidth = 2.5;
+      octx.stroke();
+      octx.fillStyle = "#3d2c1d";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(label, pos.x, pos.y);
+    });
+
+    state.floatingPopups.forEach((fp) => {
+      const pos = projectToScreen(vp, fp.x, fp.y, fp.z);
+      if (!pos) return;
+      octx.globalAlpha = Math.max(0, Math.min(1, fp.life));
+      octx.font = "900 26px 'Comic Sans MS', sans-serif";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillStyle = "#ffffff";
+      octx.strokeStyle = "#78350f";
+      octx.lineWidth = 4;
+      octx.strokeText(fp.text, pos.x, pos.y);
+      octx.fillText(fp.text, pos.x, pos.y);
+    });
+    octx.globalAlpha = 1;
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (state.started) {
+      update(dt);
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  updateHUD();
+  renderZooBook();
+  window.__HOGLE_ZOO__ = { state, SPECIES, isInsideAnyPen };
+  requestAnimationFrame(loop);
+})();
