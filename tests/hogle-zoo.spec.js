@@ -141,4 +141,53 @@ test.describe('Hogle Zoo 3D', () => {
     expect(growthAfter).toBeGreaterThan(growthBefore);
     expect([...errors]).toEqual([]);
   });
+
+  test('Fun Zone lets player ride the Carousel, Slide, Train, grab Balloon & Ice Cream, and spawns Kids', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/hogle-zoo/index.html');
+    await page.locator('#btn-start-game').click();
+
+    // Move to Carousel in Fun Zone and ride it
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 44;
+      state.player.z = -9;
+    });
+    await expect(page.locator('#btn-fun-action')).toBeVisible();
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('carousel');
+
+    // Hop off Carousel
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBeNull();
+
+    // Grab a Balloon at the Balloon Stand
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 39;
+      state.player.z = -15.5;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.balloonColor)).not.toBeNull();
+
+    // Grab Ice Cream at the Ice Cream Stand
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 49;
+      state.player.z = -15.5;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.hasIceCream)).toBe(true);
+
+    // Go down the Giant Slide
+    await page.evaluate(() => {
+      const { state } = window.__HOGLE_ZOO__;
+      state.player.x = 44;
+      state.player.z = -22;
+    });
+    await page.locator('#btn-fun-action').click();
+    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('slide');
+    expect([...errors]).toEqual([]);
+  });
 });

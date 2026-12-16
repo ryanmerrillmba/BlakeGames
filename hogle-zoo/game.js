@@ -22,6 +22,9 @@
   const feedEmojiEl = document.getElementById("feed-emoji");
   const btnFeed = document.getElementById("btn-feed");
   const btnPet = document.getElementById("btn-pet");
+  const btnFunAction = document.getElementById("btn-fun-action");
+  const funActionEmoji = document.getElementById("fun-action-emoji");
+  const funActionLabel = document.getElementById("fun-action-label");
   const btnOpenBookFromPen = document.getElementById("btn-open-book-from-pen");
   const btnBook = document.getElementById("btn-book");
   const btnSound = document.getElementById("btn-sound");
@@ -578,6 +581,17 @@
     babyTimer: 0
   }));
 
+  // Dedicated 🎪 FUN ZONE Attractions (all in one big festive plaza on the East side!)
+  const FUN_ZONE = { x: 44, z: -17, w: 18, d: 34 };
+  const FUN_ATTRACTIONS = [
+    { id: "carousel", name: "Spinning Carousel", emoji: "🎠", action: "Ride Carousel!", x: 44, z: -9, r: 5.5 },
+    { id: "slide", name: "Giant Slide", emoji: "🛝", action: "Go Down Slide!", x: 44, z: -22, r: 4.8 },
+    { id: "balloons", name: "Balloon Stand", emoji: "🎈", action: "Get a Balloon!", x: 39, z: -15.5, r: 4.0 },
+    { id: "icecream", name: "Ice Cream Stand", emoji: "🍦", action: "Get Ice Cream!", x: 49, z: -15.5, r: 4.0 },
+    { id: "fountain", name: "Splash Fountain", emoji: "⛲", action: "Splash!", x: 44, z: -30, r: 4.8 },
+    { id: "train", name: "Zoo Train Station", emoji: "🚂", action: "Ride Zoo Train!", x: 44, z: -2, r: 5.0 }
+  ];
+
   // Game State
   const state = {
     started: false,
@@ -594,7 +608,11 @@
       z: 14.5,
       yaw: 0,
       walkPhase: 0,
-      moving: false
+      moving: false,
+      activity: null, // 'carousel' | 'slide' | 'train'
+      slideProgress: 0,
+      balloonColor: null,
+      hasIceCream: false
     },
     camYaw: 0,
     camPitch: 0.36,
@@ -603,6 +621,7 @@
     dpad: { up: false, down: false, left: false, right: false },
     nearestSpecies: null,
     insideSpecies: null,
+    nearestFun: null,
     visitorSpawnTimer: 1.8,
     trainProgress: 0,
     carouselAngle: 0,
@@ -853,6 +872,39 @@
   }
 
   function updateActionDock() {
+    const p = state.player;
+    // If player is riding Carousel or Train, show Hop Off button!
+    if (p.activity === "carousel" || p.activity === "train") {
+      actionDock.classList.remove("hidden");
+      dockEmoji.textContent = p.activity === "carousel" ? "🎠" : "🚂";
+      dockTitle.textContent = p.activity === "carousel" ? "Riding the Carousel!" : "Riding the Zoo Train!";
+      dockSub.textContent = "Wheee! Press Hop Off or walk keys to jump off!";
+      btnFeed.classList.add("hidden");
+      btnPet.classList.add("hidden");
+      btnOpenBookFromPen.classList.add("hidden");
+      btnFunAction.classList.remove("hidden");
+      funActionEmoji.textContent = "⬇️";
+      funActionLabel.textContent = "Hop Off";
+      return;
+    }
+
+    // If near a Fun Zone attraction!
+    if (state.nearestFun && !state.insideSpecies) {
+      const f = state.nearestFun;
+      actionDock.classList.remove("hidden");
+      dockEmoji.textContent = f.emoji;
+      dockTitle.textContent = f.name;
+      dockSub.textContent = "🎪 Welcome to the Fun Zone! Try it out!";
+      btnFeed.classList.add("hidden");
+      btnPet.classList.add("hidden");
+      btnOpenBookFromPen.classList.add("hidden");
+      btnFunAction.classList.remove("hidden");
+      funActionEmoji.textContent = f.emoji;
+      funActionLabel.textContent = f.action;
+      return;
+    }
+
+    btnFunAction.classList.add("hidden");
     const sp = state.insideSpecies || state.nearestSpecies;
     if (!sp) {
       actionDock.classList.add("hidden");
@@ -872,7 +924,6 @@
       btnPet.classList.add("hidden");
       btnOpenBookFromPen.classList.remove("hidden");
     } else if (!isInside) {
-      // Must go INSIDE the pen to feed or give love!
       dockSub.textContent = `🚪 Walk INSIDE the ${sp.pen.isCage ? "cage" : "pen"} to feed or give love!`;
       btnFeed.classList.add("hidden");
       btnPet.classList.add("hidden");
@@ -884,6 +935,55 @@
       btnPet.classList.remove("hidden");
       btnOpenBookFromPen.classList.toggle("hidden", sp.girlOwned);
     }
+  }
+
+  function doFunAction() {
+    ensureAudio();
+    const p = state.player;
+    if (p.activity === "carousel" || p.activity === "train") {
+      p.activity = null;
+      p.y = 0;
+      p.x = Math.min(52, Math.max(-36, p.x));
+      p.z = Math.min(16, Math.max(-84, p.z));
+      playHappySound();
+      updateActionDock();
+      return;
+    }
+    const f = state.nearestFun;
+    if (!f) return;
+    if (f.id === "carousel") {
+      p.activity = "carousel";
+      playWeddingFanfare();
+      addPopup(f.x, 4.5, f.z, "🎠 WHEEE!", 1);
+      showToast("🎠 You're riding the Spinning Carousel!");
+    } else if (f.id === "slide") {
+      p.activity = "slide";
+      p.slideProgress = 0;
+      playBabyFanfare();
+      addPopup(f.x, 3.8, f.z, "🛝 WHEEE!", 1);
+    } else if (f.id === "balloons") {
+      const cols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
+      p.balloonColor = cols[Math.floor(Math.random() * cols.length)];
+      playHappySound();
+      addPopup(p.x, 3.5, p.z, "🎈", 4);
+      showToast("🎈 You got a floating Balloon!");
+    } else if (f.id === "icecream") {
+      p.hasIceCream = true;
+      playHappySound();
+      addPopup(p.x, 3.2, p.z, "🍦 YUM!", 2);
+      showToast("🍦 Yummy Ice Cream Cone!");
+    } else if (f.id === "fountain") {
+      playHappySound();
+      addPopup(f.x, 3.2, f.z, "💦", 6);
+      addPopup(f.x, 3.6, f.z, "✨", 4);
+      showToast("⛲ Splash! Make a wish!");
+    } else if (f.id === "train") {
+      p.activity = "train";
+      playBabyFanfare();
+      addPopup(p.x, 3.5, p.z, "🚂 CHOO CHOO!", 1);
+      showToast("🚂 Riding the Zoo Express Train around the whole zoo!");
+    }
+    updateActionDock();
   }
 
   // Feeding & Giving Love: ONLY works when INSIDE the pen, and gives NO money (only happiness & baby growth)!
@@ -938,6 +1038,7 @@
 
   btnFeed.addEventListener("click", () => careForPen("feed"));
   btnPet.addEventListener("click", () => careForPen("pet"));
+  btnFunAction.addEventListener("click", doFunAction);
 
   btnSound.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -1068,11 +1169,25 @@
 
     drawBox(mat4Scale(mat4Translate(headMat, 0, 0.34, 0), 0.98, 0.12, 0.98), [0.76, 0.6, 0.35]);
     drawBox(mat4Scale(mat4Translate(headMat, 0, 0.5, 0), 0.64, 0.28, 0.64), [0.72, 0.56, 0.31]);
+
+    // Held Floating 3D Balloon!
+    if (p.balloonColor) {
+      const floatY = 2.9 + Math.sin(state.time * 4) * 0.16;
+      drawBox(mat4Scale(mat4Translate(base, 0.62, 2.05, 0.12), 0.04, 1.3, 0.04), [0.95, 0.95, 0.95]);
+      drawBox(mat4Scale(mat4Translate(base, 0.62, floatY, 0.12), 0.48, 0.58, 0.48), p.balloonColor);
+    }
+    // Held 3D Ice Cream Cone!
+    if (p.hasIceCream) {
+      drawBox(mat4Scale(mat4Translate(base, -0.58, 1.32 + bob, 0.28), 0.16, 0.3, 0.16), [0.86, 0.64, 0.34]);
+      drawBox(mat4Scale(mat4Translate(base, -0.58, 1.54 + bob, 0.28), 0.24, 0.22, 0.24), [0.98, 0.56, 0.76]);
+    }
   }
 
   function drawVisitor3D(v) {
-    let base = mat4Translate(mat4Identity(), v.x, 0, v.z);
+    const sc = v.isKid ? 0.66 : 1.0;
+    let base = mat4Translate(mat4Identity(), v.x, v.y || 0, v.z);
     base = mat4RotateY(base, v.yaw);
+    base = mat4Scale(base, sc, sc, sc);
     const swing = v.moving ? Math.sin(v.walkPhase) * 0.35 : 0;
 
     let lLeg = mat4Translate(base, -0.16, 0.45, 0);
@@ -1092,6 +1207,16 @@
     drawEyes(headMat, 0.14, 0.05, 0.29, 0.12);
     drawBox(mat4Scale(mat4Translate(headMat, 0, -0.12, 0.29), 0.18, 0.05, 0.04), [0.65, 0.25, 0.25]);
     drawPersonHair(headMat, v.hairStyle, v.hairColor);
+
+    if (v.balloonColor) {
+      const floatY = 2.8 + Math.sin(state.time * 4 + v.x) * 0.15;
+      drawBox(mat4Scale(mat4Translate(base, 0.5, 2.0, 0.1), 0.04, 1.2, 0.04), [0.95, 0.95, 0.95]);
+      drawBox(mat4Scale(mat4Translate(base, 0.5, floatY, 0.1), 0.46, 0.54, 0.46), v.balloonColor);
+    }
+    if (v.hasIceCream) {
+      drawBox(mat4Scale(mat4Translate(base, -0.48, 1.25, 0.24), 0.15, 0.26, 0.15), [0.86, 0.64, 0.34]);
+      drawBox(mat4Scale(mat4Translate(base, -0.48, 1.44, 0.24), 0.22, 0.2, 0.22), [0.98, 0.6, 0.78]);
+    }
   }
 
   // ========================
@@ -1580,48 +1705,45 @@
   }
 
   // ========================
-  // Fun 3D Stuff Around the Zoo! (Carousel, Fountain, Slide, Balloons, Ice Cream, Zoo Train!)
+  // Dedicated 🎪 FUN ZONE Plaza (All Fun Attractions in One Awesome Place!)
   // ========================
   function drawFunAttractions() {
-    // 1. Spinning 3D Carousel at Central Plaza (x = 0, z = -16.5)
-    const cx = 0, cz = -16.5;
-    drawWorldBox(cx, 0.2, cz, 4.6, 0.4, 4.6, [0.96, 0.85, 0.32]);
+    // Festive Fun Zone Plaza Floor & Border (x = 44, z = -17, w = 18, d = 36)
+    drawWorldBox(FUN_ZONE.x, 0.05, FUN_ZONE.z, FUN_ZONE.w, 0.1, FUN_ZONE.d, [0.98, 0.92, 0.72]);
+    drawWorldBox(FUN_ZONE.x, 0.08, FUN_ZONE.z, FUN_ZONE.w - 1.6, 0.08, FUN_ZONE.d - 1.6, [0.76, 0.94, 0.96]);
+    // Colorful Fun Zone Entrance Archway facing the zoo (x = 35, z = -16.5)
+    drawWorldBox(35.2, 2.5, -19.5, 0.7, 5.0, 0.7, [0.96, 0.34, 0.56]);
+    drawWorldBox(35.2, 2.5, -13.5, 0.7, 5.0, 0.7, [0.22, 0.68, 0.98]);
+    drawWorldBox(35.2, 5.1, -16.5, 0.9, 1.0, 7.2, [1.0, 0.82, 0.18]);
+
+    // 1. Spinning 3D Carousel (x = 44, z = -9)
+    const cx = 44, cz = -9;
+    drawWorldBox(cx, 0.2, cz, 5.2, 0.4, 5.2, [0.96, 0.85, 0.32]);
     drawWorldBox(cx, 2.2, cz, 0.55, 3.8, 0.55, [1.0, 0.78, 0.16]);
-    drawWorldBox(cx, 4.3, cz, 5.2, 0.5, 5.2, [0.92, 0.24, 0.28], state.carouselAngle);
-    drawWorldBox(cx, 4.9, cz, 3.2, 0.7, 3.2, [0.98, 0.96, 0.94], state.carouselAngle);
+    drawWorldBox(cx, 4.3, cz, 5.8, 0.5, 5.8, [0.92, 0.24, 0.28], state.carouselAngle);
+    drawWorldBox(cx, 4.9, cz, 3.6, 0.7, 3.6, [0.98, 0.96, 0.94], state.carouselAngle);
     drawWorldBox(cx, 5.5, cz, 1.0, 0.6, 1.0, [1.0, 0.82, 0.16], state.carouselAngle);
     const horseCols = [[0.98, 0.42, 0.62], [0.32, 0.72, 0.98], [0.98, 0.78, 0.22], [0.58, 0.42, 0.96]];
     for (let i = 0; i < 4; i++) {
       const ang = state.carouselAngle + (i * Math.PI) / 2;
-      const hx = cx + Math.cos(ang) * 1.75;
-      const hz = cz + Math.sin(ang) * 1.75;
+      const hx = cx + Math.cos(ang) * 2.0;
+      const hz = cz + Math.sin(ang) * 2.0;
       const bob = Math.sin(state.time * 4 + i) * 0.25;
       drawWorldBox(hx, 2.1, hz, 0.1, 3.4, 0.1, [0.96, 0.84, 0.32]);
-      drawWorldBox(hx, 1.35 + bob, hz, 0.5, 0.55, 0.95, horseCols[i], -ang);
+      drawWorldBox(hx, 1.35 + bob, hz, 0.52, 0.58, 1.0, horseCols[i], -ang);
     }
 
-    // 2. Sparkling 3D Water Fountain (x = 0, z = -33.5)
-    const fx = 0, fz = -33.5;
-    drawWorldBox(fx, 0.35, fz, 4.0, 0.7, 4.0, [0.82, 0.84, 0.88]);
-    drawWorldBox(fx, 0.65, fz, 3.2, 0.25, 3.2, [0.22, 0.74, 0.98]);
-    drawWorldBox(fx, 1.4, fz, 0.7, 1.6, 0.7, [0.84, 0.86, 0.9]);
-    for (let i = 0; i < 4; i++) {
-      const dropY = 2.1 + Math.abs(Math.sin(state.time * 5 + i * 1.5)) * 1.1;
-      const ang = i * (Math.PI / 2) + state.time;
-      drawWorldBox(fx + Math.cos(ang) * 0.55, dropY, fz + Math.sin(ang) * 0.55, 0.28, 0.28, 0.28, [0.58, 0.9, 1.0]);
-    }
+    // 2. Giant 3D Playground Slide (x = 44, z = -22)
+    const sx = 44, sz = -22;
+    drawWorldBox(sx - 1.2, 1.5, sz, 1.4, 3.0, 1.4, [0.96, 0.76, 0.18]);
+    drawWorldBox(sx - 1.2, 3.2, sz, 1.8, 0.5, 1.8, [0.92, 0.26, 0.28]);
+    let slideMat = mat4Translate(mat4Identity(), sx + 0.8, 1.35, sz);
+    slideMat = mat4RotateZ(slideMat, -0.62);
+    drawBox(mat4Scale(slideMat, 3.4, 0.2, 1.1), [0.2, 0.68, 0.96]);
 
-    // 3. Fun 3D Playground Slide (x = 0, z = -50.5)
-    const sx = 0, sz = -50.5;
-    drawWorldBox(sx - 1.0, 1.3, sz, 1.2, 2.6, 1.2, [0.96, 0.76, 0.18]);
-    drawWorldBox(sx - 1.0, 2.9, sz, 1.6, 0.5, 1.6, [0.92, 0.26, 0.28]);
-    let slideMat = mat4Translate(mat4Identity(), sx + 0.6, 1.2, sz);
-    slideMat = mat4RotateZ(slideMat, -0.65);
-    drawBox(mat4Scale(slideMat, 2.6, 0.18, 0.9), [0.2, 0.68, 0.96]);
-
-    // 4. Floating 3D Balloon Stand (x = -5.4, z = 2.6)
-    const bx = -5.4, bz = 2.6;
-    drawWorldBox(bx, 0.65, bz, 1.5, 1.3, 1.0, [0.96, 0.58, 0.16]);
+    // 3. Floating 3D Balloon Stand (x = 39, z = -15.5)
+    const bx = 39, bz = -15.5;
+    drawWorldBox(bx, 0.65, bz, 1.6, 1.3, 1.2, [0.96, 0.58, 0.16]);
     const bCols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
     bCols.forEach((col, i) => {
       const floatY = 2.6 + Math.sin(state.time * 3 + i) * 0.2;
@@ -1629,14 +1751,31 @@
       drawWorldBox(bx - 0.6 + i * 0.4, 1.9, bz, 0.05, 1.2, 0.05, [0.96, 0.96, 0.96]);
     });
 
-    // 5. Ice Cream Cart (x = 5.4, z = 2.6)
-    const ix = 5.4, iz = 2.6;
-    drawWorldBox(ix, 0.65, iz, 1.7, 1.1, 1.1, [0.98, 0.94, 0.96]);
-    drawWorldBox(ix, 2.2, iz, 2.2, 0.35, 1.5, [0.96, 0.42, 0.68]);
-    drawWorldBox(ix, 1.45, iz, 0.14, 1.4, 0.14, [0.9, 0.9, 0.9]);
+    // 4. Ice Cream Stand (x = 49, z = -15.5)
+    const ix = 49, iz = -15.5;
+    drawWorldBox(ix, 0.65, iz, 1.8, 1.2, 1.2, [0.98, 0.94, 0.96]);
+    drawWorldBox(ix, 2.3, iz, 2.4, 0.38, 1.6, [0.96, 0.42, 0.68]);
+    drawWorldBox(ix, 1.5, iz, 0.16, 1.4, 0.16, [0.9, 0.9, 0.9]);
 
-    // 6. Chugging 3D Zoo Train looping around the outer perimeter!
-    const cars = [0, -0.022, -0.044];
+    // 5. Sparkling 3D Splash Fountain (x = 44, z = -30)
+    const fx = 44, fz = -30;
+    drawWorldBox(fx, 0.35, fz, 4.2, 0.7, 4.2, [0.82, 0.84, 0.88]);
+    drawWorldBox(fx, 0.65, fz, 3.4, 0.25, 3.4, [0.22, 0.74, 0.98]);
+    drawWorldBox(fx, 1.4, fz, 0.7, 1.6, 0.7, [0.84, 0.86, 0.9]);
+    for (let i = 0; i < 4; i++) {
+      const dropY = 2.1 + Math.abs(Math.sin(state.time * 5 + i * 1.5)) * 1.1;
+      const ang = i * (Math.PI / 2) + state.time;
+      drawWorldBox(fx + Math.cos(ang) * 0.55, dropY, fz + Math.sin(ang) * 0.55, 0.28, 0.28, 0.28, [0.58, 0.9, 1.0]);
+    }
+
+    // 6. Zoo Train Station Platform at Fun Zone entrance (x = 44, z = -2)
+    drawWorldBox(44, 0.2, -2, 5.2, 0.4, 2.4, [0.64, 0.42, 0.22]);
+    drawWorldBox(44, 2.8, -2, 5.4, 0.35, 2.6, [0.9, 0.22, 0.26]);
+    drawWorldBox(41.8, 1.5, -2, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+    drawWorldBox(46.2, 1.5, -2, 0.25, 2.6, 0.25, [0.54, 0.34, 0.16]);
+
+    // 7. Chugging 3D Zoo Train looping around the entire Zoo + Fun Zone!
+    const cars = [0, -0.02, -0.04];
     const carCols = [[0.9, 0.2, 0.22], [0.22, 0.62, 0.95], [0.98, 0.78, 0.18]];
     cars.forEach((off, idx) => {
       const pt = getTrainPoint(state.trainProgress + off);
@@ -1648,7 +1787,7 @@
   }
 
   function getTrainPoint(t) {
-    const minX = -35.5, maxX = 35.5, minZ = -85.5, maxZ = 4.2;
+    const minX = -35.5, maxX = 55.5, minZ = -85.5, maxZ = 4.2;
     const w = maxX - minX, h = maxZ - minZ;
     const perim = 2 * (w + h);
     let d = (((t % 1) + 1) % 1) * perim;
@@ -1782,10 +1921,23 @@
   }
 
   function isPlayerBlocked(x, z) {
-    if (x < -38 || x > 38 || z < -86 || z > 19) return true;
+    if (x < -38 || x > 56 || z < -86 || z > 19) return true;
     if (Math.abs(z - 6.0) < 0.9 && Math.abs(x) > 4.2) return true;
-    // Zookeeper CAN walk inside every enclosure to feed & give love!
+    // Zookeeper CAN walk inside every enclosure to feed & give love, and all around the Fun Zone!
     return false;
+  }
+
+  function buildSafePathToFun(fromX, fromZ, funAttr) {
+    const pts = [];
+    if (fromX < 34) {
+      if (Math.abs(fromX) > 2.0 && fromZ < 4.5) {
+        pts.push({ x: 0, z: fromZ });
+      }
+      pts.push({ x: 0, z: -16.5 });
+      pts.push({ x: 35.5, z: -16.5 });
+    }
+    pts.push({ x: funAttr.x, z: funAttr.z + 2.2 });
+    return pts;
   }
 
   function buildSafePathToPen(fromX, fromZ, targetSp) {
@@ -1827,25 +1979,66 @@
     if (state.keys["d"] || state.keys["arrowright"] || state.dpad.right) moveRight += 1;
 
     if (moveForward !== 0 || moveRight !== 0) {
-      const len = Math.hypot(moveForward, moveRight);
-      moveForward /= len;
-      moveRight /= len;
+      // Pressing walk keys hops off Carousel or Train!
+      if (p.activity === "carousel" || p.activity === "train") {
+        p.activity = null;
+        p.y = 0;
+        updateActionDock();
+      }
+      if (p.activity !== "slide") {
+        const len = Math.hypot(moveForward, moveRight);
+        moveForward /= len;
+        moveRight /= len;
 
-      const sinY = Math.sin(state.camYaw);
-      const cosY = Math.cos(state.camYaw);
-      const vx = (-sinY * moveForward + cosY * moveRight) * 13.0;
-      const vz = (-cosY * moveForward - sinY * moveRight) * 13.0;
+        const sinY = Math.sin(state.camYaw);
+        const cosY = Math.cos(state.camYaw);
+        const vx = (-sinY * moveForward + cosY * moveRight) * 13.0;
+        const vz = (-cosY * moveForward - sinY * moveRight) * 13.0;
 
-      const nx = p.x + vx * dt;
-      const nz = p.z + vz * dt;
-      if (!isPlayerBlocked(nx, p.z)) p.x = nx;
-      if (!isPlayerBlocked(p.x, nz)) p.z = nz;
+        const nx = p.x + vx * dt;
+        const nz = p.z + vz * dt;
+        if (!isPlayerBlocked(nx, p.z)) p.x = nx;
+        if (!isPlayerBlocked(p.x, nz)) p.z = nz;
 
-      p.yaw = Math.atan2(vx, vz);
-      p.walkPhase += dt * 11;
-      p.moving = true;
+        p.yaw = Math.atan2(vx, vz);
+        p.walkPhase += dt * 11;
+        p.moving = true;
+      }
     } else {
       p.moving = false;
+    }
+
+    // Active Player Fun Zone Rides!
+    if (p.activity === "carousel") {
+      const ang = state.carouselAngle;
+      p.x = 44 + Math.cos(ang) * 2.0;
+      p.z = -9 + Math.sin(ang) * 2.0;
+      p.y = 1.45 + Math.sin(state.time * 4) * 0.25;
+      p.yaw = -ang;
+      p.moving = false;
+    } else if (p.activity === "train") {
+      const pt = getTrainPoint(state.trainProgress - 0.02);
+      p.x = pt.x;
+      p.z = pt.z;
+      p.y = 1.45;
+      p.yaw = pt.yaw;
+      p.moving = false;
+    } else if (p.activity === "slide") {
+      p.slideProgress += dt * 0.95;
+      const t = Math.min(1, p.slideProgress);
+      p.x = 43.0 + t * 3.2;
+      p.z = -22;
+      p.y = (1 - t) * 2.7;
+      p.yaw = Math.PI / 2;
+      p.moving = false;
+      if (p.slideProgress >= 1) {
+        p.activity = null;
+        p.y = 0;
+        addPopup(p.x, 2.5, p.z, "🎉", 3);
+        updateActionDock();
+      }
+    } else {
+      p.y = 0;
     }
 
     if (!state.enteredZoo && p.z < 5.0) {
@@ -1855,7 +2048,7 @@
       updateHUD();
     }
 
-    // Detect if Zookeeper is INSIDE a pen or near a pen
+    // Detect if Zookeeper is INSIDE a pen, near a pen, or near a Fun Zone attraction!
     const inside = SPECIES.find((sp) => isInsidePen(p.x, p.z, sp, -0.2)) || null;
     let nearest = null;
     let bestDist = 9.5;
@@ -1866,9 +2059,19 @@
         nearest = sp;
       }
     });
-    if (inside !== state.insideSpecies || nearest !== state.nearestSpecies) {
+    let nearFun = null;
+    let bestFunDist = 999;
+    FUN_ATTRACTIONS.forEach((f) => {
+      const d = Math.hypot(p.x - f.x, p.z - f.z);
+      if (d < f.r && d < bestFunDist) {
+        bestFunDist = d;
+        nearFun = f;
+      }
+    });
+    if (inside !== state.insideSpecies || nearest !== state.nearestSpecies || nearFun !== state.nearestFun) {
       state.insideSpecies = inside;
       state.nearestSpecies = nearest;
+      state.nearestFun = nearFun;
       updateActionDock();
     }
 
@@ -1968,11 +2171,20 @@
         playCoinSound();
         addPopup(8.6, 3.6, 8.6, `🎟️ +${ticket} 🪙`, 1);
 
+        const isKid = state.visitors.length % 2 === 1;
         state.visitors.push({
           x: (Math.random() - 0.5) * 2.2,
+          y: 0,
           z: 15.5,
           waypoints: buildSafePathToPen(0, 15.5, targetSp),
           targetSp,
+          targetFun: null,
+          activity: null,
+          activityTimer: 0,
+          horseSlot: (idx % 3) + 1,
+          isKid,
+          balloonColor: null,
+          hasIceCream: false,
           stopsLeft: 2,
           leaving: false,
           yaw: Math.PI,
@@ -1983,22 +2195,60 @@
           hairStyle: hairStyles[idx % hairStyles.length],
           hairColor: hairColors[(idx * 2) % hairColors.length],
           skin: skins[idx % skins.length],
-          viewTimer: 4 + Math.random() * 3
+          viewTimer: 3.5 + Math.random() * 2.5
         });
         updateHUD();
       }
     }
 
-    // Move Visitors strictly on walkways (NEVER inside any pen!)
+    // Move Visitors & Kids strictly on walkways + Fun Zone activities (NEVER inside any pen!)
     for (let i = state.visitors.length - 1; i >= 0; i--) {
       const v = state.visitors[i];
+
+      // Visitor/Kid actively riding Carousel or going down the Slide!
+      if (v.activity === "carousel") {
+        v.activityTimer -= dt;
+        const ang = state.carouselAngle + (v.horseSlot * Math.PI) / 2;
+        v.x = 44 + Math.cos(ang) * 2.0;
+        v.z = -9 + Math.sin(ang) * 2.0;
+        v.y = 1.45 + Math.sin(state.time * 4 + v.horseSlot) * 0.25;
+        v.yaw = -ang;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          v.x = 41;
+          v.z = -12;
+          addPopup(v.x, 2.5, v.z, "🎠", 1);
+          v.leaving = true;
+          v.waypoints = buildExitPath(v.x, v.z);
+        }
+        continue;
+      } else if (v.activity === "slide") {
+        v.activityTimer -= dt;
+        const t = Math.min(1, 1 - v.activityTimer / 1.4);
+        v.x = 43.0 + t * 3.2;
+        v.z = -22;
+        v.y = (1 - t) * 2.7;
+        v.yaw = Math.PI / 2;
+        v.moving = false;
+        if (v.activityTimer <= 0) {
+          v.activity = null;
+          v.y = 0;
+          addPopup(v.x, 2.4, v.z, "🛝 WHEEE!", 1);
+          v.leaving = true;
+          v.waypoints = buildExitPath(v.x, v.z);
+        }
+        continue;
+      }
+
       if (v.waypoints.length > 0) {
         const wp = v.waypoints[0];
         const dx = wp.x - v.x;
         const dz = wp.z - v.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 0.35) {
-          const step = Math.min(dist, 3.5 * dt);
+          const step = Math.min(dist, (v.isKid ? 3.8 : 3.4) * dt);
           const nx = v.x + (dx / dist) * step;
           const nz = v.z + (dz / dist) * step;
           if (!isInsideAnyPen(nx, nz, 0.8)) {
@@ -2012,9 +2262,34 @@
           v.waypoints.shift();
         }
       } else if (v.leaving) {
-        // Finished their visit so a fresh visitor can arrive and buy a new ticket!
         state.visitors.splice(i, 1);
         updateHUD();
+      } else if (v.targetFun) {
+        // Visitor/Kid arrived at a Fun Zone attraction — DO IT!
+        const f = v.targetFun;
+        v.targetFun = null;
+        if (f.id === "carousel") {
+          v.activity = "carousel";
+          v.activityTimer = 5.0;
+        } else if (f.id === "slide") {
+          v.activity = "slide";
+          v.activityTimer = 1.4;
+        } else if (f.id === "balloons") {
+          const bCols = [[0.96, 0.24, 0.3], [0.22, 0.66, 0.98], [0.98, 0.84, 0.18], [0.76, 0.32, 0.96]];
+          v.balloonColor = bCols[Math.floor(Math.random() * bCols.length)];
+          addPopup(v.x, 2.6, v.z, "🎈", 1);
+          v.leaving = true;
+          v.waypoints = buildExitPath(v.x, v.z);
+        } else if (f.id === "icecream") {
+          v.hasIceCream = true;
+          addPopup(v.x, 2.5, v.z, "🍦", 1);
+          v.leaving = true;
+          v.waypoints = buildExitPath(v.x, v.z);
+        } else {
+          addPopup(f.x, 2.8, f.z, "💦", 2);
+          v.leaving = true;
+          v.waypoints = buildExitPath(v.x, v.z);
+        }
       } else {
         v.moving = false;
         if (v.targetSp) {
@@ -2025,11 +2300,18 @@
           addPopup(v.x, 2.5, v.z, "😊", 1);
           v.stopsLeft -= 1;
           const ownedPens = SPECIES.filter((s) => s.boyOwned);
-          if (v.stopsLeft > 0 && ownedPens.length > 0) {
+          if (v.stopsLeft === 1) {
+            // Send visitors & kids over to the 🎪 FUN ZONE to ride & play!
+            const funChoices = FUN_ATTRACTIONS.filter((f) => f.id !== "train");
+            const pickFun = funChoices[Math.floor(Math.random() * funChoices.length)];
+            v.targetSp = null;
+            v.targetFun = pickFun;
+            v.waypoints = buildSafePathToFun(v.x, v.z, pickFun);
+          } else if (v.stopsLeft > 0 && ownedPens.length > 0) {
             const pick = ownedPens[Math.floor(Math.random() * ownedPens.length)];
             v.targetSp = pick;
             v.waypoints = buildSafePathToPen(v.x, v.z, pick);
-            v.viewTimer = 4 + Math.random() * 3;
+            v.viewTimer = 3.5 + Math.random() * 2.5;
           } else {
             v.leaving = true;
             v.waypoints = buildExitPath(v.x, v.z);
@@ -2080,9 +2362,9 @@
     drawWorldBox(0, 0.02, -33, 6.2, 0.06, 112, pathCol);      // Center avenue
     drawWorldBox(-18.5, 0.02, -41, 4.4, 0.06, 88, pathCol);  // Left avenue
     drawWorldBox(18.5, 0.02, -41, 4.4, 0.06, 88, pathCol);   // Right avenue
-    drawWorldBox(0, 0.02, 0.5, 66, 0.06, 4.4, pathCol);      // Row 1 walkway
-    drawWorldBox(0, 0.02, -16.5, 66, 0.06, 4.4, pathCol);    // Row 2 walkway
-    drawWorldBox(0, 0.02, -33.5, 66, 0.06, 4.4, pathCol);    // Row 3 walkway
+    drawWorldBox(0, 0.02, 0.5, 76, 0.06, 4.4, pathCol);      // Row 1 walkway -> connects to Fun Zone!
+    drawWorldBox(0, 0.02, -16.5, 76, 0.06, 4.4, pathCol);    // Row 2 walkway -> connects to Fun Zone!
+    drawWorldBox(0, 0.02, -33.5, 76, 0.06, 4.4, pathCol);    // Row 3 walkway -> connects to Fun Zone!
     drawWorldBox(0, 0.02, -50.5, 66, 0.06, 4.4, pathCol);    // Row 4 walkway
     drawWorldBox(0, 0.02, -67.5, 66, 0.06, 4.4, pathCol);    // Row 5 walkway
     drawWorldBox(0, 0.02, -84.5, 66, 0.06, 4.4, pathCol);    // Back walkway
@@ -2129,6 +2411,44 @@
       octx.fillText(label, pos.x, pos.y);
     });
 
+    // Fun Zone Archway Sign + Attraction Labels!
+    const fzPos = projectToScreen(vp, 35.2, 6.2, -16.5);
+    if (fzPos) {
+      const fzLabel = "🎪 FUN ZONE →";
+      octx.font = "900 18px 'Comic Sans MS', sans-serif";
+      const tw = octx.measureText(fzLabel).width;
+      octx.fillStyle = "#fef08a";
+      octx.beginPath();
+      octx.roundRect(fzPos.x - tw / 2 - 12, fzPos.y - 16, tw + 24, 32, 16);
+      octx.fill();
+      octx.strokeStyle = "#ec4899";
+      octx.lineWidth = 3;
+      octx.stroke();
+      octx.fillStyle = "#9d174d";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(fzLabel, fzPos.x, fzPos.y);
+    }
+
+    FUN_ATTRACTIONS.forEach((f) => {
+      const pos = projectToScreen(vp, f.x, 4.0, f.z);
+      if (!pos) return;
+      const label = `${f.emoji} ${f.name}`;
+      octx.font = "900 13px 'Comic Sans MS', sans-serif";
+      const tw = octx.measureText(label).width;
+      octx.fillStyle = "rgba(255,255,255,0.9)";
+      octx.beginPath();
+      octx.roundRect(pos.x - tw / 2 - 8, pos.y - 12, tw + 16, 24, 12);
+      octx.fill();
+      octx.strokeStyle = "#a855f7";
+      octx.lineWidth = 2;
+      octx.stroke();
+      octx.fillStyle = "#581c87";
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(label, pos.x, pos.y);
+    });
+
     state.floatingPopups.forEach((fp) => {
       const pos = projectToScreen(vp, fp.x, fp.y, fp.z);
       if (!pos) return;
@@ -2158,6 +2478,6 @@
 
   updateHUD();
   renderZooBook();
-  window.__HOGLE_ZOO__ = { state, SPECIES, isInsideAnyPen, isInsidePen, getMaxVisitors, getZooAppeal };
+  window.__HOGLE_ZOO__ = { state, SPECIES, FUN_ATTRACTIONS, isInsideAnyPen, isInsidePen, getMaxVisitors, getZooAppeal, doFunAction };
   requestAnimationFrame(loop);
 })();
