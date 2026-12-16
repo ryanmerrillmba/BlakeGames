@@ -148,7 +148,7 @@ test.describe('Hogle Zoo 3D', () => {
     await page.goto('/hogle-zoo/index.html');
     await page.locator('#btn-start-game').click();
 
-    // Move to Animal Carousel in Fun Zone and ride it
+    // Move to Animal Carousel in Fun Zone, open picker, and choose Highland Cow to sit on!
     await page.evaluate(() => {
       const { state } = window.__HOGLE_ZOO__;
       state.player.x = 41;
@@ -158,7 +158,14 @@ test.describe('Hogle Zoo 3D', () => {
     });
     await expect(page.locator('#btn-fun-action')).toBeEnabled();
     await page.locator('#btn-fun-action').click();
-    expect(await page.evaluate(() => window.__HOGLE_ZOO__.state.player.activity)).toBe('carousel');
+    await expect(page.locator('#carousel-modal')).toBeVisible();
+    await expect(page.locator('.carousel-pick-btn')).toHaveCount(20);
+    await page.locator('[data-carousel-animal="highlandcow"]').click();
+    await expect(page.locator('#carousel-modal')).toBeHidden();
+    expect(await page.evaluate(() => ({
+      activity: window.__HOGLE_ZOO__.state.player.activity,
+      animal: window.__HOGLE_ZOO__.state.player.carouselAnimal,
+    }))).toEqual({ activity: 'carousel', animal: 'highlandcow' });
 
     // Cannot get off Carousel while spinning; CAN get off once it stops!
     await expect(page.locator('#btn-fun-action')).toBeDisabled();

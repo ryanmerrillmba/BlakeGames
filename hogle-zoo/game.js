@@ -36,6 +36,8 @@
   const btnStartGame = document.getElementById("btn-start-game");
   const bookModal = document.getElementById("book-modal");
   const bookGrid = document.getElementById("book-grid");
+  const carouselModal = document.getElementById("carousel-modal");
+  const carouselGrid = document.getElementById("carousel-grid");
   const toastEl = document.getElementById("toast");
   const celebrationBanner = document.getElementById("celebration-banner");
   const celebrationEmoji = document.getElementById("celebration-emoji");
@@ -622,6 +624,7 @@
       activity: null, // 'carousel' | 'slide' | 'waterslide_climb' | 'waterslide' | 'train' | 'ferris' | 'trampoline' | 'swings' | 'coaster'
       slideProgress: 0,
       waterSlideChoice: 0, // 0 = Turquoise Slide, 1 = Yellow-Orange Slide
+      carouselAnimal: "giraffe",
       balloonColor: null,
       hasIceCream: false,
       hasPopcorn: false,
@@ -1030,6 +1033,31 @@
     }
   }
 
+  function openCarouselPicker() {
+    carouselGrid.innerHTML = "";
+    SPECIES.forEach((sp) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "carousel-pick-btn";
+      btn.setAttribute("data-carousel-animal", sp.id);
+      btn.innerHTML = `<span class="pick-emoji">${sp.emoji}</span><span>${sp.name}</span>`;
+      btn.addEventListener("click", () => {
+        ensureAudio();
+        state.player.carouselAnimal = sp.id;
+        state.player.activity = "carousel";
+        state.carouselCycle = 4.2;
+        state.carouselStopped = false;
+        carouselModal.classList.add("hidden");
+        playWeddingFanfare();
+        addPopup(41, 4.8, -9, `${sp.emoji} WHEEE!`, 2);
+        showToast(`🎠 You're riding the ${sp.name} on the Carousel!!`);
+        updateActionDock();
+      });
+      carouselGrid.appendChild(btn);
+    });
+    carouselModal.classList.remove("hidden");
+  }
+
   function doFunAction(slideChoice = 0) {
     ensureAudio();
     const p = state.player;
@@ -1050,12 +1078,8 @@
     if (!f) return;
     if (f.id === "carousel") {
       if (!state.carouselStopped) { showToast("⏳ Wait for the Merry-Go-Round to stop!"); return; }
-      p.activity = "carousel";
-      state.carouselCycle = 4.2;
-      state.carouselStopped = false;
-      playWeddingFanfare();
-      addPopup(f.x, 4.5, f.z, "🎠 WHEEE!", 1);
-      showToast("🎠 You're riding the Animal Carousel!");
+      openCarouselPicker();
+      return;
     } else if (f.id === "ferris") {
       if (!state.ferrisAtBottom) { showToast("⏳ Wait for a gondola to reach the bottom!"); return; }
       p.activity = "ferris";
@@ -1958,7 +1982,7 @@
       const ba = state.carouselAngle + (b * Math.PI) / 4;
       drawWorldBox(cx + Math.cos(ba) * 3.1, 4.4, cz + Math.sin(ba) * 3.1, 0.22, 0.22, 0.22, [1.0, 0.95, 0.6]);
     }
-    const carouselAnimals = ["giraffe", "lion", "zebra", "elephant"];
+    const carouselAnimals = [state.player.carouselAnimal || "giraffe", "lion", "zebra", "elephant"];
     for (let i = 0; i < 4; i++) {
       const ang = state.carouselAngle + (i * Math.PI) / 2;
       const hx = cx + Math.cos(ang) * 2.2;
