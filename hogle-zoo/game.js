@@ -269,9 +269,9 @@
       vec3 sunDir = normalize(vec3(0.45, 0.85, 0.35));
       float diff = max(dot(normalize(vNormal), sunDir), 0.0);
       float hemi = 0.5 + 0.5 * normalize(vNormal).y;
-      vec3 lit = uColor * (0.48 + 0.24 * hemi + 0.42 * diff);
-      float dist = length(vWorldPos.xz) / 185.0;
-      float fog = clamp(dist * dist * 0.24, 0.0, 0.28);
+      vec3 lit = uColor * (0.58 + 0.24 * hemi + 0.44 * diff);
+      float dist = length(vWorldPos.xz) / 210.0;
+      float fog = clamp(dist * dist * 0.16, 0.0, 0.22);
       vec3 skyColor = vec3(0.54, 0.84, 0.99);
       gl_FragColor = vec4(mix(lit, skyColor, fog), 1.0);
     }
