@@ -3605,38 +3605,6 @@
     const aspect = glCanvas.width / Math.max(1, glCanvas.height);
     const proj = mat4Perspective((55 * Math.PI) / 180, aspect, 0.2, 220);
 
-    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
-    const prevPirateStopped = state.pirateStopped;
-    state.piratePhase = (state.piratePhase + dt) % 12.0;
-    state.pirateStopped = state.piratePhase < 3.5;
-    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
-      updateActionDock();
-    }
-
-    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
-    const prevDropBottom = state.dropAtBottom;
-    state.dropCycle = (state.dropCycle + dt) % 9.2;
-    if (state.dropCycle < 3.0) {
-      state.dropHeight = 1.1;
-      state.dropAtBottom = true;
-    } else if (state.dropCycle < 7.2) {
-      state.dropAtBottom = false;
-      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
-    } else if (state.dropCycle < 8.4) {
-      state.dropAtBottom = false;
-      state.dropHeight = 16.3;
-    } else {
-      state.dropAtBottom = false;
-      const df = (state.dropCycle - 8.4) / 0.8;
-      state.dropHeight = 16.3 - df * df * 15.2;
-    }
-    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
-      updateActionDock();
-    }
-
-    // 8. Spinning Teacups rotation
-    state.teacupAngle += dt * 1.3;
-
     const p = state.player;
     const camX = p.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
     const camY = p.y + 2.2 + Math.sin(state.camPitch) * state.camDist;
@@ -3702,27 +3670,6 @@
       octx.textAlign = "center";
       octx.textBaseline = "middle";
       octx.fillText(label, pos.x, pos.y);
-    });
-
-    // Clear floating labels above Moms who are watching their Kids play in the Fun Zone!
-    state.visitors.forEach((v) => {
-      if (!v.watchingRide) return;
-      const pos = projectToScreen(vp, v.x, 3.0, v.z);
-      if (!pos) return;
-      const mLabel = "👩‍👧 Mom Watching! 👏";
-      octx.font = "900 13px 'Comic Sans MS', sans-serif";
-      const tw = octx.measureText(mLabel).width;
-      octx.fillStyle = "rgba(255, 241, 242, 0.94)";
-      octx.beginPath();
-      octx.roundRect(pos.x - tw / 2 - 8, pos.y - 12, tw + 16, 24, 12);
-      octx.fill();
-      octx.strokeStyle = "#ec4899";
-      octx.lineWidth = 2;
-      octx.stroke();
-      octx.fillStyle = "#9d174d";
-      octx.textAlign = "center";
-      octx.textBaseline = "middle";
-      octx.fillText(mLabel, pos.x, pos.y);
     });
 
     // Fun Zone Archway Sign + Attraction Labels!
