@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Hogle Zoo 3D — Blake Games</title>
-  <link rel="stylesheet" href="style.css?v=bright3" />
+  <link rel="stylesheet" href="style.css?v=bright4" />
   <script defer src="../telemetry.js"></script>
 </head>
 <body>
@@ -150,8 +150,34 @@
         <div id="carousel-grid" class="carousel-grid"></div>
       </div>
     </div>
+
+    <!-- Playable Ring Toss Carnival Mini-Game Modal -->
+    <div id="ringtoss-modal" class="modal-overlay hidden">
+      <div class="modal-card ringtoss-card">
+        <div class="modal-header">
+          <h2>🎯 Ring Toss Carnival!</h2>
+          <button class="close-btn" data-close="ringtoss-modal" type="button">✖</button>
+        </div>
+        <div class="ringtoss-hud">
+          <span id="ringtoss-left">Rings Left: ⭕⭕⭕</span>
+          <span id="ringtoss-score">Landed: 0 / 3</span>
+        </div>
+        <canvas id="ringtoss-canvas" width="460" height="270"></canvas>
+        <div id="ringtoss-status" class="ringtoss-status">
+          Time your throw when the ring lines up with a bottle! 🎯
+        </div>
+        <div class="ringtoss-actions">
+          <button id="btn-ringtoss-throw" class="big-play-btn ringtoss-btn" type="button">
+            🎯 Toss Ring!
+          </button>
+          <button id="btn-ringtoss-again" class="action-btn btn-cyan hidden" type="button">
+            🔄 Play Again
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script src="game.js?v=bright3"></script>
+  <script src="game.js?v=bright4"></script>
 </body>
 </html>

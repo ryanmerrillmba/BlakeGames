@@ -38,6 +38,14 @@
   const bookGrid = document.getElementById("book-grid");
   const carouselModal = document.getElementById("carousel-modal");
   const carouselGrid = document.getElementById("carousel-grid");
+  const ringtossModal = document.getElementById("ringtoss-modal");
+  const ringtossCanvas = document.getElementById("ringtoss-canvas");
+  const rtCtx = ringtossCanvas ? ringtossCanvas.getContext("2d") : null;
+  const ringtossLeftEl = document.getElementById("ringtoss-left");
+  const ringtossScoreEl = document.getElementById("ringtoss-score");
+  const ringtossStatusEl = document.getElementById("ringtoss-status");
+  const btnRingtossThrow = document.getElementById("btn-ringtoss-throw");
+  const btnRingtossAgain = document.getElementById("btn-ringtoss-again");
   const toastEl = document.getElementById("toast");
   const celebrationBanner = document.getElementById("celebration-banner");
   const celebrationEmoji = document.getElementById("celebration-emoji");
@@ -1249,6 +1257,264 @@
     carouselModal.classList.remove("hidden");
   }
 
+  // ========================
+  // Playable Ring Toss Carnival Mini-Game!
+  // ========================
+  const ringToss = {
+    open: false,
+    ringsLeft: 3,
+    score: 0,
+    aimX: 230,
+    aimDir: 1,
+    aimSpeed: 245,
+    bottles: [
+      { x: 85, color: "#ef4444", rings: 0 },
+      { x: 182, color: "#eab308", rings: 0 },
+      { x: 278, color: "#22c55e", rings: 0 },
+      { x: 375, color: "#3b82f6", rings: 0 }
+    ],
+    flying: null, // { x, t, hitBottle, missDir }
+    sparkles: []
+  };
+
+  function updateRingTossHUD() {
+    if (!ringtossLeftEl) return;
+    ringtossLeftEl.textContent = `Rings Left: ${"⭕".repeat(ringToss.ringsLeft) || "None"}`;
+    ringtossScoreEl.textContent = `Landed: ${ringToss.score} / 3`;
+  }
+
+  function resetRingToss() {
+    ringToss.ringsLeft = 3;
+    ringToss.score = 0;
+    ringToss.aimX = 230;
+    ringToss.aimDir = 1;
+    ringToss.flying = null;
+    ringToss.sparkles = [];
+    ringToss.bottles.forEach((b) => { b.rings = 0; });
+    updateRingTossHUD();
+    if (ringtossStatusEl) ringtossStatusEl.textContent = "Time your throw when the ring lines up with a bottle! 🎯";
+    if (btnRingtossThrow) {
+      btnRingtossThrow.classList.remove("hidden");
+      btnRingtossThrow.disabled = false;
+    }
+    if (btnRingtossAgain) btnRingtossAgain.classList.add("hidden");
+  }
+
+  function openRingTossGame() {
+    resetRingToss();
+    ringToss.open = true;
+    if (ringtossModal) ringtossModal.classList.remove("hidden");
+  }
+
+  function throwCarnivalRing() {
+    if (!ringToss.open || ringToss.flying || ringToss.ringsLeft <= 0) return;
+    ensureAudio();
+    ringToss.ringsLeft -= 1;
+    updateRingTossHUD();
+    playTone(340, 0.12, "sine", 0.1, 0);
+    // Check if aimX aligns with one of the 4 bottle necks!
+    let hitBottle = null;
+    ringToss.bottles.forEach((b) => {
+      if (Math.abs(ringToss.aimX - b.x) <= 24) hitBottle = b;
+    });
+    ringToss.flying = {
+      x: ringToss.aimX,
+      t: 0,
+      hitBottle,
+      missDir: ringToss.aimX < 230 ? -1 : 1,
+      resolved: false
+    };
+    if (btnRingtossThrow) btnRingtossThrow.disabled = true;
+  }
+
+  function updateAndDrawRingToss(dt) {
+    if (!ringToss.open || !rtCtx) return;
+    if (ringtossModal && ringtossModal.classList.contains("hidden")) {
+      ringToss.open = false;
+      return;
+    }
+
+    // Move aiming ring left & right when not mid-throw and rings remain
+    if (!ringToss.flying && ringToss.ringsLeft > 0) {
+      ringToss.aimX += ringToss.aimDir * ringToss.aimSpeed * dt;
+      if (ringToss.aimX > 418) { ringToss.aimX = 418; ringToss.aimDir = -1; }
+      if (ringToss.aimX < 42) { ringToss.aimX = 42; ringToss.aimDir = 1; }
+    }
+
+    // Update flying ring animation
+    if (ringToss.flying) {
+      const f = ringToss.flying;
+      f.t += dt * 1.9;
+      if (f.t >= 1 && !f.resolved) {
+        f.resolved = true;
+        if (f.hitBottle) {
+          f.hitBottle.rings += 1;
+          ringToss.score += 1;
+          updateRingTossHUD();
+          playHappySound();
+          for (let s = 0; s < 12; s++) {
+            const ang = (s / 12) * Math.PI * 2;
+            ringToss.sparkles.push({
+              x: f.hitBottle.x,
+              y: 118,
+              vx: Math.cos(ang) * 90,
+              vy: Math.sin(ang) * 90 - 25,
+              life: 0.7,
+              color: s % 2 === 0 ? "#facc15" : "#ec4899"
+            });
+          }
+          if (ringtossStatusEl) ringtossStatusEl.textContent = "🎉 CLANG! RINGED IT!! Great aim!";
+        } else {
+          playTone(170, 0.16, "sawtooth", 0.08, 0);
+          if (ringtossStatusEl) ringtossStatusEl.textContent = "😅 Bounce! So close — aim right over a bottle!";
+        }
+      }
+      if (f.t >= 1.38) {
+        ringToss.flying = null;
+        if (ringToss.ringsLeft > 0) {
+          if (btnRingtossThrow) btnRingtossThrow.disabled = false;
+        } else {
+          // Game Over — award prize ONLY if they actually landed at least 1 ring!
+          if (btnRingtossThrow) btnRingtossThrow.classList.add("hidden");
+          if (btnRingtossAgain) btnRingtossAgain.classList.remove("hidden");
+          if (ringToss.score === 0) {
+            if (ringtossStatusEl) ringtossStatusEl.textContent = "😅 Aww, 0 rings landed! Tap Play Again to try again!";
+            addPopup(95, 3.8, -56, "🎯 NICE TRY!", 2);
+          } else {
+            const prizePool = ["giraffe", "highlandcow", "panda", "lion", "gorilla", "penguin"];
+            const won = prizePool[Math.floor(Math.random() * prizePool.length)];
+            state.player.stuffySpecies = won;
+            if (ringToss.score === 3) {
+              playWeddingFanfare();
+              if (ringtossStatusEl) ringtossStatusEl.textContent = `🏆 GRAND CHAMPION!! 3/3 RINGS! You won a ${won} Stuffy!`;
+              addPopup(95, 4.2, -56, "🏆 3/3 CHAMPION!!", 4);
+              showToast(`🏆 3/3 Ring Toss Champion! You won a ${won} Stuffy!`);
+            } else {
+              playBabyFanfare();
+              if (ringtossStatusEl) ringtossStatusEl.textContent = `🎉 YOU WIN!! (${ringToss.score}/3 landed) You won a ${won} Stuffy!`;
+              addPopup(95, 4.0, -56, "🎯 WINNER!! 🧸", 3);
+              showToast(`🎯 You landed ${ringToss.score}/3 rings and won a ${won} Stuffy!`);
+            }
+          }
+        }
+      }
+    }
+
+    // Update sparkles
+    for (let i = ringToss.sparkles.length - 1; i >= 0; i--) {
+      const sp = ringToss.sparkles[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 180 * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) ringToss.sparkles.splice(i, 1);
+    }
+
+    // Draw Carnival Tent Backdrop
+    const w = ringtossCanvas.width;
+    const h = ringtossCanvas.height;
+    rtCtx.clearRect(0, 0, w, h);
+    for (let sx = 0; sx < w; sx += 46) {
+      rtCtx.fillStyle = (Math.floor(sx / 46) % 2 === 0) ? "#fee2e2" : "#ffffff";
+      rtCtx.fillRect(sx, 0, 46, 175);
+    }
+    // Red carnival awning scallops
+    rtCtx.fillStyle = "#dc2626";
+    rtCtx.fillRect(0, 0, w, 24);
+    for (let sx = 18; sx < w; sx += 36) {
+      rtCtx.beginPath();
+      rtCtx.arc(sx, 24, 18, 0, Math.PI);
+      rtCtx.fill();
+    }
+    // Wooden carnival table
+    rtCtx.fillStyle = "#b45309";
+    rtCtx.fillRect(0, 168, w, 26);
+    rtCtx.fillStyle = "#92400e";
+    rtCtx.fillRect(0, 194, w, h - 194);
+
+    // Draw 4 Colorful Carnival Bottles!
+    ringToss.bottles.forEach((b) => {
+      // Bottle shadow
+      rtCtx.fillStyle = "rgba(0,0,0,0.2)";
+      rtCtx.beginPath();
+      rtCtx.ellipse(b.x, 176, 19, 6, 0, 0, Math.PI * 2);
+      rtCtx.fill();
+      // Bottle body
+      rtCtx.fillStyle = b.color;
+      rtCtx.beginPath();
+      rtCtx.roundRect(b.x - 16, 126, 32, 48, 8);
+      rtCtx.fill();
+      rtCtx.strokeStyle = "#ffffff";
+      rtCtx.lineWidth = 2.5;
+      rtCtx.stroke();
+      // Bottle neck
+      rtCtx.fillStyle = b.color;
+      rtCtx.beginPath();
+      rtCtx.roundRect(b.x - 8, 96, 16, 34, 5);
+      rtCtx.fill();
+      rtCtx.stroke();
+      // Bottle cap
+      rtCtx.fillStyle = "#fef08a";
+      rtCtx.fillRect(b.x - 9, 92, 18, 7);
+      // Stacked rings that have landed around this bottle!
+      for (let r = 0; r < b.rings; r++) {
+        rtCtx.strokeStyle = "#facc15";
+        rtCtx.lineWidth = 5;
+        rtCtx.beginPath();
+        rtCtx.ellipse(b.x, 125 - r * 7, 20, 7, 0, 0, Math.PI * 2);
+        rtCtx.stroke();
+      }
+    });
+
+    // Draw Aiming Ring (when ready to throw)
+    if (!ringToss.flying && ringToss.ringsLeft > 0) {
+      // Subtle aim guide arrow
+      rtCtx.fillStyle = "rgba(234, 88, 12, 0.35)";
+      rtCtx.fillRect(ringToss.aimX - 2, 182, 4, 42);
+      rtCtx.strokeStyle = "#f97316";
+      rtCtx.lineWidth = 7;
+      rtCtx.beginPath();
+      rtCtx.ellipse(ringToss.aimX, 232, 28, 11, 0, 0, Math.PI * 2);
+      rtCtx.stroke();
+      rtCtx.strokeStyle = "#fef08a";
+      rtCtx.lineWidth = 2.5;
+      rtCtx.stroke();
+    }
+
+    // Draw Flying Ring!
+    if (ringToss.flying) {
+      const f = ringToss.flying;
+      const t = Math.min(1, f.t);
+      const rx = f.t <= 1
+        ? f.x
+        : (f.hitBottle ? f.hitBottle.x : f.x + f.missDir * (f.t - 1) * 140);
+      const arcY = 232 - t * 114 - Math.sin(t * Math.PI) * 68;
+      const ry = f.t <= 1
+        ? arcY
+        : (f.hitBottle ? 124 : 120 + (f.t - 1) * 180);
+      const scale = 1 - t * 0.28;
+      rtCtx.strokeStyle = f.hitBottle && f.t >= 1 ? "#facc15" : "#f97316";
+      rtCtx.lineWidth = 6 * scale;
+      rtCtx.beginPath();
+      rtCtx.ellipse(rx, ry, 28 * scale, 10 * scale, 0, 0, Math.PI * 2);
+      rtCtx.stroke();
+    }
+
+    // Draw Sparkles
+    ringToss.sparkles.forEach((sp) => {
+      rtCtx.globalAlpha = Math.max(0, sp.life);
+      rtCtx.fillStyle = sp.color;
+      rtCtx.beginPath();
+      rtCtx.arc(sp.x, sp.y, 4.5, 0, Math.PI * 2);
+      rtCtx.fill();
+    });
+    rtCtx.globalAlpha = 1;
+  }
+
+  if (btnRingtossThrow) btnRingtossThrow.addEventListener("click", throwCarnivalRing);
+  if (ringtossCanvas) ringtossCanvas.addEventListener("click", throwCarnivalRing);
+  if (btnRingtossAgain) btnRingtossAgain.addEventListener("click", resetRingToss);
+
   function doFunAction(slideChoice = 0) {
     ensureAudio();
     const p = state.player;
@@ -1352,11 +1618,8 @@
       addPopup(f.x, 3.8, f.z, "🌈💦 SPLASH!!", 5);
       showToast("🌈 Splashing under the Rainbow Water Arches!");
     } else if (f.id === "carnival") {
-      playWeddingFanfare();
-      const prizePool = ["giraffe", "highlandcow", "panda", "lion", "gorilla", "penguin"];
-      p.stuffySpecies = prizePool[Math.floor(Math.random() * prizePool.length)];
-      addPopup(f.x, 4.0, f.z, "🎯 WINNER!! 🏆", 4);
-      showToast(`🎯 Ring Toss Winner! You won a ${p.stuffySpecies} prize!`);
+      openRingTossGame();
+      return;
     } else if (f.id === "pretzels") {
       p.hasPretzel = true;
       playHappySound();
@@ -1488,6 +1751,11 @@
 
   window.addEventListener("keydown", (e) => {
     state.keys[e.key.toLowerCase()] = true;
+    if (e.key === " " && ringToss.open) {
+      e.preventDefault();
+      throwCarnivalRing();
+      return;
+    }
     if (e.key === " " && state.insideSpecies && state.insideSpecies.boyOwned) {
       e.preventDefault();
       careForPen("feed");
@@ -3729,7 +3997,7 @@
           v.watchingRide = f.id;
           v.watchingTimer = 9.0;
         } else if (f.id === "carnival") {
-          addPopup(v.x, 2.8, v.z, "🎯 PRIZE!", 2);
+          addPopup(v.x, 2.8, v.z, Math.random() < 0.45 ? "🎯 RINGED IT!" : "🎯 SO CLOSE!", 2);
           sendVisitorToNextFunOrExit(v);
         } else if (f.id === "pretzels") {
           addPopup(v.x, 2.6, v.z, "🥨", 1);
@@ -3980,6 +4248,7 @@
     if (state.started) {
       update(dt);
     }
+    updateAndDrawRingToss(dt);
     render();
     requestAnimationFrame(loop);
   }
