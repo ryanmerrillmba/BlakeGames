@@ -747,6 +747,7 @@
       hasPopcorn: false,
       hasCottonCandy: false,
       hasPretzel: false,
+      hasShake: false,
       stuffySpecies: null
     },
     camYaw: 0,
@@ -1095,7 +1096,7 @@
   function canExitCurrentRide() {
     const act = state.player.activity;
     if (!act) return true;
-    if (act === "trampoline" || act === "castle" || act === "bumper" || act === "teacups") return true;
+    if (act === "trampoline" || act === "castle" || act === "bumper" || act === "teacups" || act === "splashpark") return true;
     return isRideReadyForBoarding(act);
   }
 
@@ -1103,8 +1104,8 @@
     const p = state.player;
     btnFunAction2.classList.add("hidden");
 
-    // If player is on a ride/trampoline, ONLY let them get off when it's time to get off (stopped at station/platform)!
-    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups", "rockets"].includes(p.activity)) {
+    // If player is on a ride/trampoline/splash park, ONLY let them get off when it's time to get off (stopped at station/platform)!
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups", "rockets", "splashpark"].includes(p.activity)) {
       actionDock.classList.remove("hidden");
       const titles = {
         carousel: ["🎠", "Riding the Animal Carousel!"],
@@ -1118,7 +1119,8 @@
         pirate: ["🏴‍☠️", "Swinging on the Pirate Ship!"],
         droptower: ["🗼", "Riding the Mega Drop Tower!"],
         teacups: ["☕", "Spinning in the Teacups!"],
-        rockets: ["🛸", "Flying the Space Rockets!"]
+        rockets: ["🛸", "Flying the Space Rockets!"],
+        splashpark: ["🌈", "Splashing in the Rainbow Splash Park!"]
       };
       const [em, title] = titles[p.activity];
       const canExit = canExitCurrentRide();
@@ -1184,6 +1186,17 @@
         btnFunAction2.classList.remove("hidden");
         funAction2Emoji.textContent = "🧡";
         funAction2Label.textContent = "Climb → Yellow Slide!";
+        dockSub.textContent = waitMsg;
+        return;
+      } else if (f.id === "pretzels") {
+        waitMsg = "🥨 Pick a warm golden Pretzel OR a yummy Milkshake!";
+        funActionEmoji.textContent = "🥨";
+        funActionLabel.textContent = "Get a Pretzel!";
+        btnFunAction.disabled = false;
+        btnFunAction.style.opacity = "1";
+        btnFunAction2.classList.remove("hidden");
+        funAction2Emoji.textContent = "🥤";
+        funAction2Label.textContent = "Get a Milkshake!";
         dockSub.textContent = waitMsg;
         return;
       }
@@ -1518,7 +1531,7 @@
   function doFunAction(slideChoice = 0) {
     ensureAudio();
     const p = state.player;
-    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups", "rockets"].includes(p.activity)) {
+    if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups", "rockets", "splashpark"].includes(p.activity)) {
       if (!canExitCurrentRide()) {
         showToast("🔒 Hold on! Wait until the ride stops to get off!");
         return;
@@ -1614,17 +1627,27 @@
       addPopup(f.x, 6.0, f.z, "🛸 BLAST OFF!!", 2);
       showToast("🛸 Flying high in the Space Rocket Spinner!");
     } else if (f.id === "splashpark") {
+      p.activity = "splashpark";
       playBabyFanfare();
       addPopup(f.x, 3.8, f.z, "🌈💦 SPLASH!!", 5);
-      showToast("🌈 Splashing under the Rainbow Water Arches!");
+      showToast("🌈 You're IN the Rainbow Splash Park! Splish splash!");
     } else if (f.id === "carnival") {
       openRingTossGame();
       return;
     } else if (f.id === "pretzels") {
-      p.hasPretzel = true;
-      playHappySound();
-      addPopup(p.x, 3.4, p.z, "🥨 YUMMY!", 3);
-      showToast("🥨 Warm golden Pretzel & Milkshake!");
+      if (slideChoice === 1) {
+        p.hasShake = true;
+        p.hasPretzel = false;
+        playHappySound();
+        addPopup(p.x, 3.4, p.z, "🥤 YUMMY SHAKE!", 3);
+        showToast("🥤 You got a cold Strawberry Milkshake!");
+      } else {
+        p.hasPretzel = true;
+        p.hasShake = false;
+        playHappySound();
+        addPopup(p.x, 3.4, p.z, "🥨 YUMMY PRETZEL!", 3);
+        showToast("🥨 You got a warm golden Pretzel!");
+      }
     } else if (f.id === "swings") {
       if (!state.swingsStopped) { showToast("⏳ Wait for the Flying Swings to stop!"); return; }
       p.activity = "swings";
@@ -1906,6 +1929,23 @@
     if (p.hasCottonCandy) {
       drawCyl(mat4Scale(mat4Translate(base, -0.56, 1.45 + bob, 0.28), 0.05, 0.55, 0.05), [0.98, 0.98, 0.98]);
       drawSphere(mat4Scale(mat4Translate(base, -0.56, 1.88 + bob, 0.28), 0.44, 0.52, 0.44), [1.0, 0.62, 0.84]);
+    }
+    // Held Warm 3D Golden Twisted Pretzel!
+    if (p.hasPretzel) {
+      const prm = mat4Translate(base, 0.56, 1.38 + bob, 0.34);
+      drawSphere(mat4Scale(mat4Translate(prm, -0.1, 0.06, 0), 0.24, 0.22, 0.1), [0.82, 0.52, 0.18]);
+      drawSphere(mat4Scale(mat4Translate(prm, 0.1, 0.06, 0), 0.24, 0.22, 0.1), [0.82, 0.52, 0.18]);
+      drawSphere(mat4Scale(mat4Translate(prm, 0, -0.06, 0.02), 0.22, 0.18, 0.1), [0.76, 0.46, 0.15]);
+      // Little white salt crystals!
+      drawBox(mat4Scale(mat4Translate(prm, -0.08, 0.08, 0.06), 0.05, 0.05, 0.04), [1.0, 1.0, 1.0]);
+      drawBox(mat4Scale(mat4Translate(prm, 0.09, 0.06, 0.06), 0.05, 0.05, 0.04), [1.0, 1.0, 1.0]);
+    }
+    // Held Cold 3D Strawberry Milkshake with Whipped Cream & Straw!
+    if (p.hasShake) {
+      const shm = mat4Translate(base, 0.56, 1.34 + bob, 0.34);
+      drawCyl(mat4Scale(shm, 0.28, 0.46, 0.28), [0.98, 0.56, 0.74]);
+      drawSphere(mat4Scale(mat4Translate(shm, 0, 0.26, 0), 0.3, 0.22, 0.3), [0.99, 0.99, 0.99]);
+      drawCyl(mat4Scale(mat4Translate(shm, 0.04, 0.42, 0), 0.04, 0.34, 0.04), [0.94, 0.22, 0.26]);
     }
     // Held Cute 3D Plush Stuffy!
     if (p.stuffySpecies) {
@@ -3352,7 +3392,7 @@
 
     if (moveForward !== 0 || moveRight !== 0) {
       // Can ONLY get off a ride when it is stopped at the station/loading platform!
-      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups", "rockets"].includes(p.activity)) {
+      if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups", "rockets", "splashpark"].includes(p.activity)) {
         if (canExitCurrentRide()) {
           p.activity = null;
           p.y = 0;
@@ -3473,6 +3513,18 @@
       p.yaw = -ang;
       p.pitch = 0;
       p.moving = false;
+    } else if (p.activity === "splashpark") {
+      // Splashing right INSIDE the Rainbow Splash Park pool under the water arches!
+      p.x = 95 + Math.sin(state.time * 1.9) * 2.8;
+      p.z = -38 + Math.cos(state.time * 1.6) * 2.8;
+      p.y = 0.42 + Math.abs(Math.sin(state.time * 5.8)) * 0.65;
+      p.yaw = Math.atan2(Math.cos(state.time * 1.9) * 1.9, -Math.sin(state.time * 1.6) * 1.6);
+      p.pitch = 0;
+      p.walkPhase += dt * 11;
+      p.moving = true;
+      if (Math.random() < dt * 1.8) {
+        addPopup(p.x, p.y + 1.8, p.z, "💦", 1);
+      }
     } else if (p.activity === "droptower") {
       p.x = 80;
       p.y = state.dropHeight + 0.4;
