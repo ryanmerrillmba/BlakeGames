@@ -1056,38 +1056,6 @@
   }
 
   function updateActionDock() {
-    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
-    const prevPirateStopped = state.pirateStopped;
-    state.piratePhase = (state.piratePhase + dt) % 12.0;
-    state.pirateStopped = state.piratePhase < 3.5;
-    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
-      updateActionDock();
-    }
-
-    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
-    const prevDropBottom = state.dropAtBottom;
-    state.dropCycle = (state.dropCycle + dt) % 9.2;
-    if (state.dropCycle < 3.0) {
-      state.dropHeight = 1.1;
-      state.dropAtBottom = true;
-    } else if (state.dropCycle < 7.2) {
-      state.dropAtBottom = false;
-      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
-    } else if (state.dropCycle < 8.4) {
-      state.dropAtBottom = false;
-      state.dropHeight = 16.3;
-    } else {
-      state.dropAtBottom = false;
-      const df = (state.dropCycle - 8.4) / 0.8;
-      state.dropHeight = 16.3 - df * df * 15.2;
-    }
-    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
-      updateActionDock();
-    }
-
-    // 8. Spinning Teacups rotation
-    state.teacupAngle += dt * 1.3;
-
     const p = state.player;
     btnFunAction2.classList.add("hidden");
 
@@ -1243,38 +1211,6 @@
 
   function doFunAction(slideChoice = 0) {
     ensureAudio();
-    // 6. Realistic Pirate Ship Cycle (3.5s docked for boarding/unloading, then 8.5s big swinging!)
-    const prevPirateStopped = state.pirateStopped;
-    state.piratePhase = (state.piratePhase + dt) % 12.0;
-    state.pirateStopped = state.piratePhase < 3.5;
-    if (prevPirateStopped !== state.pirateStopped && (state.nearestFun?.id === "pirate" || state.player.activity === "pirate")) {
-      updateActionDock();
-    }
-
-    // 7. Realistic Mega Drop Tower Cycle (3s bottom boarding, 4s slow climb, 1s top suspense, 0.7s FAST DROP!)
-    const prevDropBottom = state.dropAtBottom;
-    state.dropCycle = (state.dropCycle + dt) % 9.2;
-    if (state.dropCycle < 3.0) {
-      state.dropHeight = 1.1;
-      state.dropAtBottom = true;
-    } else if (state.dropCycle < 7.2) {
-      state.dropAtBottom = false;
-      state.dropHeight = 1.1 + ((state.dropCycle - 3.0) / 4.2) * 15.2;
-    } else if (state.dropCycle < 8.4) {
-      state.dropAtBottom = false;
-      state.dropHeight = 16.3;
-    } else {
-      state.dropAtBottom = false;
-      const df = (state.dropCycle - 8.4) / 0.8;
-      state.dropHeight = 16.3 - df * df * 15.2;
-    }
-    if (prevDropBottom !== state.dropAtBottom && (state.nearestFun?.id === "droptower" || state.player.activity === "droptower")) {
-      updateActionDock();
-    }
-
-    // 8. Spinning Teacups rotation
-    state.teacupAngle += dt * 1.3;
-
     const p = state.player;
     if (["carousel", "train", "ferris", "trampoline", "swings", "coaster", "castle", "bumper", "pirate", "droptower", "teacups"].includes(p.activity)) {
       if (!canExitCurrentRide()) {
