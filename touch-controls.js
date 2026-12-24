@@ -1,6 +1,7 @@
 /* Shared iPhone & Touch-Screen Controls for BlakeGames
- * Provides a responsive multi-touch virtual joystick + per-game action buttons
- * with iOS safe-area support, zero stuck-key guarantees, and toggle button.
+ * Provides an invisible touch-anywhere floating joystick + per-game action buttons
+ * with iOS safe-area support, zero stuck-key guarantees, dynamic zero-overlap placement,
+ * and toggle button.
  */
 (function () {
   'use strict';
@@ -52,6 +53,40 @@
       joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
       buttons: [
         { id: 'action', label: 'ACT', key: ' ', code: 'Space', color: '#a855f7', big: true }
+      ]
+    },
+    'hogle-zoo': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'feed', label: 'FEED', key: ' ', code: 'Space', color: '#22c55e', big: true }
+      ]
+    },
+    'vetkraft': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'action', label: 'ACT', key: 'f', code: 'KeyF', color: '#22c55e', big: true },
+        { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#3b82f6' }
+      ]
+    },
+    'im-cold': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'action', label: 'ACT', key: 'e', code: 'KeyE', color: '#22c55e', big: true },
+        { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#0ea5e9' }
+      ]
+    },
+    'bye-bye': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#3b82f6', big: true },
+        { id: 'action', label: 'ACT', key: 'e', code: 'KeyE', color: '#f59e0b' },
+        { id: 'clamber', label: 'CLMB', key: 'c', code: 'KeyC', color: '#22c55e' }
+      ]
+    },
+    'world-animal-farm': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'farm', label: 'FARM', key: ' ', code: 'Space', color: '#22c55e', big: true }
       ]
     },
     'default': {
@@ -108,7 +143,7 @@
     entry.count = Math.max(0, entry.count - 1);
     if (entry.count === 0) {
       delete activeKeys[code];
-      dispatchKey('keyup', key, code);
+      dispatchKey('keyup', entry.key, entry.code);
     }
   }
 
@@ -149,22 +184,24 @@
     style.textContent = [
       'html, body { -webkit-touch-callout: none; overscroll-behavior: none; }',
       'canvas { touch-action: none; }',
+      'html.blake-touch-active #dpad, html.blake-touch-active #walk-pad { display: none !important; }',
       '#blake-touch-toggle {',
       '  position: fixed;',
-      '  top: max(10px, env(safe-area-inset-top));',
-      '  right: max(10px, env(safe-area-inset-right));',
+      '  top: max(8px, env(safe-area-inset-top));',
+      '  right: max(8px, env(safe-area-inset-right));',
       '  z-index: 2147483645;',
-      '  padding: 6px 11px;',
+      '  padding: 5px 10px;',
       '  border-radius: 999px;',
       '  border: 1.5px solid rgba(255,255,255,0.45);',
-      '  background: rgba(15,23,42,0.78);',
+      '  background: rgba(15,23,42,0.82);',
       '  color: #f8fafc;',
-      '  font: 700 12px/1 system-ui, -apple-system, sans-serif;',
+      '  font: 700 11px/1 system-ui, -apple-system, sans-serif;',
       '  letter-spacing: 0.03em;',
       '  cursor: pointer;',
       '  touch-action: manipulation;',
       '  -webkit-user-select: none; user-select: none;',
       '  backdrop-filter: blur(6px);',
+      '  white-space: nowrap;',
       '}',
       '#blake-touch-controls {',
       '  position: fixed;',
@@ -178,34 +215,38 @@
       '#blake-touch-controls.is-visible { display: block; }',
       '.btc-btn-cluster {',
       '  position: absolute;',
-      '  right: max(16px, env(safe-area-inset-right));',
-      '  bottom: max(18px, env(safe-area-inset-bottom));',
+      '  right: max(14px, env(safe-area-inset-right));',
+      '  bottom: max(14px, env(safe-area-inset-bottom));',
       '  display: grid;',
       '  grid-template-columns: repeat(2, auto);',
-      '  gap: 10px;',
+      '  gap: 8px;',
       '  align-items: end;',
       '  justify-items: end;',
       '  pointer-events: none;',
       '}',
+      '.btc-btn-cluster.is-single { grid-template-columns: auto; }',
+      '.btc-btn-cluster.is-row { display: flex; flex-direction: row; align-items: center; }',
       '.btc-btn {',
-      '  width: 62px; height: 62px;',
+      '  width: 58px; height: 58px;',
       '  border-radius: 50%;',
       '  border: 2.5px solid rgba(255,255,255,0.75);',
       '  color: #ffffff;',
-      '  font: 800 13px/1 system-ui, -apple-system, sans-serif;',
+      '  font: 800 12px/1 system-ui, -apple-system, sans-serif;',
       '  letter-spacing: 0.04em;',
       '  display: flex; align-items: center; justify-content: center;',
       '  box-shadow: 0 6px 18px rgba(0,0,0,0.4);',
       '  pointer-events: auto;',
       '  touch-action: none;',
       '  opacity: 0.88;',
+      '  padding: 0;',
       '  transition: transform 60ms ease, opacity 60ms ease;',
       '}',
-      '.btc-btn.is-big { width: 76px; height: 76px; font-size: 14px; }',
+      '.btc-btn.is-big { width: 68px; height: 68px; font-size: 13px; }',
       '.btc-btn.is-pressed { transform: scale(0.90); opacity: 1; }',
-      '@media (max-width: 480px) {',
-      '  .btc-btn { width: 56px; height: 56px; font-size: 12px; }',
-      '  .btc-btn.is-big { width: 68px; height: 68px; font-size: 13px; }',
+      '@media (max-width: 480px), (max-height: 440px) {',
+      '  .btc-btn { width: 50px; height: 50px; font-size: 11px; }',
+      '  .btc-btn.is-big { width: 58px; height: 58px; font-size: 12px; }',
+      '  .btc-btn-cluster { gap: 6px; }',
       '}'
     ].join('\n');
     document.head.appendChild(style);
@@ -220,11 +261,10 @@
     root.setAttribute('data-game', gameId);
     root.setAttribute('aria-label', 'Touch Controls');
 
-    // Invisible "Touch Anywhere" Floating Joystick (NO visible joystick circle!)
-    // Touching anywhere on the screen that is NOT a button/control sets that exact spot as the joystick center.
+    // Invisible "Touch Anywhere" Floating Joystick (NO visible joystick circle, never locked in one spot!)
     function isInteractiveTarget(target) {
       if (!target || !target.closest) return false;
-      return Boolean(target.closest('button, a, input, select, textarea, label, [role="button"], .btc-btn, #blake-touch-toggle'));
+      return Boolean(target.closest('button, a, input, select, textarea, label, [role="button"], .btc-btn, #blake-touch-toggle, .slot'));
     }
 
     function setJoyDir(dir, on) {
@@ -284,7 +324,7 @@
 
     // Right action buttons
     var cluster = document.createElement('div');
-    cluster.className = 'btc-btn-cluster';
+    cluster.className = 'btc-btn-cluster' + (cfg.buttons.length === 1 ? ' is-single' : '');
     cfg.buttons.forEach(function (bcfg) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -346,18 +386,27 @@
       return !(a.right + p <= b.left || a.left - p >= b.right || a.bottom + p <= b.top || a.top - p >= b.bottom);
     }
 
+    function isActuallyVisible(el) {
+      var cur = el;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        var st = window.getComputedStyle(cur);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) return false;
+        cur = cur.parentElement;
+      }
+      var r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return false;
+      if (r.right <= 0 || r.bottom <= 0 || r.left >= window.innerWidth || r.top >= window.innerHeight) return false;
+      return true;
+    }
+
     function getVisibleGameButtonRects() {
-      var list = document.querySelectorAll('button, a.back-btn, [role="button"]');
+      var list = document.querySelectorAll('button, a[href], select, input:not([type="hidden"]), [role="button"], .slot');
       var rects = [];
       for (var i = 0; i < list.length; i++) {
         var el = list[i];
         if (el === toggleBtn || el.closest('#blake-touch-controls')) continue;
-        var st = window.getComputedStyle(el);
-        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.05) continue;
-        var r = el.getBoundingClientRect();
-        if (r.width < 4 || r.height < 4) continue;
-        if (r.right <= 0 || r.bottom <= 0 || r.left >= window.innerWidth || r.top >= window.innerHeight) continue;
-        rects.push(r);
+        if (!isActuallyVisible(el)) continue;
+        rects.push(el.getBoundingClientRect());
       }
       return rects;
     }
@@ -370,50 +419,73 @@
       el.style.transform = cand.transform !== undefined ? cand.transform : 'none';
     }
 
+    function inViewport(r) {
+      return r.top >= 0 && r.left >= 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1;
+    }
+
+    function hitsAny(r, obstacles, pad) {
+      if (!inViewport(r)) return true;
+      for (var i = 0; i < obstacles.length; i++) {
+        if (rectsOverlap(r, obstacles[i], pad)) return true;
+      }
+      return false;
+    }
+
     function avoidGameButtonOverlaps() {
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
       var gameRects = getVisibleGameButtonRects();
-      if (!gameRects.length) return;
+
+      // Compact single-row layout on short landscape screens when multiple buttons exist
+      cluster.classList.toggle('is-row', vh <= 430 && cfg.buttons.length >= 2 && cfg.buttons.length <= 3);
 
       // 1. Place toggleBtn in a slot that never overlaps any game button
       var toggleCandidates = [
-        { top: 'max(10px, env(safe-area-inset-top))', right: 'max(10px, env(safe-area-inset-right))' },
-        { bottom: 'max(12px, env(safe-area-inset-bottom))', left: 'max(12px, env(safe-area-inset-left))' },
-        { top: 'max(10px, env(safe-area-inset-top))', left: '50%', transform: 'translateX(-50%)' },
-        { bottom: 'max(12px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)' },
-        { top: '76px', right: 'max(10px, env(safe-area-inset-right))' }
+        { top: 'max(8px, env(safe-area-inset-top))', right: 'max(8px, env(safe-area-inset-right))' },
+        { top: 'max(8px, env(safe-area-inset-top))', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: 'max(10px, env(safe-area-inset-bottom))', left: 'max(10px, env(safe-area-inset-left))' },
+        { top: 'max(8px, env(safe-area-inset-top))', left: 'max(8px, env(safe-area-inset-left))' },
+        { bottom: 'max(10px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)' },
+        { top: '54px', right: 'max(8px, env(safe-area-inset-right))' },
+        { top: '54px', left: 'max(8px, env(safe-area-inset-left))' },
+        { bottom: '68px', left: 'max(10px, env(safe-area-inset-left))' },
+        { bottom: '10px', right: 'max(8px, env(safe-area-inset-right))' }
       ];
+      // Add fine vertical scan along left and right edges as fallback
+      for (var ty = 12; ty <= vh - 40; ty += 36) {
+        toggleCandidates.push({ top: ty + 'px', left: '8px' });
+        toggleCandidates.push({ top: ty + 'px', right: '8px' });
+      }
+      var placedToggle = false;
       for (var t = 0; t < toggleCandidates.length; t++) {
         applyStyleCandidate(toggleBtn, toggleCandidates[t]);
-        var tr = toggleBtn.getBoundingClientRect();
-        var hit = false;
-        for (var g = 0; g < gameRects.length; g++) {
-          if (rectsOverlap(tr, gameRects[g], 4)) { hit = true; break; }
+        if (!hitsAny(toggleBtn.getBoundingClientRect(), gameRects, 3)) {
+          placedToggle = true;
+          break;
         }
-        if (!hit) break;
+      }
+      if (!placedToggle) {
+        applyStyleCandidate(toggleBtn, toggleCandidates[0]);
       }
 
       if (!visible) return;
 
       // 2. Place action button cluster in a slot that never overlaps any game button or toggleBtn
       var obstacles = gameRects.concat([toggleBtn.getBoundingClientRect()]);
-      var defaultCluster = { right: 'max(16px, env(safe-area-inset-right))', bottom: 'max(18px, env(safe-area-inset-bottom))' };
+      var defaultCluster = { right: 'max(14px, env(safe-area-inset-right))', bottom: 'max(14px, env(safe-area-inset-bottom))' };
       applyStyleCandidate(cluster, defaultCluster);
 
-      function clusterHitsObstacle() {
+      function clusterHitsObstacle(pad) {
         var btns = cluster.querySelectorAll('.btc-btn');
         for (var i = 0; i < btns.length; i++) {
           var br = btns[i].getBoundingClientRect();
-          if (br.top < 0 || br.left < 0 || br.right > window.innerWidth || br.bottom > window.innerHeight) return true;
-          for (var j = 0; j < obstacles.length; j++) {
-            if (rectsOverlap(br, obstacles[j], 4)) return true;
-          }
+          if (hitsAny(br, obstacles, pad)) return true;
         }
         return false;
       }
 
-      if (clusterHitsObstacle()) {
-        // Compute highest overlapping obstacle top so we can try directly above it
-        var minObsTop = window.innerHeight;
+      if (clusterHitsObstacle(3)) {
+        var minObsTop = vh;
         var btnsNow = cluster.querySelectorAll('.btc-btn');
         for (var bi = 0; bi < btnsNow.length; bi++) {
           var brNow = btnsNow[bi].getBoundingClientRect();
@@ -423,23 +495,61 @@
             }
           }
         }
-        var liftBottom = Math.max(18, Math.ceil(window.innerHeight - minObsTop + 14));
+        var liftBottom = Math.max(14, Math.ceil(vh - minObsTop + 10));
         var clusterCandidates = [
-          { right: 'max(16px, env(safe-area-inset-right))', bottom: liftBottom + 'px' },
-          { right: 'max(16px, env(safe-area-inset-right))', top: '50%', transform: 'translateY(-50%)' },
-          { left: 'max(16px, env(safe-area-inset-left))', bottom: 'max(18px, env(safe-area-inset-bottom))' },
-          { right: 'max(16px, env(safe-area-inset-right))', bottom: '120px' },
-          { right: 'max(16px, env(safe-area-inset-right))', top: '84px' }
+          { right: 'max(14px, env(safe-area-inset-right))', bottom: liftBottom + 'px' },
+          { right: 'max(14px, env(safe-area-inset-right))', top: '50%', transform: 'translateY(-50%)' },
+          { left: 'max(14px, env(safe-area-inset-left))', bottom: 'max(14px, env(safe-area-inset-bottom))' },
+          { left: 'max(14px, env(safe-area-inset-left))', bottom: liftBottom + 'px' },
+          { left: 'max(14px, env(safe-area-inset-left))', top: '50%', transform: 'translateY(-50%)' },
+          { right: 'max(14px, env(safe-area-inset-right))', bottom: '120px' },
+          { right: 'max(14px, env(safe-area-inset-right))', top: '76px' },
+          { left: 'max(14px, env(safe-area-inset-left))', top: '76px' }
         ];
+        // Grid scan fallback along edges and lower/middle bands
+        for (var cy = vh - 76; cy >= 8; cy -= 32) {
+          clusterCandidates.push({ top: cy + 'px', right: '10px' });
+          clusterCandidates.push({ top: cy + 'px', left: '10px' });
+        }
+        for (var cx = vw - 80; cx >= 10; cx -= 44) {
+          clusterCandidates.push({ left: cx + 'px', bottom: '10px' });
+          clusterCandidates.push({ left: cx + 'px', top: '44px' });
+        }
+
+        var placed = false;
         for (var c = 0; c < clusterCandidates.length; c++) {
           applyStyleCandidate(cluster, clusterCandidates[c]);
-          if (!clusterHitsObstacle()) break;
+          if (!clusterHitsObstacle(2)) {
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          // Try switching to row layout and scanning again
+          cluster.classList.add('is-row');
+          for (var c2 = 0; c2 < clusterCandidates.length; c2++) {
+            applyStyleCandidate(cluster, clusterCandidates[c2]);
+            if (!clusterHitsObstacle(1)) {
+              placed = true;
+              break;
+            }
+          }
         }
       }
     }
 
+    var repositionTimer = null;
+    function scheduleReposition() {
+      if (repositionTimer) return;
+      repositionTimer = setTimeout(function () {
+        repositionTimer = null;
+        avoidGameButtonOverlaps();
+      }, 60);
+    }
+
     function applyVisibility() {
       root.classList.toggle('is-visible', visible);
+      document.documentElement.classList.toggle('blake-touch-active', visible);
       toggleBtn.textContent = visible ? '🎮 Touch: ON' : '🎮 Touch: OFF';
       if (!visible) releaseAllKeys();
       avoidGameButtonOverlaps();
@@ -455,9 +565,21 @@
     document.body.appendChild(toggleBtn);
     applyVisibility();
     window.addEventListener('resize', avoidGameButtonOverlaps);
+    window.addEventListener('orientationchange', scheduleReposition);
     window.addEventListener('load', avoidGameButtonOverlaps);
-    setTimeout(avoidGameButtonOverlaps, 150);
-    setTimeout(avoidGameButtonOverlaps, 600);
+    document.addEventListener('click', scheduleReposition, true);
+    setTimeout(avoidGameButtonOverlaps, 120);
+    setTimeout(avoidGameButtonOverlaps, 450);
+
+    if (typeof MutationObserver !== 'undefined') {
+      var observer = new MutationObserver(scheduleReposition);
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class', 'hidden']
+      });
+    }
 
     window.addEventListener('blur', releaseAllKeys);
     document.addEventListener('visibilitychange', function () {
@@ -469,6 +591,7 @@
       gameId: gameId,
       isVisible: function () { return visible; },
       setVisible: function (v) { visible = !!v; applyVisibility(); },
+      reposition: avoidGameButtonOverlaps,
       getActiveKeys: function () { return Object.keys(activeKeys); },
       getJoyOrigin: function () { return joyPointerId !== null ? { x: joyOriginX, y: joyOriginY } : null; },
       releaseAll: releaseAllKeys

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" data-game="hogle-zoo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Hogle Zoo 3D — Blake Games</title>
+  <link rel="stylesheet" href="style.css?v=bright5" />
+  <script defer src="../telemetry.js"></script>
+</head>
+<body>
+  <div id="game-root">
+    <!-- 3D WebGL Canvas -->
+    <canvas id="zoo-canvas"></canvas>
+    <!-- 2D Overlay Canvas for floating 3D-tracked hearts, rings, names, coins -->
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header id="top-hud">
+      <div class="hud-left">
+        <div class="brand-badge">
+          <span class="brand-emoji">🦒</span>
+          <span class="brand-title">Hogle Zoo 3D</span>
+        </div>
+        <div class="stat-pill coins-pill" title="Zoo Coins">
+          <span class="stat-icon">🪙</span>
+          <span id="coin-count">50</span>
+        </div>
+        <div class="stat-pill animals-pill" title="Animals in Your Zoo">
+          <span class="stat-icon">🐾</span>
+          <span id="animal-count">0</span>
+        </div>
+        <div class="stat-pill visitors-pill" title="Zoo Visitors">
+          <span class="stat-icon">🎟️</span>
+          <span id="visitor-count">0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-book" class="hud-btn btn-yellow pulse-glow" type="button">
+          <span>📖</span>
+          <span class="btn-label">Zoo Book</span>
+        </button>
+        <button id="btn-sound" class="hud-btn btn-blue" type="button" aria-label="Toggle Sound">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Helper Mission Banner -->
+    <div id="mission-banner">
+      <span id="mission-emoji">🚪</span>
+      <span id="mission-text">Walk through the BIG Hogle Zoo Entrance!</span>
+    </div>
+
+    <!-- Bottom Action Dock (appears when near a pen) -->
+    <div id="action-dock" class="hidden">
+      <div class="dock-header">
+        <span id="dock-emoji" class="dock-emoji">🦒</span>
+        <div class="dock-info">
+          <div id="dock-title" class="dock-name">Giraffe Pen</div>
+          <div id="dock-sub" class="dock-sub">Empty Pen — Open Zoo Book to buy a Giraffe!</div>
+        </div>
+      </div>
+      <div class="dock-buttons" id="dock-buttons">
+        <button id="btn-feed" class="action-btn btn-green" type="button">
+          <span id="feed-emoji">🌿</span>
+          <span>Feed</span>
+        </button>
+        <button id="btn-pet" class="action-btn btn-pink" type="button">
+          <span>💖</span>
+          <span>Give Love</span>
+        </button>
+        <button id="btn-fun-action" class="action-btn btn-yellow hidden" type="button">
+          <span id="fun-action-emoji">🎠</span>
+          <span id="fun-action-label">Play!</span>
+        </button>
+        <button id="btn-fun-action-2" class="action-btn btn-cyan hidden" type="button">
+          <span id="fun-action-2-emoji">🧡</span>
+          <span id="fun-action-2-label">Yellow Slide!</span>
+        </button>
+        <button id="btn-open-book-from-pen" class="action-btn btn-yellow" type="button">
+          <span>📖</span>
+          <span>Zoo Book</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Kid-friendly On-Screen Walk Pad (bottom-left) -->
+    <div id="dpad" aria-label="Walk Controls">
+      <button class="dpad-btn dpad-up" data-dir="up" type="button">⬆️</button>
+      <div class="dpad-row">
+        <button class="dpad-btn dpad-left" data-dir="left" type="button">⬅️</button>
+        <button class="dpad-btn dpad-down" data-dir="down" type="button">⬇️</button>
+        <button class="dpad-btn dpad-right" data-dir="right" type="button">➡️</button>
+      </div>
+    </div>
+
+    <div id="controls-hint">
+      Arrow Keys / WASD or Arrows to walk • Drag sky to look around!
+    </div>
+
+    <!-- Big Celebration Banner (Marriage / Baby Born!) -->
+    <div id="celebration-banner" class="hidden">
+      <div id="celebration-emoji" class="celebration-emoji">💍🦒💖🦒💍</div>
+      <div id="celebration-text" class="celebration-text">Your Giraffes Got Married!!</div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden"></div>
+
+    <!-- Welcome Overlay -->
+    <div id="welcome-overlay" class="modal-overlay">
+      <div class="modal-card welcome-card">
+        <div class="welcome-animals">🦒 🦁 🐘 🐧</div>
+        <h1>Hogle Zoo 3D!</h1>
+        <p class="welcome-sub">
+          Walk through the <strong>BIG Zoo Entrance</strong>, open your <strong>Zoo Book</strong> to buy your first <strong>Giraffe</strong>, and help a Boy &amp; Girl marry and have cute <strong>Babies</strong>!
+        </p>
+        <div class="arcade-tag">🎮 Ready for Blake's Arcade</div>
+        <button id="btn-start-game" class="big-play-btn" type="button">
+          ▶️ Play Hogle Zoo!
+        </button>
+      </div>
+    </div>
+
+    <!-- Zoo Book Modal -->
+    <div id="book-modal" class="modal-overlay hidden">
+      <div class="modal-card wide-card">
+        <div class="modal-header">
+          <h2>📖 Zoo Book — Buy Animals!</h2>
+          <button class="close-btn" data-close="book-modal" type="button">✖</button>
+        </div>
+        <p class="modal-desc">
+          You can get up to <strong>2</strong> of each animal (a <strong>Boy 💙</strong> first, then a <strong>Girl 💖</strong>). When both are in the pen, they <strong>marry 💍</strong> and have <strong>babies 🍼</strong>!
+        </p>
+        <div id="book-grid" class="book-grid"></div>
+      </div>
+    </div>
+
+    <!-- Carousel Animal Picker Modal -->
+    <div id="carousel-modal" class="modal-overlay hidden">
+      <div class="modal-card wide-card">
+        <div class="modal-header">
+          <h2>🎠 Pick Your Carousel Animal!</h2>
+          <button class="close-btn" data-close="carousel-modal" type="button">✖</button>
+        </div>
+        <p class="modal-desc">
+          Tap <strong>ANY animal</strong> you want to sit on for your Merry-Go-Round ride!
+        </p>
+        <div id="carousel-grid" class="carousel-grid"></div>
+      </div>
+    </div>
+
+    <!-- Playable Ring Toss Carnival Mini-Game Modal -->
+    <div id="ringtoss-modal" class="modal-overlay hidden">
+      <div class="modal-card ringtoss-card">
+        <div class="modal-header">
+          <h2>🎯 Ring Toss Carnival!</h2>
+          <button class="close-btn" data-close="ringtoss-modal" type="button">✖</button>
+        </div>
+        <div class="ringtoss-hud">
+          <span id="ringtoss-left">Rings Left: ⭕⭕⭕</span>
+          <span id="ringtoss-score">Landed: 0 / 3</span>
+        </div>
+        <canvas id="ringtoss-canvas" width="460" height="270"></canvas>
+        <div id="ringtoss-status" class="ringtoss-status">
+          Time your throw when the ring lines up with a bottle! 🎯
+        </div>
+        <div class="ringtoss-actions">
+          <button id="btn-ringtoss-throw" class="big-play-btn ringtoss-btn" type="button">
+            🎯 Toss Ring!
+          </button>
+          <button id="btn-ringtoss-again" class="action-btn btn-cyan hidden" type="button">
+            🔄 Play Again
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js?v=bright5"></script>
+  <script src="../touch-controls.js" data-touch-game="hogle-zoo"></script>
+</body>
+</html>

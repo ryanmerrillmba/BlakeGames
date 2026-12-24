@@ -1,0 +1,203 @@
+const { test, expect } = require('@playwright/test');
+const { captureBrowserErrors } = require('./browser-error-capture');
+
+async function blockThirdParties(page) {
+  await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) =>
+    route.fulfill({ status: 204, body: '' })
+  );
+}
+
+test.describe('New Aquarium', () => {
+  test('homepage card, cover image, and 3D Godot canvas load cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/');
+
+    const card = page.locator('.game-card.new-aquarium');
+    await expect(card).toBeVisible();
+    await expect(card.locator('h3')).toHaveText('New Aquarium');
+    const cover = card.locator('img.aquarium-cover');
+    await expect(cover).toBeVisible();
+    expect(await cover.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(card.locator('a.play-button')).toHaveAttribute('href', 'new-aquarium/index.html');
+
+    await page.goto('/new-aquarium/index.html');
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(400);
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.width).toBeGreaterThanOrEqual(1200);
+    expect(box.height).toBeGreaterThanOrEqual(750);
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('VetKraft', () => {
+  test('splash screen starts 3D world, HUD initializes, book modal and controls work without errors', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/vetkraft/index.html');
+
+    await expect(page.locator('#splash-overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+
+    const canvas = page.locator('canvas').first();
+    await expect(canvas).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#level-display')).toHaveText('1');
+    await expect(page.locator('#money-count')).toHaveText('0');
+    await expect(page.locator('#wood-count')).toHaveText('0');
+
+    // Open & navigate Animals / Enemies / Bosses book modal
+    await page.locator('#btn-book').click();
+    await expect(page.locator('#book-modal')).toBeVisible();
+    const tabs = page.locator('.book-tab');
+    const tabCount = await tabs.count();
+    expect(tabCount).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < tabCount; i++) {
+      await tabs.nth(i).click();
+    }
+    await page.locator('#book-close').click();
+    await expect(page.locator('#book-modal')).toBeHidden();
+
+    // Move & jump with keyboard
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('KeyF');
+    await page.waitForTimeout(200);
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe("I'm Cold", () => {
+  test('start screen launches 3D winter world, hotbar, jump, and movement work without errors', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/im-cold/index.html');
+
+    await expect(page.locator('#start-screen')).toBeVisible();
+    await page.locator('#play-btn').click();
+    await expect(page.locator('#start-screen')).toBeHidden();
+
+    await expect(page.locator('#game-canvas')).toBeVisible();
+    await expect(page.locator('#goal-title')).toContainText('Catch 3 fish');
+    await expect(page.locator('#hotbar .slot')).toHaveCount(5);
+
+    // Switch hotbar slots via keyboard and click
+    await page.keyboard.press('Digit2');
+    await expect(page.locator('#hotbar .slot[data-slot="2"]')).toHaveClass(/active/);
+    await page.locator('#hotbar .slot[data-slot="1"]').click();
+    await expect(page.locator('#hotbar .slot[data-slot="1"]')).toHaveClass(/active/);
+
+    // Move & jump
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyW');
+    await page.locator('#jump-btn').click();
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(200);
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('Bye Bye 3D', () => {
+  test('splash screen, 3D gallery, 10 audio assets, music toggle, and controls work cleanly', async ({ page, request }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/bye-bye/index.html');
+
+    await expect(page.locator('#splash-overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+
+    await expect(page.locator('#canvasWrap canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#sceneBadge')).toContainText('Bye Bye 3D');
+    await expect(page.locator('#hpVal')).toHaveText('100 / 100');
+
+    // Verify all 10 level music tracks exist and return HTTP 200
+    const audioSrcs = await page.locator('audio[id^="level"]').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('src'))
+    );
+    expect(audioSrcs).toHaveLength(10);
+    for (const src of audioSrcs) {
+      const resp = await request.head(`/bye-bye/${src}`);
+      expect(resp.ok(), `Missing audio track /bye-bye/${src} (HTTP ${resp.status()})`).toBe(true);
+    }
+
+    // Music toggle & gallery reset work cleanly
+    await page.locator('#musicToggleBtn').click();
+    await expect(page.locator('#musicToggleBtn')).toContainText('OFF');
+    await page.locator('#musicToggleBtn').click();
+    await expect(page.locator('#musicToggleBtn')).toContainText('ON');
+
+    // Movement, jump, action & gallery reset
+    await page.keyboard.down('w');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('w');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('e');
+    await page.locator('#resetBtn').click();
+    await page.waitForTimeout(200);
+
+    // Single-track BGM invariant
+    const playingCount = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('audio')).filter((a) => !a.paused && !a.ended && a.volume > 0).length
+    );
+    expect(playingCount).toBeLessThanOrEqual(1);
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('World Animal Farm 3D', () => {
+  test('splash screen, 3D farm, planting wheat, modals, and camera controls work without errors', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/world-animal-farm/index.html');
+
+    await expect(page.locator('#splash-overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#money-count')).toContainText('$');
+
+    // Open & close Food Machine, Sell Stand, and World Animals modals
+    await page.locator('#open-machine-btn').click();
+    await expect(page.locator('#machine-modal')).toBeVisible();
+    expect(await page.locator('#machine-list .item-card').count()).toBeGreaterThan(0);
+    await page.locator('#machine-modal .close-btn').click();
+    await expect(page.locator('#machine-modal')).toBeHidden();
+
+    await page.locator('#open-sell-btn').click();
+    await expect(page.locator('#sell-modal')).toBeVisible();
+    await page.locator('#sell-modal .close-btn').click();
+    await expect(page.locator('#sell-modal')).toBeHidden();
+
+    await page.locator('#open-animals-btn').click();
+    await expect(page.locator('#animals-modal')).toBeVisible();
+    expect(await page.locator('#animals-list .item-card').count()).toBeGreaterThanOrEqual(20);
+    await page.locator('#animals-modal .close-btn').click();
+    await expect(page.locator('#animals-modal')).toBeHidden();
+
+    // Plant wheat via Space key & test camera + sound controls
+    await page.keyboard.press('Space');
+    await page.locator('#cam-left').click();
+    await page.locator('#cam-right').click();
+    await page.locator('#cam-zoom-in').click();
+    await page.locator('#cam-zoom-out').click();
+    await page.locator('#sound-btn').click();
+    await page.keyboard.down('w');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('w');
+
+    expect([...errors]).toEqual([]);
+  });
+});

@@ -40,10 +40,49 @@ const localInteractions = {
     await expect(page.locator('#start-overlay')).toBeHidden();
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
   },
+  '/hogle-zoo/index.html': async (page) => {
+    await expect(page.locator('#btn-start-game')).toBeVisible();
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#welcome-overlay')).toBeHidden();
+    await expect(page.locator('#zoo-canvas')).toBeVisible();
+    await page.locator('#btn-book').click();
+    await expect(page.locator('#book-modal')).toBeVisible();
+  },
+  '/new-aquarium/index.html': async (page) => {
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
+  },
+  '/vetkraft/index.html': async (page) => {
+    await expect(page.locator('#btn-start-game')).toBeVisible();
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
+    await page.locator('#btn-book').click();
+    await expect(page.locator('#book-modal')).toBeVisible();
+  },
+  '/im-cold/index.html': async (page) => {
+    await expect(page.locator('#play-btn')).toBeVisible();
+    await page.locator('#play-btn').click();
+    await expect(page.locator('#start-screen')).toBeHidden();
+    await expect(page.locator('#game-canvas')).toBeVisible();
+  },
+  '/bye-bye/index.html': async (page) => {
+    await expect(page.locator('#btn-start-game')).toBeVisible();
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+    await expect(page.locator('#canvasWrap canvas').first()).toBeVisible({ timeout: 20_000 });
+  },
+  '/world-animal-farm/index.html': async (page) => {
+    await expect(page.locator('#btn-start-game')).toBeVisible();
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await page.locator('#open-animals-btn').click();
+    await expect(page.locator('#animals-modal')).toBeVisible();
+  },
 };
 
 test('every homepage Play link is publicly reachable and each local game starts without browser errors', async ({ page, request }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const failures = [];
   const homepageErrors = captureBrowserErrors(page);
   const homepageResponse = await page.goto('/');
