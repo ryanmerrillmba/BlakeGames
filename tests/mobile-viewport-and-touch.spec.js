@@ -78,15 +78,6 @@ const ALL_LOCAL_GAMES = [
     },
   },
   {
-    id: 'new-aquarium',
-    path: '/new-aquarium/index.html',
-    hasTouchControls: false,
-    surfaceSelector: '#canvas',
-    enterGameplay: async (page) => {
-      await expect(page.locator('#canvas')).toBeVisible({ timeout: 20_000 });
-    },
-  },
-  {
     id: 'vetkraft',
     path: '/vetkraft/index.html',
     hasTouchControls: true,

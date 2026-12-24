@@ -8,7 +8,6 @@ const localGames = [
   ['/build-to-survive-apocalypse/', 'Build to Survive'],
   ['/the-game/', 'The Game'],
   ['/hogle-zoo/', 'Hogle Zoo'],
-  ['/new-aquarium/', 'New Aquarium'],
   ['/vetkraft/', 'VetKraft'],
   ['/im-cold/', "I'm Cold"],
   ['/bye-bye/', 'Bye Bye 3D'],
@@ -53,7 +52,7 @@ test('landing page exposes all thirteen real playable games and required homepag
   await expect(page.locator('a[href="the-game/index.html"]')).toBeVisible();
   await expect(page.locator('a[href="https://ryanmerrillmba.github.io/BlakeGames/survive-disasters/"]')).toBeVisible();
   await expect(page.locator('a[href="hogle-zoo/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="new-aquarium/index.html"]')).toBeVisible();
+  await expect(page.locator('a[href="https://ryanmerrillmba.github.io/BlakeGames/new-aquarium/"]')).toBeVisible();
   await expect(page.locator('a[href="vetkraft/index.html"]')).toBeVisible();
   await expect(page.locator('a[href="im-cold/index.html"]')).toBeVisible();
   await expect(page.locator('a[href="bye-bye/index.html"]')).toBeVisible();

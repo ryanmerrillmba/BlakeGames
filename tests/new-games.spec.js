@@ -8,7 +8,7 @@ async function blockThirdParties(page) {
 }
 
 test.describe('New Aquarium', () => {
-  test('homepage card, cover image, and 3D Godot canvas load cleanly', async ({ page }) => {
+  test('homepage card, cover image, and GitHub Pages link are configured cleanly', async ({ page }) => {
     const errors = captureBrowserErrors(page);
     await blockThirdParties(page);
     await page.goto('/');
@@ -19,16 +19,7 @@ test.describe('New Aquarium', () => {
     const cover = card.locator('img.aquarium-cover');
     await expect(cover).toBeVisible();
     expect(await cover.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await expect(card.locator('a.play-button')).toHaveAttribute('href', 'new-aquarium/index.html');
-
-    await page.goto('/new-aquarium/index.html');
-    const canvas = page.locator('canvas').first();
-    await expect(canvas).toBeVisible({ timeout: 20_000 });
-    await page.waitForTimeout(400);
-    const box = await canvas.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box.width).toBeGreaterThanOrEqual(1200);
-    expect(box.height).toBeGreaterThanOrEqual(750);
+    await expect(card.locator('a.play-button')).toHaveAttribute('href', 'https://ryanmerrillmba.github.io/BlakeGames/new-aquarium/');
     expect([...errors]).toEqual([]);
   });
 });
