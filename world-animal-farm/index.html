@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-game="world-animal-farm">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>World Animal Farm 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="../telemetry.js"></script>
+</head>
+<body>
+  <div id="splash-overlay">
+    <div class="splash-card">
+      <div class="splash-icons">🌍 🐮 🦈 🌾</div>
+      <h1>World Animal Farm 3D!</h1>
+      <p>Grow wheat on the farm, run the Animal Food Machine, sell goodies, and unlock amazing animals from all around the world!</p>
+      <button id="btn-start-game" type="button">▶️ Play Animal Farm!</button>
+      <br />
+      <a class="splash-back" href="../">← Back to Blake Games</a>
+    </div>
+  </div>
+  <div id="game-container"></div>
+
+  <!-- Top HUD -->
+  <div id="top-bar">
+    <div class="stat-pill money-pill" title="Money">
+      <span class="emoji">💵</span>
+      <span id="money-count">$10</span>
+    </div>
+    <div class="stat-pill wheat-pill" title="Wheat">
+      <span class="emoji">🌾</span>
+      <span id="wheat-count">0</span>
+    </div>
+    <div class="stat-pill animal-pill" title="Total Animals">
+      <span class="emoji">🐾</span>
+      <span id="animal-count">0</span>
+    </div>
+    <div id="hint-banner">🚶 Walk around! Click the brown soil to grow Wheat 🌾!</div>
+    <button id="sound-btn" class="icon-btn" title="Sound On/Off">🔊</button>
+  </div>
+
+  <!-- Active Timers Bar -->
+  <div id="timers-bar"></div>
+
+  <!-- Bottom Action Bar -->
+  <div id="bottom-bar">
+    <button id="open-machine-btn" class="big-btn machine-btn">
+      <span class="btn-emoji">🏭</span>
+      <span>Food Machine</span>
+    </button>
+    <button id="open-sell-btn" class="big-btn sell-btn">
+      <span class="btn-emoji">🏪</span>
+      <span>Sell Stand</span>
+    </button>
+    <button id="open-animals-btn" class="big-btn unlock-btn">
+      <span class="btn-emoji">🌍</span>
+      <span>World Animals</span>
+    </button>
+
+    <div class="cam-controls">
+      <button id="cam-left" class="cam-btn" title="Turn Left">↪️</button>
+      <button id="cam-right" class="cam-btn" title="Turn Right">↩️</button>
+      <button id="cam-zoom-in" class="cam-btn" title="Zoom In">➕</button>
+      <button id="cam-zoom-out" class="cam-btn" title="Zoom Out">➖</button>
+    </div>
+  </div>
+
+  <!-- On-screen Walk Pad -->
+  <div id="walk-pad">
+    <div class="walk-row">
+      <button class="walk-btn" data-dir="up">⬆️</button>
+    </div>
+    <div class="walk-row">
+      <button class="walk-btn" data-dir="left">⬅️</button>
+      <button class="walk-btn" data-dir="down">⬇️</button>
+      <button class="walk-btn" data-dir="right">➡️</button>
+    </div>
+  </div>
+
+  <!-- Food Machine Modal -->
+  <div id="machine-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🏭 Animal Food Machine</h2>
+        <button class="close-btn" data-close="machine-modal">✖</button>
+      </div>
+      <p class="modal-sub">Cow = 1 min, Chicken = 2 min, Shark = 3 min, Sheep = 4 min, Octopus = 5 min, and +1 min for each next animal!</p>
+      <div id="machine-list" class="card-grid"></div>
+    </div>
+  </div>
+
+  <!-- Sell Stand Modal -->
+  <div id="sell-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🏪 Farm Sell Stand</h2>
+        <button class="close-btn" data-close="sell-modal">✖</button>
+      </div>
+      <p class="modal-sub">Sell your Wheat and animal goodies to earn Money 💵!</p>
+      <div id="sell-summary"></div>
+      <div id="sell-list" class="card-grid"></div>
+    </div>
+  </div>
+
+  <!-- World Animals Unlock Modal -->
+  <div id="animals-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🌍 Every Animal From The World</h2>
+        <button class="close-btn" data-close="animals-modal">✖</button>
+      </div>
+      <p class="modal-sub">Unlock animals with Money 💵! You can have up to 6 of each animal in their custom cage!</p>
+      <div id="animals-list" class="card-grid"></div>
+    </div>
+  </div>
+
+  <!-- Toast popup -->
+  <div id="toast" class="hidden"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="game.js"></script>
+  <script>
+    (function () {
+      var splash = document.getElementById("splash-overlay");
+      var startBtn = document.getElementById("btn-start-game");
+      if (startBtn && splash) {
+        startBtn.addEventListener("click", function () {
+          splash.classList.add("hidden");
+          window.BlakeTelemetry && window.BlakeTelemetry.track("game_start", { game: "world-animal-farm" });
+          window.BlakeTouchControls && window.BlakeTouchControls.reposition && window.BlakeTouchControls.reposition();
+        });
+      }
+    })();
+  </script>
+  <script src="../touch-controls.js" data-touch-game="world-animal-farm"></script>
+</body>
+</html>

@@ -24,6 +24,18 @@
     .costume { min-width:145px; padding:10px 12px; background:#46345a; color:#fff6d9; border:3px solid #806894; border-radius:4px; box-shadow:inset 0 -4px 0 #2b213f; font-size:1rem; }
     .costume.selected { background:#55d38b; color:#20152f; border-color:#a7ffca; }
     .tiny { font-size:.85rem; opacity:.85; }
+    @media (max-width: 900px), (pointer: coarse) {
+      html, body { width:100%; height:100%; min-height:100dvh; overflow:hidden; display:block; }
+      main { width:100vw; height:100dvh; padding:0; margin:0; display:flex; flex-direction:column; position:relative; overflow:hidden; }
+      main > h1, main > p { display:none; }
+      #costumes { position:fixed; inset:0; z-index:40; margin:0; max-width:none; border-radius:0; border-width:4px; overflow-y:auto; padding:44px 14px 20px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+      .costume { min-width:118px; padding:8px 10px; font-size:.9rem; }
+      #game { flex:1 1 auto; width:100vw; height:100%; max-width:none; min-height:0; aspect-ratio:auto; border:0; border-radius:0; box-shadow:none; margin:0; }
+      #hearts { position:fixed; top:8px; left:8px; width:min(170px, 44vw); height:12px; margin:0; z-index:20; pointer-events:none; }
+      .bar { position:fixed; top:24px; left:8px; margin:0; z-index:20; gap:6px; justify-content:flex-start; max-width:calc(100vw - 120px); pointer-events:none; }
+      #score { font-size:.72rem; background:rgba(32,21,47,.82); padding:3px 7px; border-radius:8px; line-height:1.2; text-align:left; }
+      #again { pointer-events:auto; padding:5px 10px; font-size:.75rem; }
+    }
   </style>
   <script defer src="../telemetry.js"></script>
 </head>

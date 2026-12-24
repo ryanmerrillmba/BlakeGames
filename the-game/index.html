@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>The Game — Blake Games</title>
+    <script defer src="../telemetry.js"></script>
     <style>
       * {
         box-sizing: border-box;
@@ -132,6 +133,14 @@
       }
       #start-play-btn:hover {
         transform: scale(1.05);
+      }
+      @media (max-width: 900px), (pointer: coarse) {
+        #hud { top: 8px; left: 8px; right: 8px; gap: 6px; padding-right: 0; }
+        .panel { padding: 7px 10px; max-width: 58vw; border-radius: 12px; }
+        .back-btn { font-size: 0.75rem; margin-bottom: 2px; }
+        h1 { font-size: 1rem; margin-bottom: 2px; }
+        #objective { font-size: 0.75rem; line-height: 1.25; }
+        #hamburger-btn { padding: 6px 10px !important; font-size: 0.85rem !important; margin-top: 28px; }
       }
     </style>
     <script type="importmap">

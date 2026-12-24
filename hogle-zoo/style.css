@@ -147,8 +147,8 @@ html, body {
 }
 
 @keyframes pulseBtn {
-  0%, 100% { transform: scale(1); box-shadow: 0 5px 0 rgba(0,0,0,0.25), 0 0 0 0 rgba(255, 200, 0, 0.7); }
-  50% { transform: scale(1.06); box-shadow: 0 5px 0 rgba(0,0,0,0.25), 0 0 0 12px rgba(255, 200, 0, 0); }
+  0%, 100% { box-shadow: 0 5px 0 rgba(0,0,0,0.25), 0 0 0 0 rgba(255, 200, 0, 0.7); }
+  50% { box-shadow: 0 5px 0 rgba(0,0,0,0.25), 0 0 0 12px rgba(255, 200, 0, 0); }
 }
 
 /* Mission Banner */
@@ -690,9 +690,19 @@ html, body {
   display: none !important;
 }
 
-@media (max-width: 640px) {
-  .brand-title { font-size: 16px; }
-  #mission-banner { font-size: 14px; padding: 5px 12px; }
+@media (max-width: 900px), (pointer: coarse) {
+  #game-root { width: 100vw; height: 100dvh; }
+  #top-hud { padding: 8px 8px; padding-right: 106px; gap: 6px; flex-wrap: wrap; }
+  .brand-title { font-size: 14px; }
+  .brand-badge { padding: 4px 9px; font-size: 13px; }
+  .stat-pill { padding: 4px 8px; font-size: 13px; }
+  .hud-btn { padding: 6px 10px; font-size: 13px; }
+  #mission-banner { top: 64px; font-size: 13px; padding: 5px 12px; max-width: 92vw; }
+  #action-dock { bottom: 12px; left: 8px; transform: none; max-width: calc(100vw - 96px); padding: 8px 10px; }
+  .action-btn { padding: 7px 11px; font-size: 13px; }
   .dpad-btn { width: 44px; height: 44px; font-size: 20px; }
   #controls-hint { display: none; }
+  .welcome-card { padding: 18px 16px; }
+  .welcome-card h1 { font-size: 28px; }
+  .welcome-sub { font-size: 15px; }
 }

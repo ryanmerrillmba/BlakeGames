@@ -19,6 +19,11 @@ const FUZZ_TARGETS = [
   '/spooky-time/index.html',
   '/build-to-survive-apocalypse/index.html',
   '/the-game/index.html',
+  '/hogle-zoo/index.html',
+  '/vetkraft/index.html',
+  '/im-cold/index.html',
+  '/bye-bye/index.html',
+  '/world-animal-farm/index.html',
 ];
 
 const FUZZ_KEYS = [
@@ -33,7 +38,7 @@ const VIEWPORTS = [
 ];
 
 test('fuzzing: randomized clicks, rapid keystrokes, and viewport resizes across all games emit zero browser errors', async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const rand = mulberry32(20261128);
   const failures = [];
 

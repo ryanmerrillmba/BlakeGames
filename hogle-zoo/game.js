@@ -3248,7 +3248,7 @@
     state.carouselCycle = (state.carouselCycle + dt) % 12.0;
     state.carouselStopped = state.carouselCycle < 4.0;
     if (!state.carouselStopped) state.carouselAngle += dt * 0.9;
-    if (prevCarouselStopped !== state.carouselStopped && (state.nearestFun?.id === "carousel" || state.player.activity === "carousel")) {
+    if ((prevCarouselStopped !== state.carouselStopped || (state.player.activity === "carousel" && btnFunAction.disabled === state.carouselStopped)) && (state.nearestFun?.id === "carousel" || state.player.activity === "carousel")) {
       updateActionDock();
     }
 
@@ -3283,7 +3283,7 @@
       state.ferrisAtBottom = false;
       state.ferrisAngle += dt * 0.42;
     }
-    if (prevFerrisBottom !== state.ferrisAtBottom && (state.nearestFun?.id === "ferris" || state.player.activity === "ferris")) {
+    if ((prevFerrisBottom !== state.ferrisAtBottom || (state.player.activity === "ferris" && btnFunAction.disabled === state.ferrisAtBottom)) && (state.nearestFun?.id === "ferris" || state.player.activity === "ferris")) {
       updateActionDock();
     }
 
@@ -3309,7 +3309,7 @@
       state.coasterAtStation = false;
       state.coasterProgress = (state.coasterProgress + dt * 0.085) % 1;
     }
-    if (prevCoasterStation !== state.coasterAtStation && (state.nearestFun?.id === "coaster" || state.player.activity === "coaster")) {
+    if ((prevCoasterStation !== state.coasterAtStation || (state.player.activity === "coaster" && btnFunAction.disabled === state.coasterAtStation)) && (state.nearestFun?.id === "coaster" || state.player.activity === "coaster")) {
       updateActionDock();
     }
 

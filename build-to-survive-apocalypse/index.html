@@ -7,9 +7,29 @@
   <style>
     *{box-sizing:border-box}body{margin:0;background:#160f26;color:#fff4d6;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}main{width:min(1000px,96vw);background:#26183b;border:4px solid #f6ca64;border-radius:20px;padding:16px;box-shadow:0 0 35px #0008}h1{margin:0;font-size:clamp(25px,5vw,44px)}p{margin:5px 0 12px;font-weight:700}.wrap{position:relative}canvas{display:block;width:100%;border:3px solid #f6ca64;border-radius:12px;background:#231a3c}.hud{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pill,button{border:2px solid #f6ca64;border-radius:10px;padding:8px 11px;background:#382451;color:#fff4d6;font-weight:800}button{cursor:pointer;background:#d94e61}button:hover{filter:brightness(1.15)}#message{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:auto}#message span{background:#160f26ee;border:3px solid #f6ca64;border-radius:14px;padding:13px 18px;font-size:clamp(19px,4vw,30px);font-weight:950}.small{font-size:.92rem;color:#e8d7b2}.book{margin-top:15px}.book h2{margin:0 0 8px;font-size:1.35rem}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.card{background:#382451;border:2px solid #76589b;border-radius:12px;padding:8px;text-align:center;min-height:90px}.card .emoji{font-size:2.35rem;line-height:1}.card.dino{border-color:#70e09a;background:#214f46}.card strong{display:block;font-size:.82rem;margin-top:5px}.card small{display:block;color:#e8d7b2;font-size:.72rem}
   </style>
-  <style>.bonus{border-radius:50%;color:#8cff8c;border-color:#6cff77;box-shadow:0 0 0 4px #65ff7766,0 0 16px #65ff77;min-width:76px;min-height:42px}.bonus:hover{box-shadow:0 0 0 5px #caffcc,0 0 22px #65ff77}</style>
+  <style>.bonus{border-radius:50%;color:#8cff8c;border-color:#6cff77;box-shadow:0 0 0 4px #65ff7766,0 0 16px #65ff77;min-width:76px;min-height:42px}.bonus:hover{box-shadow:0 0 0 5px #caffcc,0 0 22px #65ff77}
+    #mobileMenuToggle{display:none}
+    @media (max-width: 900px), (pointer: coarse) {
+      html,body{width:100%;height:100%;min-height:100dvh;overflow:hidden;display:block}
+      main{width:100vw;height:100dvh;max-width:none;border:0;border-radius:0;padding:0;box-shadow:none;display:flex;flex-direction:column;position:relative;overflow:hidden}
+      main > h1, main > p, main > button:not(#mobileMenuToggle), main > section.levels, main > section.book, main > div:not(.wrap):not(.hud) { display:none !important; }
+      body.mobile-menu-open main{overflow-y:auto;padding:54px 12px 24px}
+      body.mobile-menu-open main > h1, body.mobile-menu-open main > p, body.mobile-menu-open main > section.levels, body.mobile-menu-open main > section.book { display:block !important; }
+      body.mobile-menu-open main > div:not(.wrap):not(.hud) { display:flex !important; }
+      body.mobile-menu-open main > button { display:inline-block !important; margin:4px 4px 4px 0; }
+      #mobileMenuToggle{display:inline-flex;align-items:center;gap:4px;position:fixed;top:8px;left:8px;z-index:45;padding:6px 10px;font-size:.78rem;border-radius:999px;background:#382451;border:2px solid #f6ca64;color:#fff4d6;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+      .wrap{flex:1 1 auto;width:100vw;min-height:0;display:flex;align-items:stretch}
+      canvas{width:100%;height:100%;border:0;border-radius:0}
+      .hud{flex-shrink:0;margin:0;padding:6px 8px;gap:5px;background:rgba(22,15,38,.95);border-top:2px solid #f6ca64;font-size:.74rem;align-items:center;justify-content:flex-start}
+      .hud .pill{padding:4px 7px;border-width:1.5px;border-radius:8px}
+      .hud #heartBar{display:none}
+      .hud button{padding:5px 9px;font-size:.76rem}
+      body.mobile-menu-open .wrap{flex:0 0 auto;height:240px;margin:8px 0}
+    }
+  </style>
 </head>
 <body><main>
+  <button id="mobileMenuToggle" type="button">📋 Menu</button>
   <h1>Build to Survive Apocalypse 👻</h1>
   <p><a href="../" style="color:#f6ca64;font-weight:800">← Back to Blake Games</a></p>
   <button id="upgradeButton" disabled>➡️ Create Monster Upgrades</button>
@@ -643,5 +663,7 @@ hotelRoomButton.onclick=()=>openHubMessage('<b>🏨 HOTEL ROOM — BUILD BOX</b>
 requestAnimationFrame(function creatorGalaxyLoop(){let tray=document.querySelector('#dragCreatureTray');if(tray){newGalaxyNames.forEach(name=>{if(tray.querySelector('[data-name="'+name+'"]'))return;let b=document.createElement('button');b.draggable=true;b.dataset.name=name;b.textContent=(newGalaxyInfo[name][0]||'🌌')+' '+name;b.ondragstart=e=>e.dataTransfer.setData('text/plain',name);tray.appendChild(b)})}requestAnimationFrame(creatorGalaxyLoop)});
 let hotelOpenedAfterVictory=false;
 requestAnimationFrame(function hotelAfterVictory(){if(!hotelOpenedAfterVictory&&levelOrder[level-1]==='Armadillo King'&&monsters.length===0&&defeated>=1){hotelOpenedAfterVictory=true;hotelRoomButton.click()}requestAnimationFrame(hotelAfterVictory)});
+const mobileMenuBtn=document.querySelector('#mobileMenuToggle');
+if(mobileMenuBtn){mobileMenuBtn.onclick=()=>{const open=document.body.classList.toggle('mobile-menu-open');mobileMenuBtn.textContent=open?'✖ Close':'📋 Menu';window.BlakeTouchControls?.reposition?.();};}
 </script></main>  <script src="../touch-controls.js" data-touch-game="build-to-survive-apocalypse"></script>
 </body></html>

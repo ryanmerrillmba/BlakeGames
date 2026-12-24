@@ -89,10 +89,18 @@ test.describe('Hogle Zoo 3D', () => {
     await expect(page.locator('#btn-feed')).toBeVisible();
     await expect(page.locator('#btn-pet')).toBeVisible();
 
-    const coinsBeforeFeed = await page.evaluate(() => window.__HOGLE_ZOO__.state.coins);
+    // Pause visitor spawn briefly so ticket arrival doesn't race with the 0-coin feed/pet check
+    const coinsBeforeFeed = await page.evaluate(() => {
+      window.__HOGLE_ZOO__.state.visitorSpawnTimer = 10;
+      return window.__HOGLE_ZOO__.state.coins;
+    });
     await page.locator('#btn-feed').click();
     await page.locator('#btn-pet').click();
-    const coinsAfterFeed = await page.evaluate(() => window.__HOGLE_ZOO__.state.coins);
+    const coinsAfterFeed = await page.evaluate(() => {
+      const c = window.__HOGLE_ZOO__.state.coins;
+      window.__HOGLE_ZOO__.state.visitorSpawnTimer = 0.05;
+      return c;
+    });
     // Feeding & giving love do NOT pay coins (only visitor tickets do)
     expect(coinsAfterFeed).toBe(coinsBeforeFeed);
 
