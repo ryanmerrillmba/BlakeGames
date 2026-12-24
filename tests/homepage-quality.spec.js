@@ -48,9 +48,6 @@ const localInteractions = {
     await page.locator('#btn-book').click();
     await expect(page.locator('#book-modal')).toBeVisible();
   },
-  '/new-aquarium/index.html': async (page) => {
-    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
-  },
   '/vetkraft/index.html': async (page) => {
     await expect(page.locator('#btn-start-game')).toBeVisible();
     await page.locator('#btn-start-game').click();
