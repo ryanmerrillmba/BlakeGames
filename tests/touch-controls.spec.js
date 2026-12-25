@@ -1,21 +1,10 @@
 const { test, expect } = require('@playwright/test');
 const { captureBrowserErrors } = require('./browser-error-capture');
+const manifest = require('../games.json');
 
-const TOUCH_GAMES = [
-  { id: 'the-game', path: '/the-game/index.html', expectedBtn: 'btn-action' },
-  { id: 'flop-and-dope', path: '/flop-and-dope/index.html', expectedBtn: 'btn-jump' },
-  { id: '10-military-mills', path: '/10-military-mills/index.html', expectedBtn: 'btn-fire' },
-  { id: 'build-to-survive-apocalypse', path: '/build-to-survive-apocalypse/index.html', expectedBtn: 'btn-use' },
-  { id: 'nut-throw-catch', path: '/nut-throw-catch/index.html', expectedBtn: 'btn-throw' },
-  { id: 'spooky-time', path: '/spooky-time/index.html', expectedBtn: 'btn-action' },
-  { id: 'hogle-zoo', path: '/hogle-zoo/index.html', expectedBtn: 'btn-feed' },
-  { id: 'vetkraft', path: '/vetkraft/index.html', expectedBtn: 'btn-action' },
-  { id: 'im-cold', path: '/im-cold/index.html', expectedBtn: 'btn-action' },
-  { id: 'bye-bye', path: '/bye-bye/index.html', expectedBtn: 'btn-jump' },
-  { id: 'world-animal-farm', path: '/world-animal-farm/index.html', expectedBtn: 'btn-farm' },
-  { id: 'the-new-sea', path: '/the-new-sea/index.html', expectedBtn: 'btn-jump' },
-  { id: 'the-force', path: '/the-force/index.html', expectedBtn: 'btn-mine' },
-];
+const TOUCH_GAMES = manifest.games
+  .filter((g) => g.hasTouchControls && g.localPath && g.expectedTouchBtn)
+  .map((g) => ({ id: g.id, path: g.localPath, expectedBtn: g.expectedTouchBtn }));
 
 test.describe('iPhone & Touch-Screen Controls E2E + Fuzzing', () => {
   for (const game of TOUCH_GAMES) {

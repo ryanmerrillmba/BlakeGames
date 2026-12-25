@@ -1,4 +1,4 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from '../vendor/three-0.160.module.js';
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');
@@ -151,14 +151,14 @@ switchBtn.onclick = () => {
 };
 
 // --- Real Multi-Voice Human Singing Audio & "Oh!" Sound ---
-const eatSongAudio = new Audio('./eat_song.wav');
+const eatSongAudio = new Audio('./eat_song.m4a');
 eatSongAudio.loop = true;
 eatSongAudio.volume = 0.85;
 
-const ohAudio = new Audio('./oh.wav');
+const ohAudio = new Audio('./oh.m4a');
 ohAudio.volume = 0.9;
 
-const goAwayAudio = new Audio('./go_away.wav');
+const goAwayAudio = new Audio('./go_away.m4a');
 goAwayAudio.volume = 0.92;
 
 const EAT_LYRICS = [

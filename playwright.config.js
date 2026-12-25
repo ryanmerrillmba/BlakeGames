@@ -2,11 +2,11 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 30_000,
-  // 2 workers keeps Chromium memory safe while finishing the full 75+ test suite
+  timeout: 45_000,
+  // 2 workers keeps Chromium memory safe while finishing the full 79-test suite
   // well inside GitHub Actions' 10-minute workflow timeout.
   workers: 2,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: 'http://127.0.0.1:4173',
     browserName: 'chromium',

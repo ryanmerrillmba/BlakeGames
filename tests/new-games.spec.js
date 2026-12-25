@@ -210,10 +210,10 @@ test.describe('The New Sea', () => {
     );
     expect(imgLoaded).toBe(true);
 
-    // Verify all 3 WAV audio assets exist
-    for (const wav of ['eat_song.wav', 'go_away.wav', 'oh.wav']) {
-      const resp = await request.head(`/the-new-sea/${wav}`);
-      expect(resp.ok(), `Missing /the-new-sea/${wav}`).toBe(true);
+    // Verify all 3 M4A audio assets exist
+    for (const m4a of ['eat_song.m4a', 'go_away.m4a', 'oh.m4a']) {
+      const resp = await request.head(`/the-new-sea/${m4a}`);
+      expect(resp.ok(), `Missing /the-new-sea/${m4a}`).toBe(true);
     }
 
     // Switch levels on splash screen, then start Level 1

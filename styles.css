@@ -109,3 +109,11 @@ footer { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 0 0 34p
 .tf-castle { left: 20%; bottom: 10px; font-size: 5.2rem; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.45)); }
 .tf-sword { position: absolute; right: 20%; bottom: 16px; font-size: 4rem; }
 .tf-gold { position: absolute; left: 50%; bottom: 16px; font-size: 3rem; }
+
+.creator-pill { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 212, 81, 0.16); border: 1.5px solid rgba(255, 212, 81, 0.65); color: var(--yellow); font-size: .78rem; letter-spacing: .04em; vertical-align: middle; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.filter-pill { border: 1.5px solid rgba(255,255,255,.24); background: rgba(255,255,255,.07); color: #e2daf0; border-radius: 999px; padding: 7px 14px; font: 700 .86rem "Space Grotesk", sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease, transform .12s ease; }
+.filter-pill:hover { background: rgba(255,255,255,.15); transform: translateY(-1px); }
+.filter-pill.active { background: var(--yellow); color: var(--ink); border-color: var(--yellow); }
+.game-card.is-filtered-out { display: none; }
+.new-badge { position: absolute; top: 12px; left: 12px; z-index: 4; padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, #fa5e91, #ff8a3d); color: #fff; font: 800 .72rem Fredoka, sans-serif; letter-spacing: .08em; box-shadow: 0 3px 10px rgba(0,0,0,.35); border: 1.5px solid rgba(255,255,255,.7); }

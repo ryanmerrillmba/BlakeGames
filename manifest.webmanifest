@@ -1,0 +1,25 @@
+{
+  "name": "Blake Games — Blake's Arcade",
+  "short_name": "Blake Games",
+  "description": "15 playable games imagined & designed by Blake (Age 6) — 3D worlds, animal farms, and boss battles!",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12101e",
+  "theme_color": "#12101e",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
