@@ -76,6 +76,18 @@ const localInteractions = {
     await page.locator('#open-animals-btn').click();
     await expect(page.locator('#animals-modal')).toBeVisible();
   },
+  '/the-new-sea/index.html': async (page) => {
+    await expect(page.locator('#start-btn')).toBeVisible();
+    await page.locator('#start-btn').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect(page.locator('#canvas-container canvas').first()).toBeVisible({ timeout: 20_000 });
+  },
+  '/the-force/index.html': async (page) => {
+    await expect(page.locator('#play-btn')).toBeVisible();
+    await page.locator('#play-btn').click();
+    await expect(page.locator('#title-screen')).toBeHidden();
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+  },
 };
 
 test('every homepage Play link is publicly reachable and each local game starts without browser errors', async ({ page, request }) => {

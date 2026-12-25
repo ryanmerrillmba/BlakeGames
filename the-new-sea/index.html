@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en" data-game="the-new-sea">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>The New Sea - 3D Game</title>
+  <script defer src="../telemetry.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      overflow: hidden;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #06211e;
+      color: #f8fafc;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .panel {
+      background: rgba(6, 28, 25, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 12px 18px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #level-badge {
+      font-size: 20px;
+      font-weight: 800;
+      color: #a7f3d0;
+      letter-spacing: 0.3px;
+    }
+    #goal-text {
+      font-size: 16px;
+      margin-top: 4px;
+      color: #e2e8f0;
+      max-width: 440px;
+    }
+    #stats {
+      text-align: right;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    #crowd-count {
+      margin-top: 4px;
+      font-size: 15px;
+      color: #bae6fd;
+    }
+    #song-banner {
+      position: fixed;
+      top: 105px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      background: rgba(12, 42, 26, 0.88);
+      border: 2px solid #4ade80;
+      border-radius: 16px;
+      padding: 12px 24px;
+      font-size: 22px;
+      font-weight: 700;
+      color: #dcfce7;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      z-index: 15;
+      text-align: center;
+    }
+    #song-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+    #controls-hint {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 28, 25, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 9px 20px;
+      font-size: 15px;
+      color: #cbd5e1;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(13, 62, 52, 0.65), rgba(4, 18, 16, 0.94));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 30;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    #overlay.hidden {
+      display: none;
+    }
+    #overlay h1 {
+      font-size: 38px;
+      color: #d1fae5;
+      text-shadow: 0 4px 18px rgba(0,0,0,0.6);
+      margin-bottom: 10px;
+    }
+    #overlay p {
+      font-size: 17px;
+      max-width: 560px;
+      line-height: 1.4;
+      margin-bottom: 12px;
+      color: #e2e8f0;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 22px;
+      font-weight: 800;
+      padding: 14px 38px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,0.7);
+      background: linear-gradient(180deg, #0d9488, #0f766e);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(180deg, #14b8a6, #0d9488);
+    }
+    .btn:active {
+      transform: translateY(2px);
+    }
+    #level-picker {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 18px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .lvl-btn {
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,0.35);
+      background: rgba(15, 23, 42, 0.7);
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .lvl-btn.active {
+      border-color: #facc15;
+      background: linear-gradient(180deg, #0d9488, #0f766e);
+      color: #fff;
+      transform: scale(1.05);
+    }
+    .lvl-btn.fire.active {
+      background: linear-gradient(180deg, #ea580c, #b91c1c);
+    }
+    .lvl-btn.jungle.active {
+      background: linear-gradient(180deg, #16a34a, #14532d);
+    }
+    .lvl-btn.ice.active {
+      background: linear-gradient(180deg, #38bdf8, #0369a1);
+    }
+    .lvl-btn.ancient.active {
+      background: linear-gradient(180deg, #d97706, #78350f);
+    }
+    .lvl-btn.electric.active {
+      background: linear-gradient(180deg, #3b82f6, #6d28d9);
+    }
+    #char-picker {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 1020px;
+    }
+    .char-card {
+      position: relative;
+      width: 132px;
+      background: rgba(8, 36, 32, 0.85);
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      border-radius: 14px;
+      padding: 7px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .char-card:hover:not(.locked) {
+      transform: translateY(-3px);
+      border-color: rgba(250, 204, 21, 0.7);
+    }
+    .char-card.selected {
+      border-color: #facc15;
+      box-shadow: 0 0 24px rgba(250, 204, 21, 0.45);
+      transform: scale(1.04);
+    }
+    .char-card.locked {
+      opacity: 0.62;
+      cursor: not-allowed;
+      border-color: rgba(239, 68, 68, 0.55);
+      filter: grayscale(35%);
+    }
+    .char-card.locked img {
+      filter: brightness(0.65);
+    }
+    .char-status {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      display: inline-block;
+      text-transform: uppercase;
+    }
+    .status-ok {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .status-locked {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .char-card img {
+      width: 100%;
+      height: 82px;
+      object-fit: cover;
+      border-radius: 8px;
+      display: block;
+    }
+    .char-name {
+      margin-top: 5px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fef08a;
+    }
+    #char-note {
+      min-height: 24px;
+      font-size: 16px;
+      color: #fca5a5;
+      margin-bottom: 14px;
+      font-weight: 700;
+    }
+    #switch-btn {
+      pointer-events: auto;
+      margin-top: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.45);
+      background: rgba(13, 148, 136, 0.8);
+      color: #fff;
+      cursor: pointer;
+    }
+    #switch-btn:hover {
+      background: rgba(20, 184, 166, 0.95);
+    }
+    .splash-back {
+      display: inline-block;
+      margin-top: 12px;
+      color: #a7f3d0;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    @media (max-width: 900px), (pointer: coarse) {
+      #canvas-container { width: 100vw; height: 100dvh; }
+      #hud { top: 8px; left: 8px; right: 106px; gap: 6px; flex-wrap: wrap; }
+      .panel { padding: 6px 10px; border-radius: 10px; }
+      #level-badge { font-size: 13px; }
+      #goal-text { font-size: 11px; max-width: 50vw; }
+      #stats { font-size: 12px; text-align: left; }
+      #crowd-count { font-size: 11px; }
+      #switch-btn, #transform-btn { font-size: 11px; padding: 4px 8px; margin-top: 4px; }
+      #controls-hint { display: none; }
+      #song-banner { top: 82px; font-size: 14px; padding: 8px 14px; max-width: 90vw; }
+      #overlay { justify-content: flex-start; padding: 42px 10px 88px; }
+      #overlay h1 { font-size: 26px; margin-bottom: 6px; }
+      #overlay p { font-size: 13px; margin-bottom: 8px; }
+      #level-picker { gap: 6px; margin-bottom: 10px; }
+      .lvl-btn { font-size: 12px; padding: 6px 11px; }
+      #char-picker { gap: 6px; margin-bottom: 8px; }
+      .char-card { width: 104px; padding: 5px; }
+      .char-card img { height: 60px; }
+      .char-name { font-size: 11px; }
+      .char-status { font-size: 9px; padding: 2px 6px; margin-bottom: 4px; }
+      .btn { font-size: 17px; padding: 10px 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="hud">
+    <div class="panel">
+      <div id="level-badge">Level 1: The New Sea</div>
+      <div id="goal-text">Swim to the big Purple Crowd!</div>
+    </div>
+    <div class="panel" id="stats">
+      <div id="crowd-count">Groups Found: 1/4 (Blue)</div>
+      <button id="switch-btn">Switch Character / Level</button>
+      <button id="transform-btn" style="display:none;pointer-events:auto;margin-top:6px;margin-left:6px;font-family:inherit;font-size:13px;font-weight:800;padding:6px 12px;border-radius:999px;border:1px solid #fde047;background:linear-gradient(180deg,#a855f7,#6d28d9);color:#fff;cursor:pointer;">✨ Transform (T)</button>
+    </div>
+  </div>
+
+  <div id="song-banner">🎵 The Green Crowd is singing... RUN! 🎵</div>
+  <div id="action-banner" style="position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.86);border:2px solid #38bdf8;border-radius:16px;padding:10px 22px;font-size:20px;font-weight:800;color:#fef08a;display:none;z-index:18;text-align:center;pointer-events:none;"></div>
+
+  <div id="controls-hint">
+    Move: <b>Arrow Keys</b> or <b>W A S D</b> &nbsp;•&nbsp; Jump / Action: <b>Space</b> &nbsp;•&nbsp; Shapeshifter Transform: <b>T</b>
+  </div>
+
+  <div id="overlay">
+    <h1 id="overlay-title">The New Sea</h1>
+    <div id="level-picker">
+      <button class="lvl-btn active" id="btn-lvl1">🌊 Level 1: The New Sea</button>
+      <button class="lvl-btn fire" id="btn-lvl2">🔥 Level 2: The Fire Land</button>
+      <button class="lvl-btn jungle" id="btn-lvl3">🌴 Level 3: Amazon Jungle</button>
+      <button class="lvl-btn ice" id="btn-lvl4">❄️ Level 4: Antarctica</button>
+      <button class="lvl-btn ancient" id="btn-lvl5">🏛️ Level 5: Ancient Temple</button>
+      <button class="lvl-btn electric" id="btn-lvl6">⚡ Level 6: Electric World</button>
+    </div>
+    <p id="overlay-desc">
+      Choose your character for <b>Level 1</b>!
+    </p>
+    <div id="char-picker">
+      <div class="char-card selected" id="pick-stingray">
+        <div class="char-status status-ok" id="status-stingray">Available</div>
+        <img src="./stingray.jpg" alt="Stingray" />
+        <div class="char-name">Stingray</div>
+      </div>
+      <div class="char-card" id="pick-diver">
+        <div class="char-status status-ok" id="status-diver">Available</div>
+        <img src="./diver.jpg" alt="Swimming Diver" />
+        <div class="char-name">Swimming Diver</div>
+      </div>
+      <div class="char-card locked" id="pick-firewolf">
+        <div class="char-status status-locked" id="status-firewolf">Not Available</div>
+        <img src="./firewolf.jpg" alt="Fire Rollerblading Wolf" />
+        <div class="char-name">Fire Wolf</div>
+      </div>
+      <div class="char-card locked" id="pick-amazon">
+        <div class="char-status status-locked" id="status-amazon">Not Available</div>
+        <img src="./amazon.jpg" alt="Amazon Explorer Guy" />
+        <div class="char-name">Amazon Guy</div>
+      </div>
+      <div class="char-card locked" id="pick-gorilla">
+        <div class="char-status status-locked" id="status-gorilla">Not Available</div>
+        <img src="./gorilla.png" alt="Gorilla Guy" />
+        <div class="char-name">Gorilla Guy</div>
+      </div>
+      <div class="char-card" id="pick-shapeshifter">
+        <div class="char-status status-ok" id="status-shapeshifter">Available</div>
+        <img src="./shapeshifter.png" alt="Weird Shapeshifter" />
+        <div class="char-name">Weird Shapeshifter</div>
+      </div>
+    </div>
+    <div id="char-note"></div>
+    <button class="btn" id="start-btn">PLAY LEVEL 1</button>
+    <a class="splash-back" href="../">← Back to Blake Games</a>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+  <script src="../touch-controls.js" data-touch-game="the-new-sea"></script>
+</body>
+</html>

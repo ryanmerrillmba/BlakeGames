@@ -156,6 +156,159 @@ function playSuccess() {
   setTimeout(() => playTone(784, 0.2, "triangle", 0.18), 190);
 }
 
+// ==================== REALISTIC ANIMAL NOISES (Web Audio) ====================
+function playNoiseBurst(duration, filterFreq, q = 1, vol = 0.16, delay = 0) {
+  if (!state.soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const start = audioCtx.currentTime + delay;
+    const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(filterFreq, start);
+    filter.Q.setValueAtTime(q, start);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(vol, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(start);
+    src.stop(start + duration);
+  } catch (_) {}
+}
+
+function playGlide(f1, f2, duration, type = "sawtooth", vol = 0.14, delay = 0, filterFreq = 1200, vibratoHz = 0) {
+  if (!state.soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const start = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), start + duration);
+
+    if (vibratoHz > 0) {
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.frequency.setValueAtTime(vibratoHz, start);
+      lfoGain.gain.setValueAtTime(f1 * 0.08, start);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      lfo.start(start);
+      lfo.stop(start + duration);
+    }
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(filterFreq, start);
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + duration);
+  } catch (_) {}
+}
+
+function playAnimalSound(id) {
+  if (!state.soundOn) return;
+  if (id === "cow") {
+    // Deep warm "Moooo!"
+    playGlide(135, 165, 0.35, "sawtooth", 0.16, 0, 500);
+    playGlide(165, 118, 0.55, "sawtooth", 0.16, 0.32, 420);
+  } else if (id === "chicken") {
+    // Cluck-cluck-bawk!
+    playGlide(520, 740, 0.09, "triangle", 0.16, 0, 1800);
+    playGlide(560, 780, 0.09, "triangle", 0.16, 0.12, 1800);
+    playGlide(780, 440, 0.22, "sawtooth", 0.14, 0.24, 1400);
+  } else if (id === "sheep") {
+    // Vibrato "Baaaa!"
+    playGlide(340, 310, 0.55, "sawtooth", 0.14, 0, 950, 18);
+  } else if (id === "pig") {
+    // Snorting "Oink! Oink!"
+    playGlide(180, 290, 0.14, "sawtooth", 0.15, 0, 620);
+    playGlide(190, 310, 0.16, "sawtooth", 0.15, 0.19, 640);
+  } else if (id === "horse" || id === "zebra") {
+    // Whinny / Neigh!
+    playGlide(760, 420, 0.55, "sawtooth", 0.14, 0, 1600, 14);
+  } else if (id === "duck") {
+    // Nasal "Quack! Quack!"
+    playGlide(420, 290, 0.15, "sawtooth", 0.15, 0, 900);
+    playGlide(440, 280, 0.17, "sawtooth", 0.15, 0.2, 900);
+  } else if (id === "farmdog") {
+    // Punchy "Woof! Woof!"
+    playGlide(320, 130, 0.14, "sawtooth", 0.18, 0, 800);
+    playGlide(350, 140, 0.16, "sawtooth", 0.18, 0.2, 850);
+  } else if (id === "farmcat") {
+    // Sweet "Meow!"
+    playGlide(480, 760, 0.22, "triangle", 0.16, 0, 2000);
+    playGlide(760, 420, 0.34, "triangle", 0.15, 0.2, 1600);
+  } else if (id === "lion" || id === "tiger" || id === "polarbear") {
+    // Deep rumbling ROAR!
+    playGlide(140, 72, 0.72, "sawtooth", 0.2, 0, 380, 9);
+    playNoiseBurst(0.68, 380, 1.2, 0.18, 0.04);
+  } else if (id === "elephant") {
+    // Brassy Elephant Trumpet!
+    playGlide(280, 640, 0.28, "sawtooth", 0.17, 0, 2200);
+    playGlide(640, 480, 0.42, "sawtooth", 0.17, 0.26, 2000, 10);
+  } else if (id === "monkey" || id === "baboon" || id === "spidermonkey") {
+    // Excited "Ooh-ooh ah-ah!"
+    playGlide(420, 720, 0.13, "triangle", 0.16, 0, 2000);
+    playGlide(460, 780, 0.13, "triangle", 0.16, 0.17, 2000);
+    playGlide(720, 480, 0.16, "triangle", 0.15, 0.34, 1800);
+  } else if (id === "gorilla") {
+    // Deep gorilla grunt & chest thump
+    playGlide(125, 85, 0.22, "sawtooth", 0.18, 0, 320);
+    playGlide(115, 80, 0.24, "sawtooth", 0.18, 0.26, 300);
+  } else if (id === "parrot" || id === "toucan") {
+    // Bright tropical bird squawk!
+    playGlide(980, 1480, 0.16, "sawtooth", 0.13, 0, 2600);
+    playGlide(1350, 820, 0.2, "sawtooth", 0.13, 0.18, 2200);
+  } else if (id === "hummingbird") {
+    // Rapid wing hum + tiny high chirp
+    playGlide(160, 175, 0.35, "sine", 0.1, 0, 500, 26);
+    playGlide(1900, 2300, 0.09, "sine", 0.1, 0.1, 3000);
+  } else if (id === "penguin" || id === "seal") {
+    // Playful honk / arf!
+    playGlide(340, 520, 0.14, "sawtooth", 0.14, 0, 1100);
+    playGlide(360, 540, 0.16, "sawtooth", 0.14, 0.19, 1100);
+  } else if (id === "dolphin" || id === "orca") {
+    // Underwater dolphin/orca whistle & clicks!
+    playGlide(1100, 2100, 0.28, "sine", 0.14, 0, 3500);
+    playGlide(1900, 1300, 0.22, "sine", 0.13, 0.28, 3200);
+  } else if (id === "rattlesnake") {
+    // Dry rattling hiss!
+    for (let i = 0; i < 6; i++) playNoiseBurst(0.06, 4200, 3.0, 0.14, i * 0.065);
+  } else if (id === "crocodile") {
+    // Deep swamp hiss & low rumble
+    playGlide(95, 65, 0.45, "sawtooth", 0.16, 0, 260);
+    playNoiseBurst(0.42, 1400, 1.5, 0.13, 0.05);
+  } else if (["shark", "octopus", "seaturtle", "pufferfish", "dumbooctopus", "anglerfish", "gulpereel", "tripodfish"].includes(id)) {
+    // Underwater ocean bubble bloop!
+    playGlide(240, 520, 0.14, "sine", 0.14, 0, 1200);
+    playGlide(310, 680, 0.14, "sine", 0.12, 0.13, 1400);
+  } else if (["bunny", "chipmunk", "meerkat", "fennecfox", "gecko", "lizard", "chameleon"].includes(id)) {
+    // Cute high squeak / chirp!
+    playGlide(920, 1320, 0.09, "sine", 0.13, 0, 2800);
+    playGlide(1050, 1420, 0.09, "sine", 0.12, 0.11, 2800);
+  } else {
+    // Gentle warm animal call (Panda, Red Panda, Koala, Kangaroo, Giraffe, Camel, Tortoise, Wombat, Platypus, Emu, Scorpion)
+    playGlide(220, 280, 0.2, "triangle", 0.14, 0, 900);
+    playGlide(270, 200, 0.24, "triangle", 0.13, 0.18, 800);
+  }
+}
+
 // ==================== THREE.JS SCENE ====================
 const container = document.getElementById("game-container");
 const scene = new THREE.Scene();
@@ -1913,6 +2066,7 @@ function clickCage(cage) {
   }
   if (a.eatingUntil > Date.now()) {
     const left = Math.ceil((a.eatingUntil - Date.now()) / 1000);
+    playAnimalSound(a.id);
     showToast(`${a.emoji} ${a.name} is eating the sack! (${left}s left)`);
     return;
   }
@@ -1920,11 +2074,22 @@ function clickCage(cage) {
     startAnimalEating(cage);
     return;
   }
-  if (a.count < MAX_PER_ANIMAL) {
-    openModal("machine-modal");
-  } else {
-    showToast(`🎉 You have all 6 ${a.emoji} ${a.name}s in this cage!`);
+  // If you already have animals in this cage, clicking feeds them 1 Wheat & plays their real-life sound!
+  if (a.count > 0) {
+    playAnimalSound(a.id);
+    if (state.wheat >= 1) {
+      state.wheat -= 1;
+      a.goodieCount += 1;
+      cage.animalMeshes.forEach((m) => (m.position.y += 0.35));
+      showToast(`🌾 Fed ${a.emoji} ${a.name}! They loved it! (+1 ${a.goodieEmoji} ${a.goodie})`);
+      saveGame();
+      renderUI();
+    } else {
+      showToast(`${a.emoji} ${a.name} says hi! Grow 🌾 Wheat to feed them!`);
+    }
+    return;
   }
+  openModal("machine-modal");
 }
 
 function startAnimalEating(cage) {
@@ -1936,19 +2101,40 @@ function startAnimalEating(cage) {
   cage.sack.scale.set(1, 1.18, 0.9);
 
   const muncher = createAnimalMesh(a.id);
+  muncher.scale.setScalar(ANIMAL_SCALES[a.id] || 1.0);
   muncher.position.set(0, a.aquatic ? 0.55 : 0.22, 0.5);
   cage.group.add(muncher);
   cage.eatingMesh = muncher;
 
-  playSuccess();
+  playAnimalSound(a.id);
   showToast(`🎒 ${a.emoji} ${a.name} is eating the food sack! (${a.eatSecs}s)`);
   saveGame();
   renderUI();
 }
 
+// ==================== REAL-LIFE ANIMAL SIZES ====================
+// Relative to our Human Farmer (tiny birds/bugs small, Elephants/Giraffes/Orcas HUGE!)
+const ANIMAL_SCALES = {
+  hummingbird: 0.30, scorpion: 0.34, gecko: 0.38, chipmunk: 0.40,
+  lizard: 0.44, chameleon: 0.46, pufferfish: 0.50, bunny: 0.52,
+  parrot: 0.54, toucan: 0.58, chicken: 0.56, duck: 0.58,
+  platypus: 0.60, meerkat: 0.62, farmcat: 0.64, fennecfox: 0.64,
+  dumbooctopus: 0.62, tripodfish: 0.65, anglerfish: 0.68, rattlesnake: 0.68,
+  koala: 0.78, redpanda: 0.78, wombat: 0.80, tortoise: 0.82,
+  penguin: 0.82, farmdog: 0.88, monkey: 0.86, spidermonkey: 0.88,
+  baboon: 0.92, pig: 0.92, sheep: 0.92, gulpereel: 0.95,
+  seaturtle: 1.05, kangaroo: 1.08, emu: 1.12, seal: 1.06,
+  octopus: 1.08, cow: 1.24, horse: 1.28, zebra: 1.22,
+  gorilla: 1.24, panda: 1.20, tiger: 1.22, lion: 1.24,
+  crocodile: 1.28, dolphin: 1.26, polarbear: 1.38, camel: 1.38,
+  shark: 1.44, giraffe: 1.65, elephant: 1.75, orca: 1.85,
+};
+
 function spawnAnimalInCage(cage, slotIdx) {
   const a = cage.animal;
   const mesh = createAnimalMesh(a.id);
+  const scale = ANIMAL_SCALES[a.id] || 1.0;
+  mesh.scale.setScalar(scale);
   const [sx, sz] = CAGE_SLOTS[slotIdx % CAGE_SLOTS.length];
   mesh.position.set(sx, a.aquatic ? 0.6 : 0.24, sz);
   mesh.userData.baseX = sx;
@@ -1977,7 +2163,7 @@ function finishAnimalEating(cage) {
   a.count += 1;
   spawnAnimalInCage(cage, slotIdx);
 
-  playSuccess();
+  playAnimalSound(a.id);
   showToast(`🎉 ${a.emoji} ${a.name} finished eating! (${a.count} / ${MAX_PER_ANIMAL})`);
   saveGame();
   renderUI();
@@ -2320,7 +2506,7 @@ function renderUI() {
         if (a && !a.unlocked && state.money >= a.unlockCost) {
           state.money -= a.unlockCost;
           a.unlocked = true;
-          playSuccess();
+          playAnimalSound(a.id);
           showToast(`🔓 Unlocked ${a.emoji} ${a.name} & its food in the Food Machine!`);
           saveGame();
           renderUI();

@@ -13,6 +13,8 @@ const TOUCH_GAMES = [
   { id: 'im-cold', path: '/im-cold/index.html', expectedBtn: 'btn-action' },
   { id: 'bye-bye', path: '/bye-bye/index.html', expectedBtn: 'btn-jump' },
   { id: 'world-animal-farm', path: '/world-animal-farm/index.html', expectedBtn: 'btn-farm' },
+  { id: 'the-new-sea', path: '/the-new-sea/index.html', expectedBtn: 'btn-jump' },
+  { id: 'the-force', path: '/the-force/index.html', expectedBtn: 'btn-mine' },
 ];
 
 test.describe('iPhone & Touch-Screen Controls E2E + Fuzzing', () => {

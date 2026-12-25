@@ -12,20 +12,22 @@ const localGames = [
   ['/im-cold/', "I'm Cold"],
   ['/bye-bye/', 'Bye Bye 3D'],
   ['/world-animal-farm/', 'World Animal Farm'],
+  ['/the-new-sea/', 'The New Sea'],
+  ['/the-force/', 'The Force'],
 ];
 
 async function blockThirdParties(page) {
   await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
 }
 
-test('landing page exposes all thirteen real playable games and required homepage copy', async ({ page }) => {
+test('landing page exposes all fifteen real playable games and required homepage copy', async ({ page }) => {
   await blockThirdParties(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Available games' })).toBeVisible();
-  await expect(page.getByText('Last updated December 24, 2026')).toBeVisible();
+  await expect(page.getByText('Last updated December 25, 2026')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pick a game and start playing.' })).toBeVisible();
   await expect(page.getByText("Welcome to Blake's Arcade. Each game has its own world, characters, and challenges.")).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(13);
+  await expect(page.locator('.game-card')).toHaveCount(15);
   await expect(page.locator('.coming-soon')).toHaveCount(0);
   await expect(page.getByText(/Next game\s*loading/i)).toHaveCount(0);
   await expect(page.locator('.plus')).toHaveCount(0);
@@ -43,6 +45,8 @@ test('landing page exposes all thirteen real playable games and required homepag
     "I'm Cold",
     'Bye Bye 3D',
     'World Animal Farm 3D',
+    'The New Sea',
+    'The Force',
   ]);
   await expect(page.locator('a[href="flop-and-dope/index.html"]')).toBeVisible();
   await expect(page.locator('a[href="10-military-mills/index.html"]')).toBeVisible();
@@ -57,6 +61,8 @@ test('landing page exposes all thirteen real playable games and required homepag
   await expect(page.locator('a[href="im-cold/index.html"]')).toBeVisible();
   await expect(page.locator('a[href="bye-bye/index.html"]')).toBeVisible();
   await expect(page.locator('a[href="world-animal-farm/index.html"]')).toBeVisible();
+  await expect(page.locator('a[href="the-new-sea/index.html"]')).toBeVisible();
+  await expect(page.locator('a[href="the-force/index.html"]')).toBeVisible();
 });
 
 for (const [path, title] of localGames) {

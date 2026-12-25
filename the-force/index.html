@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-game="the-force">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>The Force — Blue Castle Leader</title>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="../telemetry.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="split-divider" class="hidden"></div>
+
+  <!-- Title Screen -->
+  <div id="title-screen">
+    <div class="title-card">
+      <div class="crest">F</div>
+      <h1>THE FORCE</h1>
+      <p class="subtitle">Rule the Realistic Blue Castle, Mine Gold &amp; Battle Teams!</p>
+      <div class="title-buttons">
+        <button id="play-btn" class="royal-btn">1 Player</button>
+        <button id="play-2p-btn" class="royal-btn alt-btn">2 Players (Same Screen)</button>
+      </div>
+      <div class="mini-help">
+        <span>Walk: <b>W A S D</b> / <b>Xbox Left Stick</b></span>
+        <span>Look: <b>Drag Mouse</b> / <b>Xbox Right Stick</b></span>
+        <span>Mine Gold: Walk to the <b>Gold Mine</b> &amp; press <b>E</b> or <b>Xbox A</b></span>
+      </div>
+      <a class="splash-back" href="../">← Back to Blake Games</a>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div id="top-bar">
+      <div class="badge">
+        <span class="crest-small">F</span>
+        <div>
+          <div class="game-title">THE FORCE</div>
+          <div class="role-label" id="mode-label">Blue Castle Leader</div>
+        </div>
+      </div>
+
+      <div id="guard-speech" class="speech-bubble hidden"></div>
+
+      <div class="stats">
+        <div class="stat-pill gold-pill">🪙 P1 Money: <b id="gold-count">50</b></div>
+        <div class="stat-pill gold-pill hidden" id="p2-gold-pill">🔴 P2 Money: <b id="p2-gold-count">50</b></div>
+        <div class="stat-pill">🔵 Your Team: <b id="army-count">0</b></div>
+        <div class="stat-pill">🔴 Enemy Team: <b id="enemy-count">0</b></div>
+        <div class="stat-pill hidden" id="xbox-pill">🎮 Xbox Connected!</div>
+        <button class="mini-action-btn online-btn" id="btn-online">🌍 Join with a Person</button>
+        <button class="mini-action-btn" id="btn-2p-toggle">👥 2-Player</button>
+        <button class="mini-action-btn danger" id="btn-raid">⚔️ Battle Wave!</button>
+        <button class="mini-action-btn" id="btn-gate">Gate: Open</button>
+        <button class="mini-action-btn" id="btn-time">☀️</button>
+        <button class="mini-action-btn" id="btn-mobile-units">🛡️ Units</button>
+      </div>
+    </div>
+
+    <!-- Proximity Mine Gold Prompt -->
+    <div id="mine-prompt" class="hidden">
+      <button id="btn-mine-here" class="mine-here-btn">⛏️ You're at the Gold Mine! Press <b>E</b> / <b>Xbox A</b> or Click to Mine (+20 🪙)</button>
+    </div>
+
+    <!-- Bottom Defender Shop -->
+    <div id="bottom-panel">
+      <div id="controls-hint">
+        Walk to the glowing ⛏️ <b>Gold Mine</b> outside to earn money! &nbsp;|&nbsp; Xbox: <b>LB/RB</b> pick, <b>X</b> buy, <b>A</b> jump/mine
+      </div>
+      <div id="shop-bar">
+        <button class="unit-btn selected" data-unit="fighter">
+          <span class="u-num">1</span>
+          <span class="u-icon">⚔️</span>
+          <span class="u-name">Fighter</span>
+          <span class="u-cost">25 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="archer">
+          <span class="u-num">2</span>
+          <span class="u-icon">🏹</span>
+          <span class="u-name">Archer</span>
+          <span class="u-cost">40 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="weirdBig">
+          <span class="u-num">3</span>
+          <span class="u-icon">👹</span>
+          <span class="u-name">Weird Big Guy</span>
+          <span class="u-cost">75 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="cannon">
+          <span class="u-num">4</span>
+          <span class="u-icon">💣</span>
+          <span class="u-name">Cannon Guy</span>
+          <span class="u-cost">110 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="hugeGuy">
+          <span class="u-num">5</span>
+          <span class="u-icon">🗿</span>
+          <span class="u-name">Huge Guy</span>
+          <span class="u-cost">160 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="weirdPig">
+          <span class="u-num">6</span>
+          <span class="u-icon">🐷</span>
+          <span class="u-name">Weird Pig</span>
+          <span class="u-cost">60 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="catapultPigs">
+          <span class="u-num">7</span>
+          <span class="u-icon">🎯</span>
+          <span class="u-name">Catapult Pigs</span>
+          <span class="u-cost">140 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="yellowFlyer">
+          <span class="u-num">8</span>
+          <span class="u-icon">⚡</span>
+          <span class="u-name">Yellow Flyer</span>
+          <span class="u-cost">130 🪙</span>
+        </button>
+        <button class="unit-btn" data-unit="bigYellowFlyer">
+          <span class="u-num">9</span>
+          <span class="u-icon">🌟</span>
+          <span class="u-name">Big Yellow Flyer</span>
+          <span class="u-cost">220 🪙</span>
+        </button>
+        <button class="unit-btn galaxy-btn" data-unit="galaxyHuge">
+          <span class="u-num">10</span>
+          <span class="u-icon">🪐</span>
+          <span class="u-name">Galaxy Huge Guy</span>
+          <span class="u-cost">400 🪙</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online "Join with a Person" Modal -->
+  <div id="online-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>🌍 Join with a Person</h2>
+      <p class="modal-sub">Play against a friend at another house! Share your code or enter theirs:</p>
+
+      <div class="code-box">
+        <span>Your Game Code:</span>
+        <strong id="my-peer-code">Connecting...</strong>
+      </div>
+
+      <div id="online-connect-area">
+        <input id="friend-code-input" type="text" placeholder="Type friend's code (ex: FORCE-1234)" />
+        <button id="btn-find-friend" class="royal-btn small-btn">Find Person</button>
+      </div>
+
+      <div id="online-status" class="online-status">Waiting for a friend...</div>
+
+      <div id="online-confirm-box" class="confirm-box hidden">
+        <p id="confirm-text">Your friend is playing The Force! Do you want to play?</p>
+        <div class="confirm-actions">
+          <button id="btn-yes-play" class="royal-btn small-btn">✅ Yes, I want to play!</button>
+          <button id="btn-no-play" class="mini-action-btn danger">No thanks</button>
+        </div>
+      </div>
+
+      <button id="btn-close-online" class="mini-action-btn" style="margin-top:14px;">Close</button>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+  <script>
+    (function () {
+      var btn = document.getElementById('btn-mobile-units');
+      var panel = document.getElementById('bottom-panel');
+      if (btn && panel) {
+        btn.addEventListener('click', function () {
+          var open = panel.classList.toggle('mobile-open');
+          btn.textContent = open ? '✖ Units' : '🛡️ Units';
+          window.BlakeTouchControls && window.BlakeTouchControls.reposition && window.BlakeTouchControls.reposition();
+        });
+      }
+    })();
+  </script>
+  <script src="../touch-controls.js" data-touch-game="the-force"></script>
+</body>
+</html>

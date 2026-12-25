@@ -24,6 +24,8 @@ const FUZZ_TARGETS = [
   '/im-cold/index.html',
   '/bye-bye/index.html',
   '/world-animal-farm/index.html',
+  '/the-new-sea/index.html',
+  '/the-force/index.html',
 ];
 
 const FUZZ_KEYS = [

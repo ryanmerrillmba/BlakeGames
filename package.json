@@ -6,7 +6,7 @@
   "scripts": {
     "test": "playwright test",
     "test:browser": "playwright test",
-    "lint": "node --check telemetry.js && node --check touch-controls.js && node --check flop-and-dope/game.js && node --check 10-military-mills/audio.js && node --check 10-military-mills/characters.js && node --check 10-military-mills/game.js && node --check hogle-zoo/game.js && node --check world-animal-farm/game.js"
+    "lint": "node --check telemetry.js && node --check touch-controls.js && node --check flop-and-dope/game.js && node --check 10-military-mills/audio.js && node --check 10-military-mills/characters.js && node --check 10-military-mills/game.js && node --check hogle-zoo/game.js && node --check world-animal-farm/game.js && node --check the-new-sea/game.js && node --check the-force/game.js"
   },
   "repository": {
     "type": "git",
