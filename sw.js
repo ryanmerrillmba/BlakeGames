@@ -1,5 +1,5 @@
 /* Blake Games PWA Service Worker — network-first so updates appear immediately */
-const CACHE_NAME = 'blakegames-v1';
+const CACHE_NAME = 'blakegames-v2';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -6,8 +6,9 @@ window.Sentry = {
   init: (c) => { window.__sentryInit = c; },
   addBreadcrumb: (c) => window.__sentryCalls.push(['breadcrumb', c]),
   captureMessage: (...c) => window.__sentryCalls.push(['message', c]),
-  captureException: (...c) => window.__sentryCalls.push(['exception', c]),
+  captureException: (...c) => { window.__sentryCalls.push(['exception', c]); return 'evt-mock-1'; },
   captureFeedback: (...c) => window.__sentryCalls.push(['feedback', c]),
+  flush: async () => true,
 };
 `;
 
@@ -87,12 +88,29 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
     await expect.poll(() =>
       page.evaluate(() =>
         (window.__sentryCalls || []).some(
-          ([type, args]) => type === 'message' && String(args[0]).includes('Player Bug Report [controls] in spooky-time')
+          ([type, args]) =>
+            type === 'exception' &&
+            String(args[0]?.message || args[0]).includes('[Controls Broken] in spooky-time') &&
+            args[1]?.level === 'error' &&
+            Array.isArray(args[1]?.fingerprint) &&
+            args[1].fingerprint[0] === 'blakegames-player-report'
         )
       )
     ).toBe(true);
 
     const events = await page.evaluate(() => window.__bugEvents);
     expect(events.some((e) => e.name === 'bug_reported' && e.payload.category === 'controls')).toBe(true);
+  });
+
+  test('shows an honest warning instead of false success when Sentry CDN is blocked', async ({ page }) => {
+    await page.route(/googletagmanager/, (route) => route.fulfill({ status: 204, body: '' }));
+    await page.route(/sentry-cdn/, (route) => route.abort('blockedbyclient'));
+
+    await page.goto('/spooky-time/index.html');
+    await page.locator('#blake-bug-btn').click();
+    await page.locator('#blake-bug-note').fill('Blocked network check');
+    await page.locator('#blake-bug-submit').click();
+
+    await expect(page.locator('#blake-bug-status')).toContainText('Could not reach Sentry');
   });
 });
