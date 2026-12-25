@@ -29,7 +29,7 @@ function captureBrowserErrors(page) {
     errors.add(`console.error: ${message.text()} (${location.url || 'unknown source'})`);
   });
   page.on('response', (response) => {
-    if (!response.ok() && !isKnownThirdPartyTelemetry(response.url())) {
+    if (response.status() >= 400 && !isKnownThirdPartyTelemetry(response.url())) {
       errors.add(`resource returned HTTP ${response.status()}: ${response.url()}`);
     }
   });

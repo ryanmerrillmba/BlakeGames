@@ -89,6 +89,20 @@
         { id: 'farm', label: 'FARM', key: ' ', code: 'Space', color: '#22c55e', big: true }
       ]
     },
+    'the-new-sea': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#0d9488', big: true },
+        { id: 'form', label: 'FORM', key: 't', code: 'KeyT', color: '#a855f7' }
+      ]
+    },
+    'the-force': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'mine', label: 'MINE', key: 'e', code: 'KeyE', color: '#f59e0b', big: true },
+        { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#3b82f6' }
+      ]
+    },
     'default': {
       joystick: { up: ['ArrowUp', 'ArrowUp'], down: ['ArrowDown', 'ArrowDown'], left: ['ArrowLeft', 'ArrowLeft'], right: ['ArrowRight', 'ArrowRight'] },
       buttons: [

@@ -117,6 +117,26 @@ const ALL_LOCAL_GAMES = [
       await expect(page.locator('#splash-overlay')).toBeHidden();
     },
   },
+  {
+    id: 'the-new-sea',
+    path: '/the-new-sea/index.html',
+    hasTouchControls: true,
+    surfaceSelector: '#canvas-container canvas',
+    enterGameplay: async (page) => {
+      await page.locator('#start-btn').click();
+      await expect(page.locator('#overlay')).toBeHidden();
+    },
+  },
+  {
+    id: 'the-force',
+    path: '/the-force/index.html',
+    hasTouchControls: true,
+    surfaceSelector: '#game-container canvas',
+    enterGameplay: async (page) => {
+      await page.locator('#play-btn').click();
+      await expect(page.locator('#title-screen')).toBeHidden();
+    },
+  },
 ];
 
 async function collectButtonCollisions(page) {

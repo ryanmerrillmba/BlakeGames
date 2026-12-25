@@ -192,3 +192,85 @@ test.describe('World Animal Farm 3D', () => {
     expect([...errors]).toEqual([]);
   });
 });
+
+test.describe('The New Sea', () => {
+  test('splash screen, 6 levels, character portraits, audio assets, and 3D gameplay work cleanly', async ({ page, request }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/the-new-sea/index.html');
+
+    await expect(page.locator('#overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await expect(page.locator('#level-picker .lvl-btn')).toHaveCount(6);
+    await expect(page.locator('#char-picker .char-card')).toHaveCount(6);
+
+    // Every character portrait loads cleanly
+    const imgLoaded = await page.locator('#char-picker img').evaluateAll((imgs) =>
+      imgs.every((img) => img.complete && img.naturalWidth > 0)
+    );
+    expect(imgLoaded).toBe(true);
+
+    // Verify all 3 WAV audio assets exist
+    for (const wav of ['eat_song.wav', 'go_away.wav', 'oh.wav']) {
+      const resp = await request.head(`/the-new-sea/${wav}`);
+      expect(resp.ok(), `Missing /the-new-sea/${wav}`).toBe(true);
+    }
+
+    // Switch levels on splash screen, then start Level 1
+    await page.locator('#btn-lvl2').click();
+    await expect(page.locator('#start-btn')).toContainText('LEVEL 2');
+    await page.locator('#btn-lvl1').click();
+    await page.locator('#pick-diver').click();
+    await page.locator('#start-btn').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+
+    await expect(page.locator('#canvas-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('Space');
+
+    // Switch button re-opens the level/character overlay
+    await page.locator('#switch-btn').click();
+    await expect(page.locator('#overlay')).toBeVisible();
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('The Force', () => {
+  test('title screen, 3D Blue Castle, unit recruitment, gate/time/2P controls, and movement work cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/the-force/index.html');
+
+    await expect(page.locator('#title-screen')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#play-btn').click();
+    await expect(page.locator('#title-screen')).toBeHidden();
+    await expect(page.locator('#hud')).toBeVisible();
+
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#gold-count')).toHaveText('50');
+    await expect(page.locator('#shop-bar .unit-btn')).toHaveCount(10);
+
+    // Buy a Fighter (costs 25 gold -> 25 remaining, 1 unit on team)
+    await page.locator('#shop-bar .unit-btn[data-unit="fighter"]').click();
+    await expect(page.locator('#gold-count')).toHaveText('25');
+    await expect(page.locator('#army-count')).toHaveText('1');
+
+    // Toggle Gate, Time of Day, and Battle Wave
+    await page.locator('#btn-gate').click();
+    await page.locator('#btn-time').click();
+    await page.locator('#btn-raid').click();
+
+    // Movement, jump, and mine key
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(250);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(200);
+
+    expect([...errors]).toEqual([]);
+  });
+});

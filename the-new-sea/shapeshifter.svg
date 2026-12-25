@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">
+  <defs>
+    <radialGradient id="cosmic" cx="0.5" cy="0.5" r="0.65">
+      <stop offset="0%" stop-color="#4c1d95"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+    <linearGradient id="morph" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#facc15"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="220" fill="url(#cosmic)"/>
+  <!-- Morphing energy aura & sparks -->
+  <circle cx="160" cy="110" r="78" fill="#a855f7" opacity="0.22"/>
+  <circle cx="70" cy="50" r="5" fill="#fde047"/>
+  <circle cx="255" cy="60" r="6" fill="#2dd4bf"/>
+  <circle cx="245" cy="170" r="5" fill="#f472b6"/>
+  <circle cx="75" cy="165" r="6" fill="#38bdf8"/>
+  <!-- Morphing wing (left) & fiery claw (right) -->
+  <path d="M118 115 Q55 65 45 120 Q78 135 112 138 Z" fill="#38bdf8" opacity="0.9"/>
+  <path d="M202 115 Q260 75 270 122 Q240 142 206 138 Z" fill="#f97316" opacity="0.9"/>
+  <!-- Liquid morphing body -->
+  <path d="M115 190 Q105 110 130 68 Q160 32 192 68 Q216 112 205 190 Q160 208 115 190 Z" fill="url(#morph)"/>
+  <!-- Weird mismatched glowing eyes -->
+  <circle cx="142" cy="96" r="15" fill="#fef08a"/>
+  <circle cx="144" cy="96" r="7" fill="#0f172a"/>
+  <circle cx="180" cy="92" r="10" fill="#2dd4bf"/>
+  <circle cx="179" cy="92" r="5" fill="#0f172a"/>
+  <!-- Goofy cool morph smile -->
+  <path d="M138 126 Q160 146 184 124" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+</svg>
