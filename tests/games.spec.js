@@ -255,6 +255,10 @@ test('telemetry initializes GA and Sentry with the configured DSN and captures a
   await page.locator('body').click({ position: { x: 10, y: 10 } });
   await expect.poll(() => page.evaluate(() => window.__sentryInit?.dsn)).toContain('ingest.us.sentry.io');
   expect(await page.evaluate(() => window.BlakeTelemetry.config.measurementId)).toBe('G-HERDRBQDXN');
-  expect(await page.evaluate(() => window.__sentryInit.environment)).toBe('production');
+  expect(await page.evaluate(() => window.__sentryInit.environment)).toBe('development');
+  expect(await page.evaluate(() => window.BlakeTelemetry.resolveEnvironment('blakegames.pages.dev'))).toBe('production');
+  expect(await page.evaluate(() => window.BlakeTelemetry.resolveEnvironment('ryanmerrillmba.github.io'))).toBe('production');
+  expect(await page.evaluate(() => window.BlakeTelemetry.resolveEnvironment('dev.blakegames.pages.dev'))).toBe('development');
+  expect(await page.evaluate(() => window.__sentryInit.release)).toMatch(/^blakegames@2026\./);
   expect(await page.evaluate(() => window.__sentryCalls.some(([type]) => type === 'message'))).toBe(true);
 });

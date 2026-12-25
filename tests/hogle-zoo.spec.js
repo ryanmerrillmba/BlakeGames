@@ -47,11 +47,10 @@ test.describe('Hogle Zoo 3D', () => {
 
     // Walk forward through the big entrance into the zoo
     await page.keyboard.down('ArrowUp');
-    await page.waitForTimeout(1000);
+    await expect.poll(async () => {
+      return page.evaluate(() => window.__HOGLE_ZOO__.state.enteredZoo);
+    }, { timeout: 6000 }).toBe(true);
     await page.keyboard.up('ArrowUp');
-
-    const entered = await page.evaluate(() => window.__HOGLE_ZOO__.state.enteredZoo);
-    expect(entered).toBe(true);
     expect([...errors]).toEqual([]);
   });
 
