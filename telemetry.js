@@ -4,7 +4,7 @@
   const measurementId = 'G-HERDRBQDXN';
   const productionHosts = new Set(['blakegames.pages.dev', 'ryanmerrillmba.github.io']);
   const sentryDsn = 'https://a25ce3394b6962cd0850a87405e84a3b@o4509522489835520.ingest.us.sentry.io/4512664566890496';
-  const defaultBuildVersion = '2026.12.25.2';
+  const defaultBuildVersion = '2026.12.25.3';
 
   function resolveEnvironment(hostname) {
     return productionHosts.has(hostname) ? 'production' : 'development';
@@ -14,6 +14,11 @@
   const environment = resolveEnvironment(location.hostname);
   const pageName = document.documentElement.dataset.game || 'landing';
   const release = 'blakegames@' + (document.querySelector('meta[name="build-version"]')?.content || defaultBuildVersion);
+  const currentScriptSrc = (document.currentScript && document.currentScript.src) || location.href;
+  const telemetryBaseUrl = new URL('./', currentScriptSrc).href;
+  const sdkUrl = new URL('vendor/telemetry-sdk.min.js', telemetryBaseUrl).href;
+  const useTunnel = isProduction || location.hostname.endsWith('.blakegames.pages.dev');
+  const tunnelUrl = useTunnel ? new URL('api/report', telemetryBaseUrl).href : undefined;
 
   let loaded = false;
   let analyticsLoaded = false;
@@ -186,8 +191,9 @@
     if (loaded) return;
     loaded = true;
     sentryFailed = false;
-    script('https://browser.sentry-cdn.com/8.55.0/bundle.tracing.replay.min.js', () => {
+    script(sdkUrl, () => {
       if (!window.Sentry) {
+        loaded = false;
         sentryFailed = true;
         return;
       }
@@ -195,7 +201,7 @@
       if (isProduction && typeof window.Sentry.replayIntegration === 'function') {
         integrations.push(window.Sentry.replayIntegration({ maskAllText: false, blockAllMedia: false }));
       }
-      window.Sentry.init({
+      const sentryOptions = {
         dsn: sentryDsn,
         environment,
         release,
@@ -211,7 +217,11 @@
           };
           return event;
         }
-      });
+      };
+      if (tunnelUrl) {
+        sentryOptions.tunnel = tunnelUrl;
+      }
+      window.Sentry.init(sentryOptions);
       sentryReady = true;
       queue.splice(0).forEach(({ name, payload }) => {
         window.Sentry.addBreadcrumb({ category: 'game', message: name, data: payload, level: 'info' });
@@ -227,6 +237,7 @@
         });
       }
     }, () => {
+      loaded = false;
       sentryFailed = true;
     });
   }
@@ -262,7 +273,7 @@
     const target = event.target;
     if (target && target !== window && target.tagName) {
       const src = target.src || target.href || '';
-      if (src && !/googletagmanager|sentry-cdn/i.test(src)) {
+      if (src && !/googletagmanager|sentry-cdn|telemetry-sdk/i.test(src)) {
         emit('game_error', { message: `Resource failed: ${target.tagName}`, source: src });
         captureErrorToSentry(new Error(`Failed to load ${target.tagName}: ${src}`), {
           tags: { error_kind: 'resource_load' },
@@ -591,6 +602,8 @@
     config: {
       measurementId,
       sentryDsn,
+      sdkUrl,
+      tunnelUrl: tunnelUrl || null,
       pageName,
       release,
       environment,

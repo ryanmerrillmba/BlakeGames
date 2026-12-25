@@ -14,7 +14,7 @@ window.Sentry = {
 
 test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () => {
   test('resolves production vs development environments accurately and sets a real release tag', async ({ page }) => {
-    await page.route(/googletagmanager|sentry-cdn/, (route) => route.fulfill({ status: 204, body: '' }));
+    await page.route(/googletagmanager|sentry-cdn|telemetry-sdk/, (route) => route.fulfill({ status: 204, body: '' }));
     await page.goto('/');
 
     const info = await page.evaluate(() => ({
@@ -23,6 +23,7 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
       devSubdomain: window.BlakeTelemetry.resolveEnvironment('dev.blakegames.pages.dev'),
       localhost: window.BlakeTelemetry.resolveEnvironment('127.0.0.1'),
       release: window.BlakeTelemetry.config.release,
+      sdkUrl: window.BlakeTelemetry.config.sdkUrl,
       hasBarOnLanding: Boolean(document.getElementById('blake-arcade-bar')),
     }));
 
@@ -32,12 +33,13 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
     expect(info.localhost).toBe('development');
     expect(info.release).not.toContain('@dev');
     expect(info.release).toMatch(/^blakegames@2026\./);
+    expect(info.sdkUrl).toContain('/vendor/telemetry-sdk.min.js');
     expect(info.hasBarOnLanding).toBe(false);
   });
 
   test('eagerly initializes Sentry and reports startup/boot crashes even before any user interaction', async ({ page }) => {
     await page.route(/googletagmanager/, (route) => route.fulfill({ status: 204, body: '' }));
-    await page.route(/sentry-cdn/, (route) =>
+    await page.route(/telemetry-sdk|sentry-cdn/, (route) =>
       route.fulfill({ contentType: 'application/javascript', body: SENTRY_MOCK_BODY })
     );
 
@@ -60,7 +62,7 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
 
   test('universal arcade bar mounts Home + Bug Report modal on game pages and submits structured report to Sentry', async ({ page }) => {
     await page.route(/googletagmanager/, (route) => route.fulfill({ status: 204, body: '' }));
-    await page.route(/sentry-cdn/, (route) =>
+    await page.route(/telemetry-sdk|sentry-cdn/, (route) =>
       route.fulfill({ contentType: 'application/javascript', body: SENTRY_MOCK_BODY })
     );
 
@@ -102,9 +104,9 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
     expect(events.some((e) => e.name === 'bug_reported' && e.payload.category === 'controls')).toBe(true);
   });
 
-  test('shows an honest warning instead of false success when Sentry CDN is blocked', async ({ page }) => {
+  test('shows an honest warning instead of false success when Sentry SDK is blocked', async ({ page }) => {
     await page.route(/googletagmanager/, (route) => route.fulfill({ status: 204, body: '' }));
-    await page.route(/sentry-cdn/, (route) => route.abort('blockedbyclient'));
+    await page.route(/telemetry-sdk|sentry-cdn/, (route) => route.abort('blockedbyclient'));
 
     await page.goto('/spooky-time/index.html');
     await page.locator('#blake-bug-btn').click();

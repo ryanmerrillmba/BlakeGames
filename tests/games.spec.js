@@ -6,7 +6,7 @@ const localGames = manifest.games
   .map((g) => [g.localPath.replace(/index\.html$/, ''), g.titleRegex]);
 
 async function blockThirdParties(page) {
-  await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
+  await page.route(/googletagmanager|sentry-cdn|telemetry-sdk|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
 }
 
 test('landing page exposes all games from games.json, PWA manifest, OG preview, and category filters', async ({ page, request }) => {
@@ -227,7 +227,7 @@ test('telemetry remains inactive before consent-like interaction and records gam
 
 test('telemetry initializes GA and Sentry with the configured DSN and captures a controlled event', async ({ page }) => {
   await page.route(/googletagmanager/, (route) => route.fulfill({ status: 204, body: '' }));
-  await page.route(/sentry-cdn/, (route) => route.fulfill({
+  await page.route(/telemetry-sdk|sentry-cdn/, (route) => route.fulfill({
     contentType: 'application/javascript',
     body: `window.__sentryCalls=[];window.Sentry={init:c=>window.__sentryInit=c,addBreadcrumb:c=>window.__sentryCalls.push(['breadcrumb',c]),captureMessage:(...c)=>window.__sentryCalls.push(['message',c]),captureException:(...c)=>window.__sentryCalls.push(['exception',c])};`,
   }));

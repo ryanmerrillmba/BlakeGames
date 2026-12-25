@@ -1,11 +1,12 @@
 /* Blake Games PWA Service Worker — network-first so updates appear immediately */
-const CACHE_NAME = 'blakegames-v2';
+const CACHE_NAME = 'blakegames-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './games.json',
   './telemetry.js',
+  './vendor/telemetry-sdk.min.js',
   './touch-controls.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
