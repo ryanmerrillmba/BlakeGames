@@ -4,7 +4,7 @@
   const measurementId = 'G-HERDRBQDXN';
   const productionHosts = new Set(['blakegames.pages.dev', 'ryanmerrillmba.github.io']);
   const sentryDsn = 'https://a25ce3394b6962cd0850a87405e84a3b@o4509522489835520.ingest.us.sentry.io/4512664566890496';
-  const defaultBuildVersion = '2026.12.25';
+  const defaultBuildVersion = '2026.12.25.2';
 
   function resolveEnvironment(hostname) {
     return productionHosts.has(hostname) ? 'production' : 'development';
@@ -18,6 +18,7 @@
   let loaded = false;
   let analyticsLoaded = false;
   let sentryReady = false;
+  let sentryFailed = false;
   let hasInteracted = false;
   const pageStartMs = Date.now();
   const queue = [];
@@ -97,8 +98,21 @@
     }
   }
 
+  const REPORT_LABELS = {
+    frozen: "Frozen / Won't Load",
+    controls: 'Controls Broken',
+    sound: 'Sound Problem',
+    glitch: 'Glitch / Stuck',
+    idea: 'Cool Idea for Blake'
+  };
+
+  function makeReportId() {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
   function flushPendingReports() {
-    if (!sentryReady || !window.Sentry) return;
+    if (!sentryReady || !window.Sentry) return [];
+    const ids = [];
     pendingReports.splice(0).forEach((report) => {
       try {
         if (typeof window.Sentry.captureFeedback === 'function') {
@@ -109,8 +123,13 @@
           });
         }
       } catch (_) {}
-      window.Sentry.captureMessage(`Player Bug Report [${report.category}] in ${report.game}`, {
-        level: report.category === 'idea' ? 'info' : 'warning',
+      const label = REPORT_LABELS[report.category] || report.category;
+      const noteSnippet = report.note ? ` — "${report.note.slice(0, 90)}"` : ` (#${report.reportId})`;
+      const reportErr = new Error(`[${label}] in ${report.game}${noteSnippet}`);
+      reportErr.name = 'PlayerBugReport';
+      const eventId = window.Sentry.captureException(reportErr, {
+        level: 'error',
+        fingerprint: ['blakegames-player-report', report.game, report.category, report.reportId],
         tags: {
           user_report: 'true',
           report_category: report.category,
@@ -119,6 +138,7 @@
           touch_active: String(report.touchActive)
         },
         extra: {
+          reportId: report.reportId,
           note: report.note,
           url: report.url,
           viewport: report.viewport,
@@ -128,14 +148,49 @@
           hasScreenshot: Boolean(report.screenshot)
         }
       });
+      if (eventId) ids.push(eventId);
+    });
+    return ids;
+  }
+
+  function waitForSentryDelivery(timeoutMs = 4500) {
+    return new Promise((resolve) => {
+      const start = Date.now();
+      const finish = () => {
+        flushPendingReports();
+        if (window.Sentry && typeof window.Sentry.flush === 'function') {
+          Promise.resolve(window.Sentry.flush(Math.max(1000, timeoutMs - (Date.now() - start))))
+            .then((ok) => resolve(ok !== false))
+            .catch(() => resolve(false));
+        } else {
+          resolve(true);
+        }
+      };
+      if (sentryReady && window.Sentry) {
+        finish();
+        return;
+      }
+      const timer = setInterval(() => {
+        if (sentryReady && window.Sentry) {
+          clearInterval(timer);
+          finish();
+        } else if (sentryFailed || Date.now() - start >= timeoutMs) {
+          clearInterval(timer);
+          resolve(false);
+        }
+      }, 60);
     });
   }
 
   function loadTelemetry() {
     if (loaded) return;
     loaded = true;
+    sentryFailed = false;
     script('https://browser.sentry-cdn.com/8.55.0/bundle.tracing.replay.min.js', () => {
-      if (!window.Sentry) return;
+      if (!window.Sentry) {
+        sentryFailed = true;
+        return;
+      }
       const integrations = [];
       if (isProduction && typeof window.Sentry.replayIntegration === 'function') {
         integrations.push(window.Sentry.replayIntegration({ maskAllText: false, blockAllMedia: false }));
@@ -171,6 +226,8 @@
           tags: { verification: 'true', game: pageName }
         });
       }
+    }, () => {
+      sentryFailed = true;
     });
   }
 
@@ -307,6 +364,7 @@
 
   function submitBugReport({ category = 'glitch', note = '', includeScreenshot = true } = {}) {
     const payload = {
+      reportId: makeReportId(),
       game: pageName,
       category,
       note: String(note || '').trim().slice(0, 600),
@@ -319,7 +377,7 @@
       recentErrors: recentErrors.slice(-10),
       screenshot: includeScreenshot ? captureCanvasPreview() : ''
     };
-    emit('bug_reported', { category: payload.category, has_note: Boolean(payload.note) });
+    emit('bug_reported', { category: payload.category, has_note: Boolean(payload.note), report_id: payload.reportId });
     pendingReports.push(payload);
     loadTelemetry();
     flushPendingReports();
@@ -494,11 +552,23 @@
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal();
     });
-    modal.querySelector('#blake-bug-submit').addEventListener('click', () => {
+    const submitBtn = modal.querySelector('#blake-bug-submit');
+    submitBtn.addEventListener('click', async () => {
+      submitBtn.disabled = true;
+      statusEl.style.color = '#fde047';
+      statusEl.textContent = '⏳ Sending to Blake...';
       submitBugReport({ category: selectedCat, note: noteEl.value, includeScreenshot: true });
-      noteEl.value = '';
-      statusEl.textContent = '✅ Sent! Thanks for helping make Blake Games better!';
-      setTimeout(closeModal, 900);
+      const delivered = await waitForSentryDelivery(4500);
+      submitBtn.disabled = false;
+      if (delivered) {
+        noteEl.value = '';
+        statusEl.style.color = '#4ade80';
+        statusEl.textContent = '✅ Sent! Thanks for helping make Blake Games better!';
+        setTimeout(closeModal, 1100);
+      } else {
+        statusEl.style.color = '#fbbf24';
+        statusEl.textContent = '⚠️ Could not reach Sentry (ad blocker or offline?). Please try again!';
+      }
     });
 
     window.BlakeTelemetry.openBugReport = openModal;
