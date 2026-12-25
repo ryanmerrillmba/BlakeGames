@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { captureBrowserErrors } = require('./browser-error-capture');
+const manifest = require('../games.json');
 
 // Deterministic PRNG so fuzz runs are 100% reproducible in CI
 function mulberry32(seed) {
@@ -13,19 +14,7 @@ function mulberry32(seed) {
 
 const FUZZ_TARGETS = [
   '/',
-  '/flop-and-dope/index.html',
-  '/10-military-mills/index.html',
-  '/nut-throw-catch/index.html',
-  '/spooky-time/index.html',
-  '/build-to-survive-apocalypse/index.html',
-  '/the-game/index.html',
-  '/hogle-zoo/index.html',
-  '/vetkraft/index.html',
-  '/im-cold/index.html',
-  '/bye-bye/index.html',
-  '/world-animal-farm/index.html',
-  '/the-new-sea/index.html',
-  '/the-force/index.html',
+  ...manifest.games.filter((g) => g.localPath).map((g) => g.localPath),
 ];
 
 const FUZZ_KEYS = [

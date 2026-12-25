@@ -1,68 +1,48 @@
 const { test, expect } = require('@playwright/test');
+const manifest = require('../games.json');
 
-const localGames = [
-  ['/flop-and-dope/', 'Flope & Dope'],
-  ['/10-military-mills/', '10 vs 10'],
-  ['/nut-throw-catch/', 'Nut Throw Catch'],
-  ['/spooky-time/', 'Spooky Time'],
-  ['/build-to-survive-apocalypse/', 'Build to Survive'],
-  ['/the-game/', 'The Game'],
-  ['/hogle-zoo/', 'Hogle Zoo'],
-  ['/vetkraft/', 'VetKraft'],
-  ['/im-cold/', "I'm Cold"],
-  ['/bye-bye/', 'Bye Bye 3D'],
-  ['/world-animal-farm/', 'World Animal Farm'],
-  ['/the-new-sea/', 'The New Sea'],
-  ['/the-force/', 'The Force'],
-];
+const localGames = manifest.games
+  .filter((g) => g.localPath)
+  .map((g) => [g.localPath.replace(/index\.html$/, ''), g.titleRegex]);
 
 async function blockThirdParties(page) {
   await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
 }
 
-test('landing page exposes all fifteen real playable games and required homepage copy', async ({ page }) => {
+test('landing page exposes all games from games.json, PWA manifest, OG preview, and category filters', async ({ page, request }) => {
   await blockThirdParties(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Available games' })).toBeVisible();
-  await expect(page.getByText('Last updated December 25, 2026')).toBeVisible();
+  await expect(page.getByText(`Last updated ${manifest.lastUpdated}`)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pick a game and start playing.' })).toBeVisible();
   await expect(page.getByText("Welcome to Blake's Arcade. Each game has its own world, characters, and challenges.")).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(15);
+  await expect(page.locator('.creator-pill')).toContainText('Age 6');
+  await expect(page.locator('.game-card')).toHaveCount(manifest.games.length);
   await expect(page.locator('.coming-soon')).toHaveCount(0);
   await expect(page.getByText(/Next game\s*loading/i)).toHaveCount(0);
   await expect(page.locator('.plus')).toHaveCount(0);
-  await expect(page.locator('.game-card h3')).toHaveText([
-    'Flope & Dope',
-    '10 Military Mills',
-    'Nut Throw Catch',
-    'Spooky Time',
-    'Build to Survive Apocalypse',
-    'The Game',
-    'Survive Disasters',
-    'Hogle Zoo 3D',
-    'New Aquarium',
-    'VetKraft',
-    "I'm Cold",
-    'Bye Bye 3D',
-    'World Animal Farm 3D',
-    'The New Sea',
-    'The Force',
-  ]);
-  await expect(page.locator('a[href="flop-and-dope/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="10-military-mills/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="spooky-time/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="build-to-survive-apocalypse/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="nut-throw-catch/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="the-game/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="https://ryanmerrillmba.github.io/BlakeGames/survive-disasters/"]')).toBeVisible();
-  await expect(page.locator('a[href="hogle-zoo/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="https://ryanmerrillmba.github.io/BlakeGames/new-aquarium/"]')).toBeVisible();
-  await expect(page.locator('a[href="vetkraft/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="im-cold/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="bye-bye/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="world-animal-farm/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="the-new-sea/index.html"]')).toBeVisible();
-  await expect(page.locator('a[href="the-force/index.html"]')).toBeVisible();
+  await expect(page.locator('.game-card h3')).toHaveText(manifest.games.map((g) => g.title));
+  for (const g of manifest.games) {
+    await expect(page.locator(`a[href="${g.href}"]`)).toBeVisible();
+  }
+
+  // Verify PWA manifest, app icons, service worker, and Open Graph preview card
+  expect((await request.get('/manifest.webmanifest')).ok()).toBe(true);
+  expect((await request.get('/sw.js')).ok()).toBe(true);
+  expect((await request.head('/icons/icon-192.png')).ok()).toBe(true);
+  expect((await request.head('/icons/icon-512.png')).ok()).toBe(true);
+  expect((await request.head('/icons/apple-touch-icon.png')).ok()).toBe(true);
+  expect((await request.head('/icons/og-card.png')).ok()).toBe(true);
+  expect(await page.locator('meta[property="og:image"]').getAttribute('content')).toContain('og-card.png');
+
+  // Verify category filter pills filter cards cleanly and restore All
+  await page.locator('.filter-pill[data-filter="2player"]').click();
+  await expect(page.locator('.game-card:not(.is-filtered-out)')).toHaveCount(1);
+  await page.locator('.filter-pill[data-filter="3d"]').click();
+  const threeDCount = manifest.games.filter((g) => g.categories.includes('3d')).length;
+  await expect(page.locator('.game-card:not(.is-filtered-out)')).toHaveCount(threeDCount);
+  await page.locator('.filter-pill[data-filter="all"]').click();
+  await expect(page.locator('.game-card:not(.is-filtered-out)')).toHaveCount(manifest.games.length);
 });
 
 for (const [path, title] of localGames) {

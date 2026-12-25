@@ -45,8 +45,31 @@ const server = http.createServer((req, res) => {
         return;
       }
       const ext = path.extname(filePath).toLowerCase();
+      const mime = MIME[ext] || 'application/octet-stream';
+      const range = req.headers.range;
+      if (range && /^bytes=\d*-\d*$/.test(range)) {
+        const [startStr, endStr] = range.replace(/^bytes=/, '').split('-');
+        const start = startStr ? parseInt(startStr, 10) : 0;
+        const end = endStr ? Math.min(parseInt(endStr, 10), st2.size - 1) : st2.size - 1;
+        if (start >= st2.size || start > end) {
+          res.writeHead(416, { 'Content-Range': `bytes */${st2.size}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          'Content-Type': mime,
+          'Content-Range': `bytes ${start}-${end}/${st2.size}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Cache-Control': 'no-cache',
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        fs.createReadStream(filePath, { start, end }).pipe(res);
+        return;
+      }
       const headers = {
-        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Content-Type': mime,
+        'Accept-Ranges': 'bytes',
         'Content-Length': st2.size,
         'Cache-Control': 'no-cache',
       };

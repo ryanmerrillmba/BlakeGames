@@ -3,8 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Blake's collection of playable games." />
+    <meta name="description" content="Blake's collection of 15 playable games imagined &amp; designed by Blake (Age 6)." />
+    <meta name="theme-color" content="#12101e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Blake Games" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Blake Games — 15 Playable Games Made by Blake (Age 6)" />
+    <meta property="og:description" content="Play 15 3D worlds, animal farms, boss battles, and arcade adventures designed by a 6-year-old — built for phones &amp; desktop!" />
+    <meta property="og:url" content="https://blakegames.pages.dev/" />
+    <meta property="og:image" content="https://blakegames.pages.dev/icons/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>Blake Games</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -19,7 +32,7 @@
       </nav>
 
       <section class="hero" aria-labelledby="page-title">
-        <p class="eyebrow">LEVEL SELECT</p>
+        <p class="eyebrow">LEVEL SELECT <span class="creator-pill">✨ Designed by Blake • Age 6</span></p>
         <h1 id="page-title">Pick a game and start playing.</h1>
         <p class="intro">Welcome to Blake's Arcade. Each game has its own world, characters, and challenges.</p>
       </section>
@@ -27,10 +40,18 @@
       <section aria-labelledby="games-title">
         <div class="section-heading">
           <h2 id="games-title">Available games</h2>
-          <span>01 / 15</span>
+          <span id="games-count-label">01 / 15</span>
+        </div>
+        <div class="filter-bar" role="toolbar" aria-label="Filter games by category">
+          <button type="button" class="filter-pill active" data-filter="all">All (15)</button>
+          <button type="button" class="filter-pill" data-filter="3d">🌐 3D Worlds</button>
+          <button type="button" class="filter-pill" data-filter="animals">🐾 Animals &amp; Farms</button>
+          <button type="button" class="filter-pill" data-filter="bosses">⚔️ Boss Battles</button>
+          <button type="button" class="filter-pill" data-filter="arcade">🕹️ Classic Arcade</button>
+          <button type="button" class="filter-pill" data-filter="2player">👥 2-Player</button>
         </div>
         <div class="game-grid">
-          <article class="game-card flop-dope">
+          <article class="game-card flop-dope" data-categories="arcade bosses">
             <div class="card-art flop-art" role="img" aria-label="Giant Dad from Flop and Dope">
               <span class="flop-sun">✦</span><span class="flop-cloud">☁</span>
               <img class="tile-character flop-hero" src="flop-and-dope/assets/characters/giant-dad.png" alt="" />
@@ -44,7 +65,7 @@
             </div>
           </article>
 
-          <article class="game-card military-mills">
+          <article class="game-card military-mills" data-categories="arcade bosses">
             <div class="card-art military-art" role="img" aria-label="Linan, the Purple Stickman from 10 Military Mills">
               <span class="planet p1"></span><span class="planet p2"></span><span class="spark s1">✦</span><span class="spark s2">✦</span>
               <span class="tile-character military-character">🟣</span>
@@ -57,7 +78,7 @@
             </div>
           </article>
 
-          <article class="game-card nut-throw-catch">
+          <article class="game-card nut-throw-catch" data-categories="arcade bosses">
             <div class="card-art nut-art" role="img" aria-label="The child player character from Nut Throw Catch">
               <span class="nut-cloud nc1">☁️</span><span class="nut-cloud nc2">☁️</span>
               <span class="nut-tree">🌴</span><span class="tile-character nut-character">🧒</span><span class="nut-drop">🥜</span>
@@ -70,7 +91,7 @@
             </div>
           </article>
 
-          <article class="game-card spooky-time">
+          <article class="game-card spooky-time" data-categories="arcade bosses">
             <div class="card-art spooky-art" role="img" aria-label="The zombie player costume from Spooky Time">
               <span class="spooky-moon">☾</span><span class="tile-character spooky-character">🧟</span><span class="spooky-pumpkin">🎃</span><span class="spooky-bat">🦇</span>
             </div>
@@ -82,7 +103,7 @@
             </div>
           </article>
 
-          <article class="game-card build-survive">
+          <article class="game-card build-survive" data-categories="arcade bosses">
             <div class="card-art survive-art" role="img" aria-label="The stickman player from Build to Survive Apocalypse">
               <span class="survive-moon">☾</span><span class="tile-character survive-character">🧍</span><span class="survive-shelter">🏕️</span>
               <span class="survive-fire">🔥</span><span class="survive-skull">☠</span>
@@ -95,7 +116,7 @@
             </div>
           </article>
 
-          <article class="game-card the-game">
+          <article class="game-card the-game" data-categories="3d bosses">
             <div class="card-art the-game-art" role="img" aria-label="The Game logo">
               <span class="the-game-title">The Game</span>
             </div>
@@ -107,7 +128,7 @@
             </div>
           </article>
 
-          <article class="game-card survive-disasters">
+          <article class="game-card survive-disasters" data-categories="3d animals">
             <div class="card-art disasters-art">
               <img class="disasters-cover" src="survive-disasters/cover.jpg" alt="Survive Disasters 3D house during a thunderstorm" />
             </div>
@@ -119,8 +140,9 @@
             </div>
           </article>
 
-          <article class="game-card hogle-zoo">
+          <article class="game-card hogle-zoo" data-categories="3d animals">
             <div class="card-art hogle-zoo-art" role="img" aria-label="Hogle Zoo 3D entrance with Giraffe, Highland Cow, and Parrot">
+              <span class="new-badge">NEW!</span>
               <span class="zoo-sign">HOGLE ZOO</span>
               <span class="zoo-sun">☀️</span>
               <span class="tile-character zoo-giraffe">🦒</span>
@@ -135,8 +157,9 @@
             </div>
           </article>
 
-          <article class="game-card new-aquarium">
+          <article class="game-card new-aquarium" data-categories="3d animals">
             <div class="card-art aquarium-art">
+              <span class="new-badge">NEW!</span>
               <img class="aquarium-cover" src="new-aquarium/cover.jpg" alt="New Aquarium glowing tropical fish tank with colorful fish and treasure chest" />
             </div>
             <div class="card-body">
@@ -147,8 +170,9 @@
             </div>
           </article>
 
-          <article class="game-card vetkraft">
+          <article class="game-card vetkraft" data-categories="3d animals bosses">
             <div class="card-art vetkraft-art" role="img" aria-label="VetKraft 3D blocky animal world with Cow, Chicken, and Wheat">
+              <span class="new-badge">NEW!</span>
               <span class="vk-sign">VETKRAFT</span>
               <span class="vk-sun">☀️</span>
               <span class="tile-character vk-cow">🐄</span>
@@ -163,8 +187,9 @@
             </div>
           </article>
 
-          <article class="game-card im-cold">
+          <article class="game-card im-cold" data-categories="3d animals">
             <div class="card-art im-cold-art" role="img" aria-label="I'm Cold 3D winter world with Penguin, Seal, and Snowflakes">
+              <span class="new-badge">NEW!</span>
               <span class="cold-sign">I'M COLD</span>
               <span class="cold-snow s1">❄️</span>
               <span class="cold-snow s2">❄️</span>
@@ -179,8 +204,9 @@
             </div>
           </article>
 
-          <article class="game-card bye-bye">
+          <article class="game-card bye-bye" data-categories="3d bosses">
             <div class="card-art bye-bye-art" role="img" aria-label="Bye Bye 3D space adventure with Rocket, Sun, and Stars">
+              <span class="new-badge">NEW!</span>
               <span class="bb-sign">BYE BYE 3D</span>
               <span class="bb-star st1">⭐</span>
               <span class="bb-star st2">🌟</span>
@@ -195,8 +221,9 @@
             </div>
           </article>
 
-          <article class="game-card world-animal-farm">
+          <article class="game-card world-animal-farm" data-categories="3d animals">
             <div class="card-art waf-art" role="img" aria-label="World Animal Farm 3D with Globe, Cow, Shark, and Wheat">
+              <span class="new-badge">NEW!</span>
               <span class="waf-sign">ANIMAL FARM</span>
               <span class="waf-globe">🌍</span>
               <span class="tile-character waf-cow">🐮</span>
@@ -211,8 +238,9 @@
             </div>
           </article>
 
-          <article class="game-card the-new-sea">
+          <article class="game-card the-new-sea" data-categories="3d animals">
             <div class="card-art new-sea-art">
+              <span class="new-badge">NEW!</span>
               <img class="new-sea-cover" src="the-new-sea/stingray.jpg" alt="Stingray swimming in The New Sea 3D" />
               <span class="ns-sign">THE NEW SEA</span>
             </div>
@@ -224,8 +252,9 @@
             </div>
           </article>
 
-          <article class="game-card the-force">
+          <article class="game-card the-force" data-categories="3d bosses 2player">
             <div class="card-art the-force-art" role="img" aria-label="The Force Blue Castle with Gold Mine and Royal Defenders">
+              <span class="new-badge">NEW!</span>
               <span class="tf-sign">THE FORCE</span>
               <span class="tf-crest">F</span>
               <span class="tile-character tf-castle">🏰</span>
@@ -244,6 +273,33 @@
         </div>
       </section>
     </main>
-    <footer>© Blake Games <span>•</span> Built for big adventures</footer>
+    <footer>© Blake Games <span>•</span> Imagined &amp; designed by Blake (Age 6) <span>•</span> Add to Home Screen to play like an app</footer>
+    <script>
+      (() => {
+        const pills = document.querySelectorAll('.filter-pill');
+        const cards = document.querySelectorAll('.game-card');
+        const countLabel = document.getElementById('games-count-label');
+        const total = cards.length;
+        pills.forEach((pill) => {
+          pill.addEventListener('click', () => {
+            const cat = pill.dataset.filter;
+            pills.forEach((p) => p.classList.toggle('active', p === pill));
+            let shown = 0;
+            cards.forEach((card) => {
+              const cats = (card.dataset.categories || '').split(/\s+/);
+              const match = cat === 'all' || cats.includes(cat);
+              card.classList.toggle('is-filtered-out', !match);
+              if (match) shown++;
+            });
+            if (countLabel) {
+              countLabel.textContent = cat === 'all' ? `01 / ${String(total).padStart(2, '0')}` : `${shown} of ${total} shown`;
+            }
+          });
+        });
+        if ('serviceWorker' in navigator && location.protocol === 'https:') {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      })();
+    </script>
   </body>
 </html>

@@ -185,31 +185,36 @@ test.describe('Mobile Full-Screen Resolution, Floating Joystick & Zero Button Co
   for (const game of ALL_LOCAL_GAMES) {
     test(`${game.id}: fills touchscreen in portrait & landscape with floating joystick and zero button collisions`, async ({ browser }) => {
       test.setTimeout(45_000);
-      for (const vp of MOBILE_VIEWPORTS) {
-        const context = await browser.newContext({
-          viewport: { width: vp.width, height: vp.height },
-          hasTouch: true,
-          isMobile: true,
-        });
-        const page = await context.newPage();
-        const errors = captureBrowserErrors(page);
-        await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) =>
-          route.fulfill({ status: 204, body: '' })
-        );
+      const context = await browser.newContext({
+        viewport: { width: MOBILE_VIEWPORTS[0].width, height: MOBILE_VIEWPORTS[0].height },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const page = await context.newPage();
+      const errors = captureBrowserErrors(page);
+      await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) =>
+        route.fulfill({ status: 204, body: '' })
+      );
 
-        try {
-          await page.goto(game.path, { waitUntil: 'domcontentloaded' });
-          await page.waitForTimeout(300);
+      try {
+        await page.goto(game.path, { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(200);
 
-          // 1. Mobile viewport meta tag present
-          const vpMeta = await page.locator('meta[name="viewport"]').first().getAttribute('content');
-          expect(vpMeta || '', `${game.id} missing viewport-fit=cover`).toContain('viewport-fit=cover');
+        // 1. Mobile viewport meta tag present
+        const vpMeta = await page.locator('meta[name="viewport"]').first().getAttribute('content');
+        expect(vpMeta || '', `${game.id} missing viewport-fit=cover`).toContain('viewport-fit=cover');
 
-          // 2. Enter active gameplay (dismisses splash / hero select / costume box)
-          await game.enterGameplay(page);
-          await page.waitForTimeout(250);
+        // 2. Enter active gameplay once, then test both Portrait and Landscape orientations (like rotating a phone!)
+        await game.enterGameplay(page);
+
+        for (let idx = 0; idx < MOBILE_VIEWPORTS.length; idx++) {
+          const vp = MOBILE_VIEWPORTS[idx];
+          if (idx > 0) {
+            await page.setViewportSize({ width: vp.width, height: vp.height });
+          }
+          await page.waitForTimeout(180);
           await page.evaluate(() => window.BlakeTouchControls?.reposition?.());
-          await page.waitForTimeout(100);
+          await page.waitForTimeout(80);
 
           // 3. Playable surface fills the mobile screen (NOT teeny tiny!)
           const surface = page.locator(game.surfaceSelector).first();
@@ -263,12 +268,12 @@ test.describe('Mobile Full-Screen Resolution, Floating Joystick & Zero Button Co
           const { collisions, outOfBounds } = await collectButtonCollisions(page);
           expect(collisions, `${game.id} (${vp.name}) button collisions: ${collisions.join('; ')}`).toEqual([]);
           expect(outOfBounds, `${game.id} (${vp.name}) out-of-bounds buttons: ${outOfBounds.join('; ')}`).toEqual([]);
-
-          const filteredErrors = [...errors].filter((e) => !/ERR_ABORTED/i.test(e));
-          expect(filteredErrors, `${game.id} (${vp.name}) errors: ${filteredErrors.join('\n')}`).toEqual([]);
-        } finally {
-          await context.close();
         }
+
+        const filteredErrors = [...errors].filter((e) => !/ERR_ABORTED/i.test(e));
+        expect(filteredErrors, `${game.id} errors: ${filteredErrors.join('\n')}`).toEqual([]);
+      } finally {
+        await context.close();
       }
     });
   }
