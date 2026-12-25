@@ -3,7 +3,7 @@
 
   const measurementId = 'G-HERDRBQDXN';
   const productionHosts = new Set(['blakegames.pages.dev', 'ryanmerrillmba.github.io']);
-  const sentryDsn = 'https://42b1f53e8f6f353e4975b2207dd25944@o4512352222576640.ingest.us.sentry.io/4512352378028032';
+  const sentryDsn = 'https://a25ce3394b6962cd0850a87405e84a3b@o4509522489835520.ingest.us.sentry.io/4512664566890496';
   const defaultBuildVersion = '2026.12.25';
 
   function resolveEnvironment(hostname) {
