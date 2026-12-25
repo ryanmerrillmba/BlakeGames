@@ -2,17 +2,33 @@
   'use strict';
 
   const measurementId = 'G-HERDRBQDXN';
-  const productionHost = 'blakegames.pages.dev';
-  const isProduction = location.hostname === productionHost;
-  // A DSN is a public client identifier, not an auth token. Static Pages code
-  // needs it at runtime to report browser faults without build-time secrets.
+  const productionHosts = new Set(['blakegames.pages.dev', 'ryanmerrillmba.github.io']);
   const sentryDsn = 'https://42b1f53e8f6f353e4975b2207dd25944@o4512352222576640.ingest.us.sentry.io/4512352378028032';
+  const defaultBuildVersion = '2026.12.25';
+
+  function resolveEnvironment(hostname) {
+    return productionHosts.has(hostname) ? 'production' : 'development';
+  }
+
+  const isProduction = productionHosts.has(location.hostname);
+  const environment = resolveEnvironment(location.hostname);
   const pageName = document.documentElement.dataset.game || 'landing';
-  const release = 'blakegames@' + (document.querySelector('meta[name="build-version"]')?.content || 'dev');
+  const release = 'blakegames@' + (document.querySelector('meta[name="build-version"]')?.content || defaultBuildVersion);
+
   let loaded = false;
   let analyticsLoaded = false;
   let sentryReady = false;
+  let hasInteracted = false;
+  const pageStartMs = Date.now();
   const queue = [];
+  const pendingExceptions = [];
+  const pendingReports = [];
+  const recentErrors = [];
+
+  function recordRecentError(entry) {
+    recentErrors.push({ time: new Date().toISOString(), ...entry });
+    if (recentErrors.length > 20) recentErrors.shift();
+  }
 
   function emit(name, data = {}) {
     const payload = { game: pageName, ...data };
@@ -20,8 +36,11 @@
     window.dataLayer.push({ event: name, ...payload });
     window.dispatchEvent(new CustomEvent('blakegames:telemetry', { detail: { name, payload } }));
     if (analyticsLoaded && typeof window.gtag === 'function') window.gtag('event', name, payload);
-    if (sentryReady && window.Sentry) window.Sentry.addBreadcrumb({ category: 'game', message: name, data: payload, level: 'info' });
-    else queue.push({ name, payload });
+    if (sentryReady && window.Sentry) {
+      window.Sentry.addBreadcrumb({ category: 'game', message: name, data: payload, level: 'info' });
+    } else {
+      queue.push({ name, payload });
+    }
   }
 
   function script(src, onload, onerror) {
@@ -42,7 +61,7 @@
     const verificationRun = new URLSearchParams(location.search).has('analytics-test');
     analyticsLoaded = true;
     window.dataLayer = window.dataLayer || [];
-    window.gtag = window.gtag || function gtag(){ window.dataLayer.push(arguments); };
+    window.gtag = window.gtag || function gtag() { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
     window.gtag('config', measurementId, {
       anonymize_ip: true
@@ -50,8 +69,6 @@
     script(
       `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`,
       () => {
-        // This event is deliberately sent only after gtag.js has loaded. It gives
-        // a one-time, unambiguous check that the production tag can send data.
         if (verificationRun) {
           emit('analytics_verification', { source: 'tag_loaded' });
           reportAnalyticsVerification('tag_loaded');
@@ -59,7 +76,59 @@
       },
       () => reportAnalyticsVerification('tag_failed_to_load')
     );
-    if (pageName !== 'landing') emit('game_start', { entry: 'page_load' });
+    if (pageName !== 'landing') {
+      emit('game_start', {
+        entry: 'page_load',
+        device: window.innerWidth <= 900 ? 'mobile' : 'desktop',
+        orientation: window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait'
+      });
+    }
+  }
+
+  function captureErrorToSentry(err, context = {}) {
+    const normalized = err instanceof Error ? err : new Error(String(err || 'Unknown error'));
+    recordRecentError({ message: normalized.message, ...context });
+    if (sentryReady && window.Sentry) {
+      window.Sentry.captureException(normalized, { tags: { game: pageName, ...context.tags }, extra: context.extra });
+    } else {
+      pendingExceptions.push({ error: normalized, context });
+      // Eagerly initialize Sentry on any real crash so boot/startup crashes are never lost
+      loadTelemetry();
+    }
+  }
+
+  function flushPendingReports() {
+    if (!sentryReady || !window.Sentry) return;
+    pendingReports.splice(0).forEach((report) => {
+      try {
+        if (typeof window.Sentry.captureFeedback === 'function') {
+          window.Sentry.captureFeedback({
+            name: 'BlakeGames Player',
+            email: 'player@blakegames.pages.dev',
+            message: `[${report.category}] ${report.note || '(No extra note)'} | game=${report.game} | viewport=${report.viewport} | touch=${report.touchActive}`
+          });
+        }
+      } catch (_) {}
+      window.Sentry.captureMessage(`Player Bug Report [${report.category}] in ${report.game}`, {
+        level: report.category === 'idea' ? 'info' : 'warning',
+        tags: {
+          user_report: 'true',
+          report_category: report.category,
+          game: report.game,
+          device: report.device,
+          touch_active: String(report.touchActive)
+        },
+        extra: {
+          note: report.note,
+          url: report.url,
+          viewport: report.viewport,
+          orientation: report.orientation,
+          userAgent: report.userAgent,
+          recentErrors: report.recentErrors,
+          hasScreenshot: Boolean(report.screenshot)
+        }
+      });
+    });
   }
 
   function loadTelemetry() {
@@ -67,22 +136,40 @@
     loaded = true;
     script('https://browser.sentry-cdn.com/8.55.0/bundle.tracing.replay.min.js', () => {
       if (!window.Sentry) return;
+      const integrations = [];
+      if (isProduction && typeof window.Sentry.replayIntegration === 'function') {
+        integrations.push(window.Sentry.replayIntegration({ maskAllText: false, blockAllMedia: false }));
+      }
       window.Sentry.init({
         dsn: sentryDsn,
-        environment: location.hostname.endsWith('.pages.dev') ? 'development' : 'production',
+        environment,
         release,
+        integrations,
         tracesSampleRate: 0,
         replaysSessionSampleRate: 0,
-        replaysOnErrorSampleRate: 0,
+        replaysOnErrorSampleRate: isProduction ? 1.0 : 0,
         beforeSend(event) {
-          event.tags = { ...event.tags, game: pageName };
+          event.tags = {
+            ...event.tags,
+            game: pageName,
+            device: window.innerWidth <= 900 ? 'mobile' : 'desktop'
+          };
           return event;
         }
       });
       sentryReady = true;
-      queue.splice(0).forEach(({ name, payload }) => window.Sentry.addBreadcrumb({ category: 'game', message: name, data: payload, level: 'info' }));
+      queue.splice(0).forEach(({ name, payload }) => {
+        window.Sentry.addBreadcrumb({ category: 'game', message: name, data: payload, level: 'info' });
+      });
+      pendingExceptions.splice(0).forEach(({ error, context }) => {
+        window.Sentry.captureException(error, { tags: { game: pageName, ...context.tags }, extra: context.extra });
+      });
+      flushPendingReports();
       if (new URLSearchParams(location.search).has('sentry-test')) {
-        window.Sentry.captureMessage('BlakeGames telemetry verification', { level: 'warning', tags: { verification: 'true', game: pageName } });
+        window.Sentry.captureMessage('BlakeGames telemetry verification', {
+          level: 'warning',
+          tags: { verification: 'true', game: pageName }
+        });
       }
     });
   }
@@ -113,17 +200,337 @@
     report();
   }
 
-  ['pointerdown', 'keydown', 'touchstart'].forEach((event) => window.addEventListener(event, loadTelemetry, { once: true, passive: event !== 'keydown' }));
+  // Automatic error & boot-crash capture
   window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target && target !== window && target.tagName) {
+      const src = target.src || target.href || '';
+      if (src && !/googletagmanager|sentry-cdn/i.test(src)) {
+        emit('game_error', { message: `Resource failed: ${target.tagName}`, source: src });
+        captureErrorToSentry(new Error(`Failed to load ${target.tagName}: ${src}`), {
+          tags: { error_kind: 'resource_load' },
+          extra: { tag: target.tagName, src }
+        });
+      }
+      return;
+    }
     emit('game_error', { message: event.message || 'Unknown error', source: event.filename || '' });
-    if (sentryReady && window.Sentry) window.Sentry.captureException(event.error || new Error(event.message));
-  });
+    captureErrorToSentry(event.error || new Error(event.message || 'Unknown error'), {
+      tags: { error_kind: 'runtime_error' },
+      extra: { source: event.filename || '', lineno: event.lineno, colno: event.colno }
+    });
+  }, true);
+
   window.addEventListener('unhandledrejection', (event) => {
     emit('game_error', { message: String(event.reason || 'Unhandled rejection'), source: 'unhandledrejection' });
-    if (sentryReady && window.Sentry) window.Sentry.captureException(event.reason);
+    captureErrorToSentry(event.reason instanceof Error ? event.reason : new Error(String(event.reason || 'Unhandled rejection')), {
+      tags: { error_kind: 'unhandled_rejection' }
+    });
   });
+
+  // Capture console.error in production so silent 3D/WebGL failures reach Sentry
+  const originalConsoleError = console.error;
+  console.error = function (...args) {
+    originalConsoleError.apply(console, args);
+    const msg = args.map((a) => (a instanceof Error ? a.message : String(a))).join(' ').slice(0, 300);
+    recordRecentError({ kind: 'console.error', message: msg });
+    if (isProduction && sentryReady && window.Sentry) {
+      window.Sentry.addBreadcrumb({ category: 'console', message: msg, level: 'error' });
+    }
+  };
+
+  // WebGL context loss detection
+  document.addEventListener('webglcontextlost', () => {
+    emit('game_error', { message: 'WebGL context lost', source: 'webgl' });
+    captureErrorToSentry(new Error('WebGL context lost'), { tags: { error_kind: 'webgl_context_lost' } });
+  }, true);
+
+  // First interaction triggers Sentry + marks active play
+  ['pointerdown', 'keydown', 'touchstart'].forEach((evName) =>
+    window.addEventListener(evName, () => {
+      hasInteracted = true;
+      loadTelemetry();
+    }, { once: true, passive: evName !== 'keydown' })
+  );
+
+  // On production, eagerly load Sentry on window load so startup crashes are always captured
+  if (isProduction) {
+    window.addEventListener('load', () => {
+      loadTelemetry();
+      if (pageName !== 'landing') {
+        emit('game_loaded', {
+          load_ms: Date.now() - pageStartMs,
+          device: window.innerWidth <= 900 ? 'mobile' : 'desktop',
+          orientation: window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait'
+        });
+      }
+    }, { once: true });
+  }
+
+  // Landing page card click tracking + session duration bucket on exit
+  if (pageName === 'landing') {
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest && e.target.closest('a.play-button');
+      if (btn) {
+        const card = btn.closest('.game-card');
+        const title = card?.querySelector('h3')?.textContent?.trim() || btn.getAttribute('href');
+        emit('game_card_click', { target_game: title, href: btn.getAttribute('href') || '' });
+      }
+    });
+  } else {
+    window.addEventListener('pagehide', () => {
+      if (!hasInteracted && !isProduction) return;
+      const sec = Math.round((Date.now() - pageStartMs) / 1000);
+      const bucket = sec < 30 ? '<30s' : sec < 120 ? '30s-2m' : sec < 300 ? '2m-5m' : '5m+';
+      emit('play_duration', { seconds: sec, bucket });
+    });
+  }
+
+  // ==================== SHARED ARCADE BAR + KID-FRIENDLY BUG REPORTER ====================
+  function getHomeUrl() {
+    if (location.hostname === 'ryanmerrillmba.github.io') {
+      return 'https://blakegames.pages.dev/';
+    }
+    return '../';
+  }
+
+  function captureCanvasPreview() {
+    try {
+      const canvases = Array.from(document.querySelectorAll('canvas'));
+      const mainCanvas = canvases.find((c) => c.id !== 'minimap' && c.width > 120 && c.height > 120) || canvases[0];
+      if (!mainCanvas || typeof mainCanvas.toDataURL !== 'function') return '';
+      return mainCanvas.toDataURL('image/jpeg', 0.45).slice(0, 80000);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function submitBugReport({ category = 'glitch', note = '', includeScreenshot = true } = {}) {
+    const payload = {
+      game: pageName,
+      category,
+      note: String(note || '').trim().slice(0, 600),
+      url: location.href,
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      orientation: window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait',
+      device: window.innerWidth <= 900 ? 'mobile' : 'desktop',
+      touchActive: Boolean(window.BlakeTouchControls && window.BlakeTouchControls.isVisible && window.BlakeTouchControls.isVisible()),
+      userAgent: navigator.userAgent,
+      recentErrors: recentErrors.slice(-10),
+      screenshot: includeScreenshot ? captureCanvasPreview() : ''
+    };
+    emit('bug_reported', { category: payload.category, has_note: Boolean(payload.note) });
+    pendingReports.push(payload);
+    loadTelemetry();
+    flushPendingReports();
+    return payload;
+  }
+
+  function mountArcadeBar() {
+    if (pageName === 'landing' || !document.body || document.getElementById('blake-arcade-bar')) return;
+
+    const style = document.createElement('style');
+    style.id = 'blake-arcade-bar-style';
+    style.textContent = [
+      '#blake-arcade-bar {',
+      '  position: fixed;',
+      '  top: max(8px, env(safe-area-inset-top));',
+      '  left: max(8px, env(safe-area-inset-left));',
+      '  z-index: 2147483645;',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 5px;',
+      '  pointer-events: none;',
+      '}',
+      '#blake-home-link, #blake-bug-btn {',
+      '  pointer-events: auto;',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '  gap: 3px;',
+      '  height: 26px;',
+      '  padding: 0 9px;',
+      '  border-radius: 999px;',
+      '  border: 1.5px solid rgba(255,255,255,0.45);',
+      '  background: rgba(15,23,42,0.82);',
+      '  color: #f8fafc;',
+      '  text-decoration: none;',
+      '  font: 700 11px/1 system-ui, -apple-system, sans-serif;',
+      '  cursor: pointer;',
+      '  backdrop-filter: blur(6px);',
+      '  touch-action: manipulation;',
+      '  white-space: nowrap;',
+      '  box-shadow: 0 2px 8px rgba(0,0,0,0.3);',
+      '}',
+      '#blake-bug-btn { background: rgba(124,45,18,0.88); border-color: rgba(253,224,71,0.65); color: #fef08a; }',
+      '#blake-bug-modal {',
+      '  position: fixed;',
+      '  inset: 0;',
+      '  z-index: 2147483647;',
+      '  background: rgba(2, 6, 23, 0.78);',
+      '  backdrop-filter: blur(5px);',
+      '  display: none;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '  padding: 16px;',
+      '}',
+      '#blake-bug-modal.open { display: flex; }',
+      '.blake-bug-card {',
+      '  width: 100%;',
+      '  max-width: 420px;',
+      '  max-height: 90dvh;',
+      '  overflow-y: auto;',
+      '  background: #0f172a;',
+      '  color: #f8fafc;',
+      '  border: 2.5px solid #facc15;',
+      '  border-radius: 20px;',
+      '  padding: 18px;',
+      '  font-family: system-ui, -apple-system, sans-serif;',
+      '  box-shadow: 0 20px 50px rgba(0,0,0,0.6);',
+      '}',
+      '.blake-bug-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }',
+      '.blake-bug-head h2 { margin: 0; font-size: 18px; color: #fde047; }',
+      '.blake-bug-close { background: #334155; color: #fff; border: 0; border-radius: 999px; width: 30px; height: 30px; font-size: 14px; font-weight: 800; cursor: pointer; }',
+      '.blake-bug-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }',
+      '.blake-bug-cat {',
+      '  padding: 9px 8px;',
+      '  border-radius: 12px;',
+      '  border: 2px solid #334155;',
+      '  background: #1e293b;',
+      '  color: #f8fafc;',
+      '  font: 700 12px/1.2 system-ui, -apple-system, sans-serif;',
+      '  cursor: pointer;',
+      '  text-align: left;',
+      '}',
+      '.blake-bug-cat.selected { border-color: #facc15; background: #1e3a5f; color: #fef08a; }',
+      '.blake-bug-cat[data-cat="idea"] { grid-column: span 2; text-align: center; }',
+      '#blake-bug-note {',
+      '  width: 100%;',
+      '  min-height: 64px;',
+      '  border-radius: 12px;',
+      '  border: 1.5px solid #475569;',
+      '  background: #1e293b;',
+      '  color: #f8fafc;',
+      '  padding: 8px 10px;',
+      '  font: 500 13px/1.4 system-ui, -apple-system, sans-serif;',
+      '  resize: vertical;',
+      '  margin-bottom: 10px;',
+      '}',
+      '.blake-bug-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }',
+      '#blake-bug-submit {',
+      '  background: linear-gradient(135deg, #22c55e, #16a34a);',
+      '  color: #fff;',
+      '  border: 0;',
+      '  border-radius: 999px;',
+      '  padding: 9px 18px;',
+      '  font: 800 13px/1 system-ui, -apple-system, sans-serif;',
+      '  cursor: pointer;',
+      '}',
+      '#blake-bug-status { font-size: 13px; font-weight: 700; color: #4ade80; min-height: 18px; margin-top: 8px; text-align: center; }'
+    ].join('\n');
+    document.head.appendChild(style);
+
+    const bar = document.createElement('div');
+    bar.id = 'blake-arcade-bar';
+    bar.setAttribute('aria-label', 'Blake Games Navigation');
+    bar.innerHTML =
+      `<a id="blake-home-link" href="${getHomeUrl()}" title="Back to Blake Games">🏠</a>` +
+      `<button id="blake-bug-btn" type="button" title="Report a Bug or Idea">🐛</button>`;
+
+    const modal = document.createElement('div');
+    modal.id = 'blake-bug-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Report a bug or idea');
+    modal.innerHTML = [
+      '<div class="blake-bug-card">',
+      '  <div class="blake-bug-head">',
+      '    <h2>🐛 Report a Bug or Idea</h2>',
+      '    <button type="button" class="blake-bug-close" id="blake-bug-close" aria-label="Close">✖</button>',
+      '  </div>',
+      '  <div class="blake-bug-cats">',
+      '    <button type="button" class="blake-bug-cat selected" data-cat="frozen">🧊 Frozen / Won\'t Load</button>',
+      '    <button type="button" class="blake-bug-cat" data-cat="controls">🎮 Controls Broken</button>',
+      '    <button type="button" class="blake-bug-cat" data-cat="sound">🔊 Sound Problem</button>',
+      '    <button type="button" class="blake-bug-cat" data-cat="glitch">👾 Glitch / Stuck</button>',
+      '    <button type="button" class="blake-bug-cat" data-cat="idea">💡 Cool Idea for Blake!</button>',
+      '  </div>',
+      '  <textarea id="blake-bug-note" placeholder="Tell Blake what happened (optional — voice-to-text works too!)"></textarea>',
+      '  <div class="blake-bug-actions">',
+      '    <button type="button" id="blake-bug-submit">Send to Blake ✅</button>',
+      '  </div>',
+      '  <div id="blake-bug-status"></div>',
+      '</div>'
+    ].join('\n');
+
+    document.body.appendChild(bar);
+    document.body.appendChild(modal);
+
+    let selectedCat = 'frozen';
+    const catBtns = modal.querySelectorAll('.blake-bug-cat');
+    catBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedCat = btn.getAttribute('data-cat') || 'glitch';
+        catBtns.forEach((b) => b.classList.toggle('selected', b === btn));
+      });
+    });
+
+    const noteEl = modal.querySelector('#blake-bug-note');
+    const statusEl = modal.querySelector('#blake-bug-status');
+    const openModal = () => {
+      statusEl.textContent = '';
+      modal.classList.add('open');
+    };
+    const closeModal = () => {
+      modal.classList.remove('open');
+    };
+
+    bar.querySelector('#blake-bug-btn').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openModal();
+    });
+    modal.querySelector('#blake-bug-close').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    modal.querySelector('#blake-bug-submit').addEventListener('click', () => {
+      submitBugReport({ category: selectedCat, note: noteEl.value, includeScreenshot: true });
+      noteEl.value = '';
+      statusEl.textContent = '✅ Sent! Thanks for helping make Blake Games better!';
+      setTimeout(closeModal, 900);
+    });
+
+    window.BlakeTelemetry.openBugReport = openModal;
+    window.BlakeTelemetry.closeBugReport = closeModal;
+
+    // Ask touch-controls to place the arcade bar cleanly without overlapping any game UI
+    if (window.BlakeTouchControls && typeof window.BlakeTouchControls.reposition === 'function') {
+      window.BlakeTouchControls.reposition();
+    }
+  }
 
   startAnalytics();
 
-  window.BlakeTelemetry = { activate: loadTelemetry, track: emit, config: { measurementId, sentryDsn, pageName, release, analyticsEnabled: isProduction } };
+  window.BlakeTelemetry = {
+    activate: loadTelemetry,
+    track: emit,
+    submitBugReport,
+    resolveEnvironment,
+    getRecentErrors: () => recentErrors.slice(),
+    config: {
+      measurementId,
+      sentryDsn,
+      pageName,
+      release,
+      environment,
+      analyticsEnabled: isProduction
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountArcadeBar);
+  } else {
+    mountArcadeBar();
+  }
 })();

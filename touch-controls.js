@@ -278,7 +278,7 @@
     // Invisible "Touch Anywhere" Floating Joystick (NO visible joystick circle, never locked in one spot!)
     function isInteractiveTarget(target) {
       if (!target || !target.closest) return false;
-      return Boolean(target.closest('button, a, input, select, textarea, label, [role="button"], .btc-btn, #blake-touch-toggle, .slot'));
+      return Boolean(target.closest('button, a, input, select, textarea, label, [role="button"], .btc-btn, #blake-touch-toggle, #blake-arcade-bar, #blake-bug-modal, .slot'));
     }
 
     function setJoyDir(dir, on) {
@@ -418,7 +418,7 @@
       var rects = [];
       for (var i = 0; i < list.length; i++) {
         var el = list[i];
-        if (el === toggleBtn || el.closest('#blake-touch-controls')) continue;
+        if (el === toggleBtn || el.closest('#blake-touch-controls') || el.closest('#blake-arcade-bar') || el.closest('#blake-bug-modal')) continue;
         if (!isActuallyVisible(el)) continue;
         rects.push(el.getBoundingClientRect());
       }
@@ -482,10 +482,43 @@
         applyStyleCandidate(toggleBtn, toggleCandidates[0]);
       }
 
+      // 1b. Place shared #blake-arcade-bar (🏠 + 🐛) without overlapping game buttons or toggleBtn
+      var arcadeBar = document.getElementById('blake-arcade-bar');
+      var barRects = [];
+      if (arcadeBar && isActuallyVisible(arcadeBar)) {
+        var toggleRectNow = toggleBtn.getBoundingClientRect();
+        var barObstacles = gameRects.concat([toggleRectNow]);
+        var barCandidates = [
+          { top: 'max(8px, env(safe-area-inset-top))', right: Math.ceil(vw - toggleRectNow.left + 6) + 'px' },
+          { top: Math.ceil(toggleRectNow.bottom + 6) + 'px', right: 'max(8px, env(safe-area-inset-right))' },
+          { top: 'max(8px, env(safe-area-inset-top))', left: '50%', transform: 'translateX(-50%)' },
+          { bottom: 'max(10px, env(safe-area-inset-bottom))', left: 'max(8px, env(safe-area-inset-left))' },
+          { bottom: 'max(10px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)' },
+          { top: 'max(8px, env(safe-area-inset-top))', left: 'max(8px, env(safe-area-inset-left))' }
+        ];
+        for (var by = 8; by <= vh - 36; by += 28) {
+          barCandidates.push({ top: by + 'px', right: '8px' });
+          barCandidates.push({ top: by + 'px', left: '8px' });
+          barCandidates.push({ top: by + 'px', left: '50%', transform: 'translateX(-50%)' });
+        }
+        var placedBar = false;
+        for (var b = 0; b < barCandidates.length; b++) {
+          applyStyleCandidate(arcadeBar, barCandidates[b]);
+          if (!hitsAny(arcadeBar.getBoundingClientRect(), barObstacles, 3)) {
+            placedBar = true;
+            break;
+          }
+        }
+        if (!placedBar) {
+          applyStyleCandidate(arcadeBar, barCandidates[0]);
+        }
+        barRects.push(arcadeBar.getBoundingClientRect());
+      }
+
       if (!visible) return;
 
-      // 2. Place action button cluster in a slot that never overlaps any game button or toggleBtn
-      var obstacles = gameRects.concat([toggleBtn.getBoundingClientRect()]);
+      // 2. Place action button cluster in a slot that never overlaps any game button, arcadeBar, or toggleBtn
+      var obstacles = gameRects.concat([toggleBtn.getBoundingClientRect()], barRects);
       var defaultCluster = { right: 'max(14px, env(safe-area-inset-right))', bottom: 'max(14px, env(safe-area-inset-bottom))' };
       applyStyleCandidate(cluster, defaultCluster);
 
