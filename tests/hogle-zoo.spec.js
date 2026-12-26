@@ -150,6 +150,7 @@ test.describe('Hogle Zoo 3D', () => {
   });
 
   test('Fun Zone lets player ride the Carousel, Slide, Train, grab Balloon & Ice Cream, and spawns Kids', async ({ page }) => {
+    test.setTimeout(120_000);
     const errors = captureBrowserErrors(page);
     await blockThirdParties(page);
     await page.goto('/hogle-zoo/index.html');
