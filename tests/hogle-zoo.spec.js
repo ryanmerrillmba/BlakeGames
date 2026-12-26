@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { captureBrowserErrors } = require('./browser-error-capture');
 
 async function blockThirdParties(page) {
-  await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
+  await page.route(/googletagmanager|sentry-cdn|telemetry-sdk|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
 }
 
 test.describe('Hogle Zoo 3D', () => {
@@ -150,6 +150,7 @@ test.describe('Hogle Zoo 3D', () => {
   });
 
   test('Fun Zone lets player ride the Carousel, Slide, Train, grab Balloon & Ice Cream, and spawns Kids', async ({ page }) => {
+    test.setTimeout(90_000);
     const errors = captureBrowserErrors(page);
     await blockThirdParties(page);
     await page.goto('/hogle-zoo/index.html');

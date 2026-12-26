@@ -20,6 +20,7 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
     const info = await page.evaluate(() => ({
       prodCloudflare: window.BlakeTelemetry.resolveEnvironment('blakegames.pages.dev'),
       prodGhPages: window.BlakeTelemetry.resolveEnvironment('ryanmerrillmba.github.io'),
+      stagingSubdomain: window.BlakeTelemetry.resolveEnvironment('staging.blakegames.pages.dev'),
       devSubdomain: window.BlakeTelemetry.resolveEnvironment('dev.blakegames.pages.dev'),
       localhost: window.BlakeTelemetry.resolveEnvironment('127.0.0.1'),
       release: window.BlakeTelemetry.config.release,
@@ -29,6 +30,7 @@ test.describe('Sentry Telemetry, Boot Crash Capture & Player Bug Reporter', () =
 
     expect(info.prodCloudflare).toBe('production');
     expect(info.prodGhPages).toBe('production');
+    expect(info.stagingSubdomain).toBe('staging');
     expect(info.devSubdomain).toBe('development');
     expect(info.localhost).toBe('development');
     expect(info.release).not.toContain('@dev');
