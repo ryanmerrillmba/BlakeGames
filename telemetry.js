@@ -4,14 +4,18 @@
   const measurementId = 'G-HERDRBQDXN';
   const productionHosts = new Set(['blakegames.pages.dev', 'ryanmerrillmba.github.io']);
   const sentryDsn = 'https://a25ce3394b6962cd0850a87405e84a3b@o4509522489835520.ingest.us.sentry.io/4512664566890496';
-  const defaultBuildVersion = '2026.12.25.3';
+  const defaultBuildVersion = '2026.12.25.4';
 
   function resolveEnvironment(hostname) {
-    return productionHosts.has(hostname) ? 'production' : 'development';
+    if (productionHosts.has(hostname)) return 'production';
+    if (hostname === 'staging.blakegames.pages.dev') return 'staging';
+    return 'development';
   }
 
   const isProduction = productionHosts.has(location.hostname);
   const environment = resolveEnvironment(location.hostname);
+  const isStaging = environment === 'staging';
+  const enableSentryReplay = isProduction || isStaging;
   const pageName = document.documentElement.dataset.game || 'landing';
   const release = 'blakegames@' + (document.querySelector('meta[name="build-version"]')?.content || defaultBuildVersion);
   const currentScriptSrc = (document.currentScript && document.currentScript.src) || location.href;
@@ -198,7 +202,7 @@
         return;
       }
       const integrations = [];
-      if (isProduction && typeof window.Sentry.replayIntegration === 'function') {
+      if (enableSentryReplay && typeof window.Sentry.replayIntegration === 'function') {
         integrations.push(window.Sentry.replayIntegration({ maskAllText: false, blockAllMedia: false }));
       }
       const sentryOptions = {
@@ -208,7 +212,7 @@
         integrations,
         tracesSampleRate: 0,
         replaysSessionSampleRate: 0,
-        replaysOnErrorSampleRate: isProduction ? 1.0 : 0,
+        replaysOnErrorSampleRate: enableSentryReplay ? 1.0 : 0,
         beforeSend(event) {
           event.tags = {
             ...event.tags,
@@ -321,8 +325,8 @@
     }, { once: true, passive: evName !== 'keydown' })
   );
 
-  // On production, eagerly load Sentry on window load so startup crashes are always captured
-  if (isProduction) {
+  // On production & staging, eagerly load Sentry on window load so startup crashes are always captured
+  if (enableSentryReplay) {
     window.addEventListener('load', () => {
       loadTelemetry();
       if (pageName !== 'landing') {
@@ -395,7 +399,22 @@
     return payload;
   }
 
+  function mountEnvBanner() {
+    if (pageName !== 'landing' || !document.body || document.getElementById('blake-env-banner')) return;
+    if (!isStaging && location.hostname !== 'dev.blakegames.pages.dev') return;
+    const banner = document.createElement('div');
+    banner.id = 'blake-env-banner';
+    banner.style.cssText = isStaging
+      ? 'position:sticky;top:0;z-index:2147483644;padding:8px 14px;text-align:center;font:800 13px/1.3 system-ui,-apple-system,sans-serif;background:#f59e0b;color:#111827;border-bottom:2px solid #b45309;'
+      : 'position:sticky;top:0;z-index:2147483644;padding:8px 14px;text-align:center;font:800 13px/1.3 system-ui,-apple-system,sans-serif;background:#4f46e5;color:#ffffff;border-bottom:2px solid #312e81;';
+    banner.textContent = isStaging
+      ? '🧪 STAGING PREVIEW — Review games here before promoting to Main (blakegames.pages.dev)'
+      : '🛠️ DEV ENVIRONMENT — Active development & automated testing build';
+    document.body.prepend(banner);
+  }
+
   function mountArcadeBar() {
+    mountEnvBanner();
     if (pageName === 'landing' || !document.body || document.getElementById('blake-arcade-bar')) return;
 
     const style = document.createElement('style');

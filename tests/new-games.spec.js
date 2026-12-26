@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { captureBrowserErrors } = require('./browser-error-capture');
 
 async function blockThirdParties(page) {
-  await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) =>
+  await page.route(/googletagmanager|sentry-cdn|telemetry-sdk|\.ingest\.us\.sentry\.io/, (route) =>
     route.fulfill({ status: 204, body: '' })
   );
 }
