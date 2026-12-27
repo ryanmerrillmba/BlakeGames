@@ -110,6 +110,14 @@ footer { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 0 0 34p
 .tf-sword { position: absolute; right: 20%; bottom: 16px; font-size: 4rem; }
 .tf-gold { position: absolute; left: 50%; bottom: 16px; font-size: 3rem; }
 
+.pirates-life { background: #0c3547; box-shadow: 0 14px 40px #0006; }
+.pirates-life-art { background: linear-gradient(180deg, #38bdf8 0% 56%, #0284c7 56% 78%, #0c4a6e 100%); }
+.pl-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #fde047, #d97706); color: #1e293b; border: 3px solid #fef9c3; border-radius: 12px; padding: 4px 16px; font: 900 1.2rem Fredoka, sans-serif; letter-spacing: 0.06em; box-shadow: 0 4px 12px rgba(0,0,0,0.35); z-index: 3; white-space: nowrap; }
+.pl-sun { position: absolute; top: 12px; right: 16px; font-size: 2.3rem; }
+.pl-ship { left: 18%; bottom: 12px; font-size: 4.8rem; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35)); }
+.pl-palm { position: absolute; right: 16%; bottom: 14px; font-size: 4.5rem; }
+.pl-treasure { position: absolute; left: 50%; bottom: 14px; font-size: 2.8rem; }
+
 .creator-pill { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 212, 81, 0.16); border: 1.5px solid rgba(255, 212, 81, 0.65); color: var(--yellow); font-size: .78rem; letter-spacing: .04em; vertical-align: middle; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .filter-pill { border: 1.5px solid rgba(255,255,255,.24); background: rgba(255,255,255,.07); color: #e2daf0; border-radius: 999px; padding: 7px 14px; font: 700 .86rem "Space Grotesk", sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease, transform .12s ease; }

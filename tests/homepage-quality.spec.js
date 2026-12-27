@@ -88,6 +88,11 @@ const localInteractions = {
     await expect(page.locator('#title-screen')).toBeHidden();
     await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
   },
+  '/pirates-life/index.html': async (page) => {
+    await expect(page.locator('#btn-horn')).toBeVisible();
+    await page.locator('#btn-horn').click();
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+  },
 };
 
 test('every homepage Play link is publicly reachable and each local game starts without browser errors', async ({ page, request }) => {

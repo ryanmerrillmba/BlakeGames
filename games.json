@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "December 25, 2026",
+  "lastUpdated": "December 27, 2026",
   "creator": "Blake (Age 6)",
   "games": [
     {
@@ -10,7 +10,10 @@
       "href": "flop-and-dope/index.html",
       "localPath": "/flop-and-dope/index.html",
       "hosting": "cloudflare",
-      "categories": ["arcade", "bosses"],
+      "categories": [
+        "arcade",
+        "bosses"
+      ],
       "isNew": false,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-jump",
@@ -25,7 +28,10 @@
       "href": "10-military-mills/index.html",
       "localPath": "/10-military-mills/index.html",
       "hosting": "cloudflare",
-      "categories": ["arcade", "bosses"],
+      "categories": [
+        "arcade",
+        "bosses"
+      ],
       "isNew": false,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-fire",
@@ -40,7 +46,10 @@
       "href": "nut-throw-catch/index.html",
       "localPath": "/nut-throw-catch/index.html",
       "hosting": "cloudflare",
-      "categories": ["arcade", "bosses"],
+      "categories": [
+        "arcade",
+        "bosses"
+      ],
       "isNew": false,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-throw",
@@ -55,7 +64,10 @@
       "href": "spooky-time/index.html",
       "localPath": "/spooky-time/index.html",
       "hosting": "cloudflare",
-      "categories": ["arcade", "bosses"],
+      "categories": [
+        "arcade",
+        "bosses"
+      ],
       "isNew": false,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-action",
@@ -70,7 +82,10 @@
       "href": "build-to-survive-apocalypse/index.html",
       "localPath": "/build-to-survive-apocalypse/index.html",
       "hosting": "cloudflare",
-      "categories": ["arcade", "bosses"],
+      "categories": [
+        "arcade",
+        "bosses"
+      ],
       "isNew": false,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-use",
@@ -85,7 +100,10 @@
       "href": "the-game/index.html",
       "localPath": "/the-game/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "bosses"],
+      "categories": [
+        "3d",
+        "bosses"
+      ],
       "isNew": false,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-action",
@@ -100,7 +118,10 @@
       "href": "https://ryanmerrillmba.github.io/BlakeGames/survive-disasters/",
       "localPath": null,
       "hosting": "gh-pages",
-      "categories": ["3d", "animals"],
+      "categories": [
+        "3d",
+        "animals"
+      ],
       "isNew": false,
       "hasTouchControls": false,
       "expectedTouchBtn": null,
@@ -115,7 +136,10 @@
       "href": "hogle-zoo/index.html",
       "localPath": "/hogle-zoo/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "animals"],
+      "categories": [
+        "3d",
+        "animals"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-feed",
@@ -130,7 +154,10 @@
       "href": "https://ryanmerrillmba.github.io/BlakeGames/new-aquarium/",
       "localPath": null,
       "hosting": "gh-pages",
-      "categories": ["3d", "animals"],
+      "categories": [
+        "3d",
+        "animals"
+      ],
       "isNew": true,
       "hasTouchControls": false,
       "expectedTouchBtn": null,
@@ -145,7 +172,11 @@
       "href": "vetkraft/index.html",
       "localPath": "/vetkraft/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "animals", "bosses"],
+      "categories": [
+        "3d",
+        "animals",
+        "bosses"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-action",
@@ -160,7 +191,10 @@
       "href": "im-cold/index.html",
       "localPath": "/im-cold/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "animals"],
+      "categories": [
+        "3d",
+        "animals"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-action",
@@ -175,7 +209,10 @@
       "href": "bye-bye/index.html",
       "localPath": "/bye-bye/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "bosses"],
+      "categories": [
+        "3d",
+        "bosses"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-jump",
@@ -190,7 +227,10 @@
       "href": "world-animal-farm/index.html",
       "localPath": "/world-animal-farm/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "animals"],
+      "categories": [
+        "3d",
+        "animals"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-farm",
@@ -205,7 +245,10 @@
       "href": "the-new-sea/index.html",
       "localPath": "/the-new-sea/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "animals"],
+      "categories": [
+        "3d",
+        "animals"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-jump",
@@ -220,12 +263,33 @@
       "href": "the-force/index.html",
       "localPath": "/the-force/index.html",
       "hosting": "cloudflare",
-      "categories": ["3d", "bosses", "2player"],
+      "categories": [
+        "3d",
+        "bosses",
+        "2player"
+      ],
       "isNew": true,
       "hasTouchControls": true,
       "expectedTouchBtn": "btn-mine",
       "surfaceSelector": "#game-container canvas",
       "description": "Rule the realistic 3D Blue Castle, mine gold, build a 10-unit army, and battle waves in 1-player, 2-player, or online mode!"
+    },
+    {
+      "id": "pirates-life",
+      "number": 16,
+      "title": "Pirate's Life",
+      "titleRegex": "Pirate's Life",
+      "href": "pirates-life/index.html",
+      "localPath": "/pirates-life/index.html",
+      "hosting": "cloudflare",
+      "categories": [
+        "3d"
+      ],
+      "isNew": true,
+      "hasTouchControls": true,
+      "expectedTouchBtn": "btn-action",
+      "surfaceSelector": "#game-container canvas",
+      "description": "Ahoy! Set sail on a 3D pirate ship, spot palm-tree treasure islands, and get ready for Blake's next big 3D pirate adventure! (Coming Soon)"
     }
   ]
 }
