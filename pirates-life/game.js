@@ -188,16 +188,33 @@
   ocean.receiveShadow = true;
   scene.add(ocean);
 
-  function updateOcean(t, centerX, centerZ) {
+  function updateOcean(t, centerX, centerZ, sYaw) {
     ocean.position.set(centerX, 0, centerZ);
     const pos = oceanGeo.attributes.position;
     const col = oceanGeo.attributes.color;
+    const cosY = Math.cos(-sYaw);
+    const sinY = Math.sin(-sYaw);
     for (let i = 0; i < pos.count; i++) {
-      const wx = pos.getX(i) + centerX;
-      const wz = pos.getZ(i) + centerZ;
-      const h = Math.sin(wx * 0.15 + t * 1.3) * Math.cos(wz * 0.13 + t * 0.9) * 0.24 + Math.sin(wx * 0.36 - wz * 0.26 + t * 1.9) * 0.1;
+      const lx = pos.getX(i);
+      const lz = pos.getZ(i);
+      const wx = lx + centerX;
+      const wz = lz + centerZ;
+      let h = Math.sin(wx * 0.15 + t * 1.3) * Math.cos(wz * 0.13 + t * 0.9) * 0.22 + Math.sin(wx * 0.36 - wz * 0.26 + t * 1.9) * 0.09;
+
+      // Carve water cleanly DOWN inside the player boat's hull so water NEVER gets inside the boat!
+      const rx = lx * cosY - lz * sinY;
+      const rz = lx * sinY + lz * cosY;
+      const hullDist = Math.hypot(rx / 2.75, rz / 6.6);
+      let wakeFoam = 0;
+      if (hullDist < 1.2) {
+        const cut = Math.max(0, Math.min(1, (1.2 - hullDist) / 0.42));
+        h -= cut * 2.2;
+      } else if (hullDist < 1.5) {
+        wakeFoam = (1.5 - hullDist) * 1.1;
+      }
+
       pos.setY(i, h);
-      const foam = h > 0.24 ? (h - 0.24) * 3.0 : 0;
+      const foam = Math.min(1, (h > 0.22 ? (h - 0.22) * 3.0 : 0) + wakeFoam * 0.45);
       col.setXYZ(i, Math.min(1, 0.02 + foam * 0.85), Math.min(1, 0.2 + foam * 0.75), Math.min(1, 0.34 + foam * 0.68));
     }
     pos.needsUpdate = true; col.needsUpdate = true;
@@ -278,7 +295,9 @@
   function buildGalleon(isEnemy) {
     const g = new THREE.Group();
     g.add(buildCurvedHull(isEnemy ? darkOakMat : oakMat));
-    addBox(g, 4.3, 0.18, 8.8, 0, 1.62, -0.2, deckMat);
+    // Solid watertight lower hull core + main deck so water NEVER leaks through!
+    addBox(g, 3.8, 1.35, 8.2, 0, 0.85, -0.3, isEnemy ? darkOakMat : oakMat);
+    addBox(g, 4.3, 0.22, 8.8, 0, 1.62, -0.2, deckMat);
     addBox(g, 3.6, 1.15, 3.0, 0, 2.35, 3.65, isEnemy ? darkOakMat : oakMat);
     addBox(g, 3.75, 0.18, 3.15, 0, 2.98, 3.65, deckMat);
     addBox(g, 3.72, 0.16, 0.16, 0, 2.82, 5.18, brassMat);
@@ -439,9 +458,59 @@
   addSphere(gunnerObj.rightArm, 0.095, 0, -0.44, -0.52, glowMat);
 
   let gunnerFireAnim = 0;
-  const smokePuffs = [];
-  const smokeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 1.0, transparent: true, opacity: 0.78 });
-  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+  let wakeTimer = 0;
+  const fxParticles = [];
+  const smokeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 1.0, transparent: true, opacity: 0.72 });
+  const darkSmokeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 1.0, transparent: true, opacity: 0.78 });
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffc300, transparent: true, opacity: 0.95 });
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.95 });
+  const splashMat = new THREE.MeshStandardMaterial({ color: 0xe0f7ff, roughness: 0.2, transparent: true, opacity: 0.85 });
+  const slashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+
+  function spawnFx(pos, vx, vy, vz, radius, mat, life, gravity = 0, grow = 0.6) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 7, 6), mat.clone());
+    m.position.copy(pos);
+    scene.add(m);
+    fxParticles.push({ mesh: m, vx, vy, vz, life, maxLife: life, gravity, grow });
+  }
+
+  function spawnSplash(pos, count = 12, scale = 1.0) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = (1.5 + Math.random() * 3.5) * scale;
+      spawnFx(
+        new THREE.Vector3(pos.x, 0.35, pos.z),
+        Math.cos(a) * spd,
+        (4.5 + Math.random() * 4.5) * scale,
+        Math.sin(a) * spd,
+        (0.18 + Math.random() * 0.22) * scale,
+        splashMat,
+        0.75 + Math.random() * 0.35,
+        14.0,
+        0.35
+      );
+    }
+  }
+
+  function spawnExplosion(pos, count = 14) {
+    spawnFx(pos, 0, 0.6, 0, 1.35, flashMat, 0.22, 0, 3.2);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 2.0 + Math.random() * 6.0;
+      const isFire = i % 2 === 0;
+      spawnFx(
+        pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.2)),
+        Math.cos(a) * spd,
+        2.5 + Math.random() * 5.0,
+        Math.sin(a) * spd,
+        isFire ? 0.38 : 0.55,
+        isFire ? fireMat : darkSmokeMat,
+        isFire ? 0.55 : 1.15,
+        isFire ? 8.0 : -1.2,
+        isFire ? 0.4 : 1.3
+      );
+    }
+  }
 
   [[28, -28], [-52, -45], [14, -90]].forEach(([ix, iz]) => {
     const isl = new THREE.Group();
@@ -658,6 +727,7 @@
     if (fishingCooldown > 0) return;
     fishingCooldown = 2.4;
     const roll = Math.random();
+    spawnSplash(ship.position.clone().add(new THREE.Vector3(0, 0, -4.5)), 14, 0.9);
     if (roll < 0.52) {
       fishCaught++;
       showRealisticCatch('fish');
@@ -777,14 +847,22 @@
     ball.position.copy(startPos).addScaledVector(dir, 2.6);
     scene.add(ball);
     cannonballs.push({ mesh: ball, vel: dir.multiplyScalar(32).add(new THREE.Vector3(0, 3.2, 0)), fromEnemy: false });
-    // Cannoneer lights the cannon + muzzle flash & white smoke puff!
+    // Cannoneer lights the cannon + realistic fiery muzzle blast & expanding smoke!
     gunnerFireAnim = 1.0;
-    const muzzleWorld = new THREE.Vector3(-2.35, 2.25, -0.4).applyMatrix4(ship.matrixWorld);
-    const flash = addSphere(scene, 0.55, muzzleWorld.x, muzzleWorld.y, muzzleWorld.z, flashMat);
-    smokePuffs.push({ mesh: flash, life: 0.16, vy: 0.5, grow: 2.5 });
-    for (let p = 0; p < 3; p++) {
-      const puff = addSphere(scene, 0.42 + p * 0.12, muzzleWorld.x + (p - 1) * 0.3, muzzleWorld.y + 0.15, muzzleWorld.z + (p - 1) * 0.2, smokeMat);
-      smokePuffs.push({ mesh: puff, life: 1.1, vy: 1.8, grow: 1.4 });
+    const muzzleWorld = new THREE.Vector3(-2.35, 2.35, -0.4).applyMatrix4(ship.matrixWorld);
+    spawnFx(muzzleWorld, 0, 0.3, 0, 0.65, flashMat, 0.16, 0, 3.0);
+    for (let p = 0; p < 6; p++) {
+      spawnFx(
+        muzzleWorld.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, Math.random() * 0.3, (Math.random() - 0.5) * 0.5)),
+        (Math.random() - 0.5) * 1.8,
+        1.2 + Math.random() * 1.4,
+        (Math.random() - 0.5) * 1.8,
+        0.32 + Math.random() * 0.25,
+        p < 2 ? fireMat : smokeMat,
+        p < 2 ? 0.28 : 1.05,
+        p < 2 ? 0 : -0.4,
+        1.2
+      );
     }
     if (statusMsg) statusMsg.textContent = '💥 CANNONEER FIRED! BOOM! Cannonball away!';
     updateHud();
@@ -792,6 +870,13 @@
 
   function slashSword() {
     swordSwing = 1.0;
+    const pPos = new THREE.Vector3();
+    playerObj.root.getWorldPosition(pPos);
+    const arc = new THREE.Mesh(new THREE.RingGeometry(0.65, 1.35, 14, 1, 0, Math.PI * 0.85), slashMat.clone());
+    arc.position.set(pPos.x, pPos.y + 1.25, pPos.z);
+    arc.rotation.set(Math.PI * 0.42, shipYaw + playerYaw, 0);
+    scene.add(arc);
+    fxParticles.push({ mesh: arc, vx: 0, vy: 0.5, vz: 0, life: 0.24, maxLife: 0.24, gravity: 0, grow: 1.8 });
     if (encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss') {
       krakenHp = Math.max(0, krakenHp - 1);
       krakenArms.forEach((a) => { a.recoil = 1.0; });
@@ -869,14 +954,22 @@
     swordSwing = Math.max(0, swordSwing - dt * 4.2);
     gunnerFireAnim = Math.max(0, gunnerFireAnim - dt * 3.0);
 
-    for (let i = smokePuffs.length - 1; i >= 0; i--) {
-      const sp = smokePuffs[i];
-      sp.life -= dt;
-      sp.mesh.position.y += sp.vy * dt;
-      sp.mesh.scale.addScalar(sp.grow * dt);
-      if (sp.life <= 0) {
-        scene.remove(sp.mesh);
-        smokePuffs.splice(i, 1);
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const fx = fxParticles[i];
+      fx.life -= dt;
+      fx.vy -= fx.gravity * dt;
+      fx.mesh.position.x += fx.vx * dt;
+      fx.mesh.position.y += fx.vy * dt;
+      fx.mesh.position.z += fx.vz * dt;
+      fx.mesh.scale.addScalar(fx.grow * dt);
+      if (fx.mesh.material && fx.mesh.material.transparent) {
+        fx.mesh.material.opacity = Math.max(0, (fx.life / fx.maxLife) * 0.85);
+      }
+      if (fx.life <= 0) {
+        scene.remove(fx.mesh);
+        if (fx.mesh.geometry) fx.mesh.geometry.dispose();
+        if (fx.mesh.material) fx.mesh.material.dispose();
+        fxParticles.splice(i, 1);
       }
     }
 
@@ -938,10 +1031,18 @@
       playerObj.root.rotation.y = 0;
     }
 
-    updateOcean(t, ship.position.x, ship.position.z);
-    ship.position.y = Math.sin(t * 1.4) * 0.2;
-    ship.rotation.set(Math.cos(t * 1.1) * 0.02, shipYaw, Math.sin(t * 1.3) * 0.03);
+    updateOcean(t, ship.position.x, ship.position.z, shipYaw);
+    ship.position.y = 0.52 + Math.sin(t * 1.4) * 0.14;
+    ship.rotation.set(Math.cos(t * 1.1) * 0.018, shipYaw, Math.sin(t * 1.3) * 0.025);
     flag.rotation.y = Math.sin(t * 5.2) * 0.28;
+
+    // Realistic foaming ocean wake behind the ship when sailing!
+    wakeTimer -= dt;
+    if (Math.abs(shipSpeed) > 1.8 && wakeTimer <= 0) {
+      wakeTimer = 0.09;
+      const sternWorld = new THREE.Vector3((Math.random() - 0.5) * 2.2, 0.2, 5.4).applyMatrix4(ship.matrixWorld);
+      spawnFx(new THREE.Vector3(sternWorld.x, 0.18, sternWorld.z), (Math.random() - 0.5) * 0.8, 0.25, (Math.random() - 0.5) * 0.8, 0.36, splashMat, 1.0, 0, 1.1);
+    }
 
     humans.forEach((h) => {
       if (h.isPlayer) {
@@ -1039,16 +1140,21 @@
       const cb = cannonballs[i];
       cb.vel.y -= 13 * dt;
       cb.mesh.position.addScaledVector(cb.vel, dt);
+      if (Math.random() < 0.55) {
+        spawnFx(cb.mesh.position.clone(), 0, 0.3, 0, 0.16, smokeMat, 0.32, 0, 0.6);
+      }
       let hit = false;
       if (cb.fromEnemy) {
         if (cb.mesh.position.distanceTo(ship.position.clone().add(new THREE.Vector3(0, 2, 0))) < 4.2) {
           playerHp = Math.max(10, playerHp - 6);
+          spawnExplosion(cb.mesh.position.clone(), 12);
           hit = true;
           if (statusMsg) statusMsg.textContent = `💥 Enemy cannonball hit your hull! (${playerHp}% — click 🎣 Fish to heal!)`;
         }
       } else {
         if (encounterType === 'enemy_ship' && cb.mesh.position.distanceTo(enemyShip.position.clone().add(new THREE.Vector3(0, 2, 0))) < 6.5) {
           enemyHp = Math.max(0, enemyHp - 2);
+          spawnExplosion(cb.mesh.position.clone(), 16);
           hit = true;
           if (enemyHp <= 0) {
             const nextProg = Math.min(100, voyageProgress + 25);
@@ -1063,6 +1169,7 @@
           }
         } else if ((encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss') && cb.mesh.position.distanceTo(krakenBoss.position.clone().add(new THREE.Vector3(0, 3.5, 0))) < 7.5) {
           krakenHp = Math.max(0, krakenHp - 2);
+          spawnExplosion(cb.mesh.position.clone(), 16);
           hit = true;
           if (krakenHp <= 0) {
             if (encounterType === 'kraken_final_boss') {
@@ -1075,7 +1182,8 @@
           }
         }
       }
-      if (hit || cb.mesh.position.y < -0.5) {
+      if (hit || cb.mesh.position.y < 0.1) {
+        if (!hit) spawnSplash(cb.mesh.position.clone(), 14, 1.15);
         scene.remove(cb.mesh);
         cannonballs.splice(i, 1);
       }
