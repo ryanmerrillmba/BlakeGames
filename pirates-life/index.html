@@ -8,17 +8,21 @@
   <script defer src="../telemetry.js"></script>
 </head>
 <body>
-  <div id="game-container" aria-label="Pirate's Life 3D Ocean Preview"></div>
+  <div id="game-container" aria-label="Pirate's Life 3D Realistic Pirate Cove Set"></div>
 
   <div class="hud">
-    <div class="badge">🏴‍☠️ GAME 16 • 3D ADVENTURE</div>
-    <h1>Pirate's Life</h1>
-    <p class="subtitle">Coming Soon! Blake's brand-new 3D pirate adventure is being built right now!</p>
-    <div class="controls-row">
-      <button id="btn-horn" type="button" class="pirate-btn">🎺 Ahoy! Wave the Flag</button>
-      <button id="btn-spin" type="button" class="pirate-btn secondary">🧭 Spin the Spyglass</button>
+    <div class="hud-top">
+      <div class="title-block">
+        <span class="badge">🏴‍☠️ PIRATE COVE SET • 3D</span>
+        <h1>Pirate's Life</h1>
+      </div>
+      <div class="treasure-pill" id="treasure-counter">🪙 0 / 3 Chests</div>
     </div>
-    <p id="status-msg" class="status-msg">⚓ Drag or tap to look around Pirate Cove!</p>
+    <div class="controls-row">
+      <button id="btn-horn" type="button" class="pirate-btn">💥 Fire Cannons!</button>
+      <button id="btn-spin" type="button" class="pirate-btn secondary">⛵ Sail Ship</button>
+    </div>
+    <p id="status-msg" class="status-msg">🧭 Drag to look around the Pirate Set • WASD / Arrows to sail • Space to fire!</p>
   </div>
 
   <script src="../vendor/three-r128.min.js"></script>

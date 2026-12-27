@@ -10,7 +10,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 55%, #0c4a6e 100%);
+  background: #102033;
   font-family: 'Fredoka', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
   color: #fff;
   user-select: none;
@@ -21,6 +21,11 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+  cursor: grab;
+}
+
+#game-container:active {
+  cursor: grabbing;
 }
 
 #game-container canvas {
@@ -31,73 +36,87 @@ body {
 
 .hud {
   position: fixed;
-  top: max(18px, env(safe-area-inset-top));
+  top: max(14px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  width: min(92vw, 520px);
-  padding: 18px 22px;
-  border-radius: 24px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 3px solid #fbbf24;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  width: min(94vw, 540px);
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: rgba(15, 22, 34, 0.62);
+  border: 2px solid rgba(245, 194, 91, 0.72);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(8px);
-  text-align: center;
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.title-block {
+  text-align: left;
 }
 
 .badge {
   display: inline-block;
-  padding: 4px 12px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: #fbbf24;
-  color: #1e293b;
-  font-size: 0.8rem;
+  background: linear-gradient(180deg, #f8d477, #d99326);
+  color: #1c1306;
+  font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  margin-bottom: 8px;
+  margin-bottom: 3px;
 }
 
 h1 {
-  font-size: clamp(1.9rem, 5vw, 2.7rem);
+  font-size: clamp(1.35rem, 3.8vw, 1.85rem);
   line-height: 1.05;
-  color: #fef08a;
-  text-shadow: 0 3px 0 #78350f;
-  margin-bottom: 8px;
+  color: #fef3c7;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 
-.subtitle {
-  font-size: 0.98rem;
-  line-height: 1.35;
-  color: #e0f2fe;
-  margin-bottom: 14px;
+.treasure-pill {
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1.5px solid #fbbf24;
+  color: #fde68a;
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .controls-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .pirate-btn {
   cursor: pointer;
   border: none;
-  border-radius: 16px;
-  padding: 10px 16px;
+  border-radius: 14px;
+  padding: 8px 15px;
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  color: #1e293b;
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
-  box-shadow: 0 4px 0 #b45309;
+  color: #1e1608;
+  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
+  box-shadow: 0 3px 0 #78350f;
   transition: transform 0.1s ease;
 }
 
 .pirate-btn.secondary {
-  color: #fff;
-  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-  box-shadow: 0 4px 0 #075985;
+  color: #f8fafc;
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+  box-shadow: 0 3px 0 #0c4a6e;
 }
 
 .pirate-btn:active {
@@ -105,6 +124,7 @@ h1 {
 }
 
 .status-msg {
-  font-size: 0.85rem;
-  color: #bae6fd;
+  font-size: 0.8rem;
+  color: #e2e8f0;
+  text-align: center;
 }
