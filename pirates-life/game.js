@@ -13,6 +13,9 @@
   const cannonBtn = document.getElementById('btn-horn');
   const slashBtn = document.getElementById('btn-slash');
   const fishBtn = document.getElementById('btn-fish');
+  const useFishBtn = document.getElementById('btn-use-fish');
+  const useOctopusBtn = document.getElementById('btn-use-octopus');
+  const useSharkBtn = document.getElementById('btn-use-shark');
   const modeBtn = document.getElementById('btn-spin');
 
   if (!container || typeof THREE === 'undefined') {
@@ -506,6 +509,11 @@
   let octopusCaught = 0;
   let sharkCaught = 0;
   let fishingCooldown = 0;
+  let speedBoostTimer = 0;
+  let inkStunTimer = 0;
+  let inkCloudGroup = null;
+  let activeSharkGroup = null;
+  let activeSharkTimer = 0;
 
   let cannonCooldown = 0;
   let camYawOffset = 0;
@@ -528,6 +536,18 @@
 
     if (fishBtn) {
       fishBtn.textContent = fishingCooldown > 0 ? '🎣 Reeling...' : '🎣 Fish';
+    }
+    if (useFishBtn) {
+      useFishBtn.textContent = speedBoostTimer > 0 ? `🐟 Boost! (${fishCaught})` : `🐟 Eat Fish (${fishCaught})`;
+      useFishBtn.classList.toggle('empty', fishCaught <= 0);
+    }
+    if (useOctopusBtn) {
+      useOctopusBtn.textContent = inkStunTimer > 0 ? `🐙 Inked! (${octopusCaught})` : `🐙 Ink Cloud (${octopusCaught})`;
+      useOctopusBtn.classList.toggle('empty', octopusCaught <= 0);
+    }
+    if (useSharkBtn) {
+      useSharkBtn.textContent = activeSharkTimer > 0 ? `🦈 Chomping! (${sharkCaught})` : `🦈 Send Shark (${sharkCaught})`;
+      useSharkBtn.classList.toggle('empty', sharkCaught <= 0);
     }
 
     if (encounterType === 'none') {
@@ -619,19 +639,96 @@
     const roll = Math.random();
     if (roll < 0.52) {
       fishCaught++;
-      playerHp = Math.min(100, playerHp + 10);
       showRealisticCatch('fish');
-      if (statusMsg) statusMsg.textContent = '🐟 SPLASH! You caught a realistic Tropical Fish! (+10% Hull!)';
+      if (statusMsg) statusMsg.textContent = '🐟 SPLASH! Caught a realistic Fish! Click 🐟 Eat Fish to heal +25% & get Speed Boost!';
     } else if (roll < 0.82) {
       octopusCaught++;
-      playerHp = Math.min(100, playerHp + 15);
       showRealisticCatch('octopus');
-      if (statusMsg) statusMsg.textContent = '🐙 WHOA! You caught a realistic Octopus! (+15% Hull!)';
+      if (statusMsg) statusMsg.textContent = '🐙 WHOA! Caught a realistic Octopus! Click 🐙 Ink Cloud to blind & stun enemies!';
     } else {
       sharkCaught++;
-      playerHp = Math.min(100, playerHp + 20);
       showRealisticCatch('shark');
-      if (statusMsg) statusMsg.textContent = '🦈 CHOMP! You reeled in a realistic Great White Shark! (+20% Hull!)';
+      if (statusMsg) statusMsg.textContent = '🦈 CHOMP! Caught a Great White Shark! Click 🦈 Send Shark to bite a Boss for 5 DAMAGE!';
+    }
+    updateHud();
+  }
+
+  const inkMat = new THREE.MeshStandardMaterial({ color: 0x160a24, roughness: 0.9, transparent: true, opacity: 0.82 });
+
+  function useFish() {
+    if (fishCaught <= 0) {
+      if (statusMsg) statusMsg.textContent = '🎣 You need a Fish first! Click 🎣 Fish to catch one!';
+      return;
+    }
+    fishCaught--;
+    playerHp = Math.min(100, playerHp + 25);
+    speedBoostTimer = 6.5;
+    if (statusMsg) statusMsg.textContent = '🐟 YUM! Grilled Fish healed +25% Hull AND gave your ship a 6s Speed Wind Boost!';
+    updateHud();
+  }
+
+  function useOctopus() {
+    if (octopusCaught <= 0) {
+      if (statusMsg) statusMsg.textContent = '🎣 You need an Octopus first! Click 🎣 Fish to catch one!';
+      return;
+    }
+    octopusCaught--;
+    inkStunTimer = 6.5;
+    if (inkCloudGroup) scene.remove(inkCloudGroup);
+    inkCloudGroup = new THREE.Group();
+    const inkCenter = encounterType === 'enemy_ship'
+      ? enemyShip.position.clone()
+      : (encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss')
+        ? krakenBoss.position.clone()
+        : ship.position.clone();
+    inkCloudGroup.position.set(inkCenter.x, 1.4, inkCenter.z);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI * 2) / 8;
+      addSphere(inkCloudGroup, 1.6 + (i % 3) * 0.5, Math.cos(a) * 3.2, (i % 2) * 1.1, Math.sin(a) * 3.2, inkMat);
+    }
+    scene.add(inkCloudGroup);
+    if (statusMsg) statusMsg.textContent = '🐙 SPLORT! Giant Octopus Ink Cloud blinds & stuns the Enemy Ship / Kraken for 6 seconds!';
+    updateHud();
+  }
+
+  function useShark() {
+    if (sharkCaught <= 0) {
+      if (statusMsg) statusMsg.textContent = '🎣 You need a Shark first! Click 🎣 Fish to catch one!';
+      return;
+    }
+    sharkCaught--;
+    if (activeSharkGroup) scene.remove(activeSharkGroup);
+    activeSharkGroup = new THREE.Group();
+    activeSharkGroup.position.set(ship.position.x, 0.35, ship.position.z - 4);
+    addSphere(activeSharkGroup, 0.55, 0, 0, 0, sharkTopMat, 0.68, 0.72, 3.4);
+    addSphere(activeSharkGroup, 0.48, 0, -0.15, -0.05, sharkBellyMat, 0.58, 0.5, 3.0);
+    addBox(activeSharkGroup, 0.08, 0.95, 0.62, 0, 0.58, 0, sharkTopMat, -0.42, 0, 0);
+    addBox(activeSharkGroup, 0.08, 1.0, 0.5, 0, 0.16, 1.7, sharkTopMat, 0.38, 0, 0);
+    scene.add(activeSharkGroup);
+    activeSharkTimer = 4.5;
+
+    if (encounterType === 'enemy_ship') {
+      enemyHp = Math.max(0, enemyHp - 5);
+      if (enemyHp <= 0) {
+        const nextProg = Math.min(100, voyageProgress + 25);
+        finishEncounter(`🦈 CHOMP VICTORY! Your Great White Shark sank the Enemy Ship! (+25% → ${nextProg}%)`, 25);
+      } else if (statusMsg) {
+        statusMsg.textContent = `🦈 CHOMP!! Your Great White Shark bit the Enemy Ship for 5 HUGE DAMAGE! (${enemyHp} HP left!)`;
+      }
+    } else if (encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss') {
+      krakenHp = Math.max(0, krakenHp - 5);
+      krakenArms.forEach((a) => { a.recoil = 1.0; });
+      if (krakenHp <= 0) {
+        if (encounterType === 'kraken_final_boss') {
+          finishEncounter('🦈🏆 CHOMP VICTORY! Your Great White Shark helped beat the WHOLE Kraken Final Boss! YOU WIN!', 0, true);
+        } else {
+          finishEncounter('🦈 Your Great White Shark chased off the rare Kraken Tentacles! (+25% Voyage!)', 25);
+        }
+      } else if (statusMsg) {
+        statusMsg.textContent = `🦈 CHOMP!! Your Great White Shark bit the Kraken for 5 HUGE DAMAGE! (${krakenHp} HP left!)`;
+      }
+    } else if (statusMsg) {
+      statusMsg.textContent = '🦈 Your Guard Great White Shark is patrolling the waves beside your ship!';
     }
     updateHud();
   }
@@ -686,6 +783,9 @@
   if (cannonBtn) cannonBtn.addEventListener('click', tryFireCannon);
   if (slashBtn) slashBtn.addEventListener('click', slashSword);
   if (fishBtn) fishBtn.addEventListener('click', goFishing);
+  if (useFishBtn) useFishBtn.addEventListener('click', useFish);
+  if (useOctopusBtn) useOctopusBtn.addEventListener('click', useOctopus);
+  if (useSharkBtn) useSharkBtn.addEventListener('click', useShark);
   if (modeBtn) {
     modeBtn.addEventListener('click', () => {
       mode = mode === 'sail' ? 'human' : 'sail';
@@ -698,6 +798,9 @@
     if (e.code === 'Space') tryFireCannon();
     if (e.code === 'KeyF') slashSword();
     if (e.code === 'KeyG') goFishing();
+    if (e.code === 'Digit1') useFish();
+    if (e.code === 'Digit2') useOctopus();
+    if (e.code === 'Digit3') useShark();
     if (e.code === 'KeyE') { mode = mode === 'sail' ? 'human' : 'sail'; updateHud(); }
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -731,7 +834,33 @@
 
     cannonCooldown = Math.max(0, cannonCooldown - dt);
     fishingCooldown = Math.max(0, fishingCooldown - dt);
+    speedBoostTimer = Math.max(0, speedBoostTimer - dt);
+    inkStunTimer = Math.max(0, inkStunTimer - dt);
     swordSwing = Math.max(0, swordSwing - dt * 4.2);
+
+    if (inkCloudGroup) {
+      inkCloudGroup.rotation.y += dt * 0.6;
+      if (inkStunTimer <= 0) {
+        scene.remove(inkCloudGroup);
+        inkCloudGroup = null;
+      }
+    }
+
+    if (activeSharkGroup) {
+      activeSharkTimer -= dt;
+      const sharkGoal = encounterType === 'enemy_ship'
+        ? enemyShip.position.clone()
+        : (encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss')
+          ? krakenBoss.position.clone()
+          : new THREE.Vector3(ship.position.x + Math.cos(t * 2.2) * 8.5, 0.35, ship.position.z + Math.sin(t * 2.2) * 8.5);
+      sharkGoal.y = 0.35 + Math.sin(t * 6) * 0.12;
+      activeSharkGroup.lookAt(sharkGoal.x, 0.35, sharkGoal.z);
+      activeSharkGroup.position.lerp(sharkGoal, Math.min(1, dt * 3.0));
+      if (activeSharkTimer <= 0) {
+        scene.remove(activeSharkGroup);
+        activeSharkGroup = null;
+      }
+    }
 
     if (catchGroup) {
       catchTimer -= dt;
@@ -757,7 +886,8 @@
       playerObj.root.position.copy(playerLocalPos);
       playerObj.root.rotation.y = playerYaw;
     } else {
-      shipSpeed += (moveFwd * 12.5 - shipSpeed) * Math.min(1, dt * 2.5);
+      const maxSpd = speedBoostTimer > 0 ? 20.0 : 12.5;
+      shipSpeed += (moveFwd * maxSpd - shipSpeed) * Math.min(1, dt * 2.5);
       shipYaw -= moveSide * 1.3 * dt;
       const fwd = new THREE.Vector3(-Math.sin(shipYaw), 0, -Math.cos(shipYaw));
       ship.position.addScaledVector(fwd, shipSpeed * dt);
@@ -796,7 +926,7 @@
       enemyShip.position.lerp(targetPos, Math.min(1, dt * 1.2));
       enemyShip.lookAt(ship.position.x, enemyShip.position.y, ship.position.z);
       enemyFireTimer -= dt;
-      if (enemyFireTimer <= 0) {
+      if (enemyFireTimer <= 0 && inkStunTimer <= 0) {
         enemyFireTimer = 3.4;
         const start = enemyShip.position.clone().add(new THREE.Vector3(0, 2.2, 0));
         const dir = ship.position.clone().add(new THREE.Vector3(0, 2.0, 0)).sub(start).normalize();
@@ -824,7 +954,7 @@
         });
       });
       krakenSlamCooldown -= dt;
-      if (krakenSlamCooldown <= 0 && krakenEmerge > 0.8) {
+      if (krakenSlamCooldown <= 0 && krakenEmerge > 0.8 && inkStunTimer <= 0) {
         krakenSlamCooldown = 4.2;
         playerHp = Math.max(10, playerHp - 5);
         if (statusMsg) statusMsg.textContent = '🦑 Kraken tentacle slammed your hull! Click 🎣 Fish to heal, ⚔️ Slash, or 💥 Blast!';

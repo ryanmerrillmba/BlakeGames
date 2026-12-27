@@ -239,6 +239,35 @@ h1 {
   transform: translateY(2px);
 }
 
+.bag-row {
+  margin-bottom: 6px;
+}
+
+.bag-btn {
+  cursor: pointer;
+  border: 1.5px solid #38bdf8;
+  border-radius: 11px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #f0f9ff;
+  background: linear-gradient(180deg, #0284c7 0%, #075985 100%);
+  box-shadow: 0 2px 0 #0c4a6e;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.bag-btn.empty {
+  opacity: 0.45;
+  border-color: #64748b;
+  background: rgba(30, 41, 59, 0.75);
+  box-shadow: none;
+}
+
+.bag-btn:active {
+  transform: translateY(2px);
+}
+
 .status-msg {
   font-size: 0.76rem;
   color: #f1f5f9;
