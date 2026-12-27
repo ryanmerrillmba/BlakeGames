@@ -36,16 +36,16 @@ body {
 
 .hud {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
+  top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  width: min(94vw, 540px);
-  padding: 12px 16px;
+  width: min(95vw, 590px);
+  padding: 11px 15px;
   border-radius: 20px;
-  background: rgba(15, 22, 34, 0.62);
-  border: 2px solid rgba(245, 194, 91, 0.72);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  background: rgba(12, 19, 30, 0.72);
+  border: 2px solid rgba(245, 194, 91, 0.75);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
 }
 
@@ -54,7 +54,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
 }
 
 .title-block {
@@ -69,26 +69,39 @@ body {
   color: #1c1306;
   font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  margin-bottom: 3px;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
 }
 
 h1 {
-  font-size: clamp(1.35rem, 3.8vw, 1.85rem);
+  font-size: clamp(1.25rem, 3.6vw, 1.75rem);
   line-height: 1.05;
   color: #fef3c7;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 
-.treasure-pill {
-  padding: 6px 12px;
-  border-radius: 14px;
-  background: rgba(251, 191, 36, 0.2);
-  border: 1.5px solid #fbbf24;
-  color: #fde68a;
+.stats-col {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.stat-pill {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(168, 42, 92, 0.35);
+  border: 1.5px solid #f472b6;
+  color: #fce7f3;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.78rem;
   white-space: nowrap;
+}
+
+.stat-pill.enemy {
+  background: rgba(185, 28, 28, 0.35);
+  border-color: #f87171;
+  color: #fee2e2;
 }
 
 .controls-row {
@@ -103,14 +116,27 @@ h1 {
   cursor: pointer;
   border: none;
   border-radius: 14px;
-  padding: 8px 15px;
+  padding: 8px 13px;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: #1e1608;
   background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
   box-shadow: 0 3px 0 #78350f;
-  transition: transform 0.1s ease;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.pirate-btn.locked {
+  opacity: 0.55;
+  background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+  color: #e2e8f0;
+  box-shadow: 0 3px 0 #1e293b;
+}
+
+.pirate-btn.sword {
+  color: #fff;
+  background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+  box-shadow: 0 3px 0 #450a0a;
 }
 
 .pirate-btn.secondary {
@@ -124,7 +150,7 @@ h1 {
 }
 
 .status-msg {
-  font-size: 0.8rem;
-  color: #e2e8f0;
+  font-size: 0.78rem;
+  color: #f1f5f9;
   text-align: center;
 }

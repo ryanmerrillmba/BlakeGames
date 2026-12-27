@@ -8,21 +8,25 @@
   <script defer src="../telemetry.js"></script>
 </head>
 <body>
-  <div id="game-container" aria-label="Pirate's Life 3D Realistic Pirate Cove Set"></div>
+  <div id="game-container" aria-label="Pirate's Life 3D Realistic Pirate Cove"></div>
 
   <div class="hud">
     <div class="hud-top">
       <div class="title-block">
-        <span class="badge">🏴‍☠️ PIRATE COVE SET • 3D</span>
+        <span class="badge" id="mode-badge">🧑 CAPTAIN WALKING</span>
         <h1>Pirate's Life</h1>
       </div>
-      <div class="treasure-pill" id="treasure-counter">🪙 0 / 3 Chests</div>
+      <div class="stats-col">
+        <div class="stat-pill" id="kraken-pill">🦑 Kraken: 6 HP</div>
+        <div class="stat-pill enemy" id="enemy-pill">🏴‍☠️ Enemy Ship: 5 HP</div>
+      </div>
     </div>
     <div class="controls-row">
-      <button id="btn-horn" type="button" class="pirate-btn">💥 Fire Cannons!</button>
-      <button id="btn-spin" type="button" class="pirate-btn secondary">⛵ Sail Ship</button>
+      <button id="btn-horn" type="button" class="pirate-btn">💥 Fire Cannons</button>
+      <button id="btn-slash" type="button" class="pirate-btn sword">⚔️ Slash Tentacle</button>
+      <button id="btn-spin" type="button" class="pirate-btn secondary">⛵ Steer Ship</button>
     </div>
-    <p id="status-msg" class="status-msg">🧭 Drag to look around the Pirate Set • WASD / Arrows to sail • Space to fire!</p>
+    <p id="status-msg" class="status-msg">🦑 Watch out! Huge Kraken squid arms are trying to grab you! WASD/Arrows = Move • F = Sword • Space = Cannons</p>
   </div>
 
   <script src="../vendor/three-r128.min.js"></script>
