@@ -3,13 +3,16 @@
   const statusMsg = document.getElementById('status-msg');
   const modeBadge = document.getElementById('mode-badge');
   const hullPill = document.getElementById('hull-pill');
-  const winsPill = document.getElementById('wins-pill');
+  const catchPill = document.getElementById('catch-pill');
+  const voyageLabel = document.getElementById('voyage-label');
+  const voyageFill = document.getElementById('voyage-fill');
   const bossBarWrap = document.getElementById('boss-bar-wrap');
   const bossNameEl = document.getElementById('boss-name');
   const bossHpText = document.getElementById('boss-hp-text');
   const bossBarFill = document.getElementById('boss-bar-fill');
   const cannonBtn = document.getElementById('btn-horn');
   const slashBtn = document.getElementById('btn-slash');
+  const fishBtn = document.getElementById('btn-fish');
   const modeBtn = document.getElementById('btn-spin');
 
   if (!container || typeof THREE === 'undefined') {
@@ -29,7 +32,6 @@
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0xd8a882, 0.0055);
-
   const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.2, 340);
 
   // --- Procedural Realistic PBR Textures ---
@@ -89,33 +91,25 @@
     return new THREE.CanvasTexture(c);
   }
 
-  function makeKrakenSkinTexture() {
+  function makeSpottedSeaSkin(cTop, cMid, cBot, spotCol) {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
     const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#5a1632');
-    grad.addColorStop(0.5, '#3b0e21');
-    grad.addColorStop(1, '#260816');
+    grad.addColorStop(0, cTop); grad.addColorStop(0.5, cMid); grad.addColorStop(1, cBot);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
-    // Realistic mottled deep-sea squid spots & glistening ridges
-    for (let i = 0; i < 220; i++) {
-      const x = (i * 67) % 256;
-      const y = (i * 113) % 256;
-      const r = 3 + (i % 7);
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(180,68,108,0.22)' : 'rgba(15,4,10,0.28)';
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 200; i++) {
+      ctx.fillStyle = i % 3 === 0 ? spotCol : 'rgba(10,4,10,0.22)';
+      ctx.beginPath(); ctx.arc((i * 67) % 256, (i * 113) % 256, 3 + (i % 7), 0, Math.PI * 2); ctx.fill();
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     return tex;
   }
 
-  const oakTex = makeWoodTexture('#5c3419', 'rgba(28,14,5,0.45)', 8);
-  oakTex.repeat.set(2, 2);
+  const oakTex = makeWoodTexture('#5c3419', 'rgba(28,14,5,0.45)', 8); oakTex.repeat.set(2, 2);
   const darkOakTex = makeWoodTexture('#2e180a', 'rgba(10,5,2,0.55)', 10);
-  const deckTex = makeWoodTexture('#7c532e', 'rgba(42,24,10,0.42)', 12);
-  deckTex.repeat.set(2, 4);
+  const deckTex = makeWoodTexture('#7c532e', 'rgba(42,24,10,0.42)', 12); deckTex.repeat.set(2, 4);
 
   const oakMat = new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.78 });
   const darkOakMat = new THREE.MeshStandardMaterial({ map: darkOakTex, roughness: 0.82 });
@@ -142,27 +136,30 @@
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x231710, roughness: 0.55 });
   const beardMat = new THREE.MeshStandardMaterial({ color: 0x2a1b12, roughness: 0.9 });
 
-  const krakenSkinMat = new THREE.MeshStandardMaterial({ map: makeKrakenSkinTexture(), roughness: 0.22, metalness: 0.16 });
+  const krakenSkinMat = new THREE.MeshStandardMaterial({ map: makeSpottedSeaSkin('#5a1632', '#3b0e21', '#260816', 'rgba(180,68,108,0.25)'), roughness: 0.22, metalness: 0.16 });
   const krakenSuckerMat = new THREE.MeshStandardMaterial({ color: 0xc98c8a, roughness: 0.34 });
   const krakenEyeMat = new THREE.MeshStandardMaterial({ color: 0xffc83b, emissive: 0xff8c00, emissiveIntensity: 2.4, roughness: 0.15 });
 
-  // --- Golden-Hour Sky & Lighting ---
+  // Realistic Sea Creature Materials (Fish, Octopus, Great White Shark)
+  const fishScaleMat = new THREE.MeshStandardMaterial({ map: makeSpottedSeaSkin('#1f5f8b', '#3885a8', '#8bbdd4', 'rgba(210,240,255,0.28)'), roughness: 0.16, metalness: 0.62 });
+  const fishBellyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.4 });
+  const octopusSkinMat = new THREE.MeshStandardMaterial({ map: makeSpottedSeaSkin('#b84426', '#8f2d19', '#611a0e', 'rgba(245,148,96,0.32)'), roughness: 0.22, metalness: 0.12 });
+  const sharkTopMat = new THREE.MeshStandardMaterial({ color: 0x4b5866, roughness: 0.26, metalness: 0.18 });
+  const sharkBellyMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f5, roughness: 0.34, metalness: 0.05 });
+
+  // --- Sky & Lighting ---
   const skyCanvas = document.createElement('canvas');
   skyCanvas.width = 64; skyCanvas.height = 256;
   const sctx = skyCanvas.getContext('2d');
   const sgrad = sctx.createLinearGradient(0, 0, 0, 256);
-  sgrad.addColorStop(0.0, '#1d467a');
-  sgrad.addColorStop(0.34, '#4a7ba8');
-  sgrad.addColorStop(0.5, '#f2aa6b');
-  sgrad.addColorStop(0.56, '#ffd49b');
-  sgrad.addColorStop(0.64, '#1c4f6b');
-  sgrad.addColorStop(1.0, '#0a2235');
+  sgrad.addColorStop(0.0, '#1d467a'); sgrad.addColorStop(0.34, '#4a7ba8');
+  sgrad.addColorStop(0.5, '#f2aa6b'); sgrad.addColorStop(0.56, '#ffd49b');
+  sgrad.addColorStop(0.64, '#1c4f6b'); sgrad.addColorStop(1.0, '#0a2235');
   sctx.fillStyle = sgrad; sctx.fillRect(0, 0, 64, 256);
   scene.add(new THREE.Mesh(
     new THREE.SphereGeometry(260, 24, 16),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyCanvas), side: THREE.BackSide, fog: false })
   ));
-
   const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff0c2, fog: false }));
   sunDisc.position.set(105, 38, -135);
   scene.add(sunDisc);
@@ -178,7 +175,7 @@
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
-  // --- Animated Sunlit Ocean ---
+  // --- Animated Ocean ---
   const oceanGeo = new THREE.PlaneGeometry(360, 360, 86, 86);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanPosAttr = oceanGeo.attributes.position;
@@ -200,12 +197,11 @@
       const foam = h > 0.24 ? (h - 0.24) * 3.0 : 0;
       col.setXYZ(i, Math.min(1, 0.02 + foam * 0.85), Math.min(1, 0.2 + foam * 0.75), Math.min(1, 0.34 + foam * 0.68));
     }
-    pos.needsUpdate = true;
-    col.needsUpdate = true;
+    pos.needsUpdate = true; col.needsUpdate = true;
     oceanGeo.computeVertexNormals();
   }
 
-  // --- Geometry Helpers ---
+  // --- Helpers ---
   function addBox(parent, w, h, d, x, y, z, mat, rx = 0, ry = 0, rz = 0) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
@@ -315,35 +311,30 @@
     return g;
   }
 
-  // --- Realistic Articulated Human Builder ---
+  // --- Realistic Human Builder ---
   const humans = [];
   function buildRealisticHuman(parent, x, y, z, opts = {}) {
     const { isCaptain = false, isPlayer = false, coat = coatRedMat, skin = skinMat } = opts;
     const root = new THREE.Group();
     root.position.set(x, y, z);
     parent.add(root);
-
     const leftLeg = new THREE.Group(); leftLeg.position.set(-0.14, 0.88, 0); root.add(leftLeg);
     addCyl(leftLeg, 0.095, 0.08, 0.48, 0, -0.24, 0, pantsMat, 0, 0, 0, 10);
     addCyl(leftLeg, 0.09, 0.1, 0.42, 0, -0.66, 0.02, bootMat, 0, 0, 0, 10);
-
     const rightLeg = new THREE.Group(); rightLeg.position.set(0.14, 0.88, 0); root.add(rightLeg);
     addCyl(rightLeg, 0.095, 0.08, 0.48, 0, -0.24, 0, pantsMat, 0, 0, 0, 10);
     addCyl(rightLeg, 0.09, 0.1, 0.42, 0, -0.66, 0.02, bootMat, 0, 0, 0, 10);
-
     addCyl(root, 0.23, 0.19, 0.68, 0, 1.24, 0, coat, 0, 0, 0, 12);
     addBox(root, 0.22, 0.46, 0.22, 0, 1.26, -0.14, shirtMat);
     addCyl(root, 0.22, 0.22, 0.1, 0, 0.94, 0, bootMat, 0, 0, 0, 12);
     addBox(root, 0.14, 0.12, 0.08, 0, 0.94, -0.21, brassMat);
     addSphere(root, 0.12, -0.25, 1.5, 0, coat);
     addSphere(root, 0.12, 0.25, 1.5, 0, coat);
-
     addCyl(root, 0.07, 0.08, 0.16, 0, 1.63, 0, skin, 0, 0, 0, 10);
     addSphere(root, 0.165, 0, 1.8, 0, skin, 0.92, 1.08, 0.96);
     addSphere(root, 0.024, -0.055, 1.82, -0.145, ironMat);
     addSphere(root, 0.024, 0.055, 1.82, -0.145, ironMat);
     addBox(root, 0.15, 0.09, 0.09, 0, 1.69, -0.11, beardMat);
-
     if (isCaptain) {
       addCyl(root, 0.15, 0.18, 0.14, 0, 1.95, 0, bootMat, 0, 0, 0, 10);
       addCyl(root, 0.34, 0.34, 0.04, 0, 1.91, 0, bootMat, 0.14, 0, 0, 3);
@@ -351,26 +342,72 @@
     } else {
       addCyl(root, 0.168, 0.168, 0.09, 0, 1.89, 0, coatRedMat, 0, 0, 0, 10);
     }
-
     const leftArm = new THREE.Group(); leftArm.position.set(-0.29, 1.5, 0); root.add(leftArm);
     addCyl(leftArm, 0.075, 0.065, 0.52, 0, -0.25, 0, coat, 0, 0, 0, 10);
     addSphere(leftArm, 0.068, 0, -0.54, 0, skin);
-
     const rightArm = new THREE.Group(); rightArm.position.set(0.29, 1.5, 0); root.add(rightArm);
     addCyl(rightArm, 0.075, 0.065, 0.52, 0, -0.25, 0, coat, 0, 0, 0, 10);
     addSphere(rightArm, 0.068, 0, -0.54, 0, skin);
-
     if (isCaptain) {
       addBox(rightArm, 0.05, 0.05, 0.22, 0, -0.54, -0.14, brassMat);
       addBox(rightArm, 0.028, 0.075, 0.88, 0, -0.52, -0.64, steelMat);
     }
-
     const h = { root, leftLeg, rightLeg, leftArm, rightArm, isPlayer };
-    humans.push(h);
-    return h;
+    humans.push(h); return h;
   }
 
-  // --- Player Ship, Crew & Tropical Islands ---
+  // --- Realistic 3D Fish, Octopus & Great White Shark Catch Models ---
+  let catchGroup = null;
+  let catchTimer = 0;
+
+  function showRealisticCatch(kind) {
+    if (catchGroup) ship.remove(catchGroup);
+    catchGroup = new THREE.Group();
+    catchGroup.position.set(0, 4.1, -1.6);
+    ship.add(catchGroup);
+    catchTimer = 4.2;
+
+    if (kind === 'fish') {
+      // Realistic metallic blue-silver Tropical Tuna / Snapper
+      addSphere(catchGroup, 0.45, 0, 0, 0, fishScaleMat, 0.55, 0.72, 2.2);
+      addSphere(catchGroup, 0.38, 0, -0.11, 0, fishBellyMat, 0.45, 0.5, 1.9);
+      addBox(catchGroup, 0.05, 0.62, 0.45, 0, 0.04, 1.02, fishScaleMat, 0.35, 0, 0);
+      addBox(catchGroup, 0.05, 0.38, 0.58, 0, 0.36, 0.05, fishScaleMat, -0.35, 0, 0);
+      [-1, 1].forEach((side) => {
+        addBox(catchGroup, 0.42, 0.05, 0.22, side * 0.32, -0.06, -0.15, fishScaleMat, 0, side * 0.35, side * -0.35);
+        addSphere(catchGroup, 0.055, side * 0.19, 0.09, -0.62, ironMat);
+      });
+    } else if (kind === 'octopus') {
+      // Realistic mottled reddish-orange Octopus with 8 curved suction-cup arms
+      addSphere(catchGroup, 0.48, 0, 0.38, 0, octopusSkinMat, 0.95, 1.25, 1.05);
+      [-1, 1].forEach((side) => {
+        addSphere(catchGroup, 0.075, side * 0.25, 0.2, -0.36, krakenEyeMat);
+        addSphere(catchGroup, 0.038, side * 0.27, 0.2, -0.42, ironMat);
+      });
+      for (let a = 0; a < 8; a++) {
+        const ang = (a * Math.PI * 2) / 8;
+        const arm = new THREE.Group();
+        arm.rotation.y = ang;
+        catchGroup.add(arm);
+        addCyl(arm, 0.06, 0.105, 0.72, 0, -0.12, 0.32, octopusSkinMat, 0.75, 0, 0, 8);
+        addCyl(arm, 0.025, 0.06, 0.68, 0, -0.42, 0.78, octopusSkinMat, 1.25, 0, 0, 8);
+        addSphere(arm, 0.04, 0, -0.25, 0.48, krakenSuckerMat);
+        addSphere(arm, 0.032, 0, -0.48, 0.82, krakenSuckerMat);
+      }
+    } else {
+      // Realistic Great White Shark
+      addSphere(catchGroup, 0.52, 0, 0, 0, sharkTopMat, 0.68, 0.72, 3.2);
+      addSphere(catchGroup, 0.45, 0, -0.15, -0.05, sharkBellyMat, 0.58, 0.5, 2.85);
+      addBox(catchGroup, 0.07, 0.78, 0.58, 0, 0.5, 0, sharkTopMat, -0.42, 0, 0);
+      addBox(catchGroup, 0.07, 0.95, 0.48, 0, 0.16, 1.62, sharkTopMat, 0.38, 0, 0);
+      [-1, 1].forEach((side) => {
+        addBox(catchGroup, 0.95, 0.06, 0.42, side * 0.62, -0.09, -0.18, sharkTopMat, 0, side * 0.32, side * -0.32);
+        addSphere(catchGroup, 0.055, side * 0.24, 0.08, -1.1, ironMat);
+      });
+    }
+  }
+
+  // --- Player Ship, Crew & Islands ---
   const ship = buildGalleon(false);
   scene.add(ship);
   const flag = addBox(ship, 2.1, 1.0, 0.06, 1.05, 11.7, -0.2, ironMat);
@@ -382,7 +419,6 @@
   buildRealisticHuman(ship, -1.25, 1.72, -1.8, { coat: coatNavyMat, skin: skinDarkMat });
   buildRealisticHuman(ship, 1.15, 1.72, -2.6, { coat: coatNavyMat, skin: skinMat });
 
-  // Tropical islands scattered in the ocean to explore
   [[28, -28], [-52, -45], [14, -90]].forEach(([ix, iz]) => {
     const isl = new THREE.Group();
     isl.position.set(ix, 0, iz);
@@ -396,25 +432,25 @@
     }
   });
 
-  // --- Rare Encounter #1: Realistic Enemy Pirate Galleon (starts hidden!) ---
+  // --- Enemy Ship & Full Kraken Boss (both start hidden!) ---
   const enemyShip = buildGalleon(true);
   enemyShip.visible = false;
   enemyShip.position.set(0, -20, -100);
   scene.add(enemyShip);
   buildRealisticHuman(enemyShip, 0, 3.08, 3.0, { isCaptain: true, coat: coatBlackMat, skin: skinDarkMat });
 
-  // --- Rare Encounter #2: WHOLE Realistic Giant Kraken Boss (Head + Glowing Eyes + 8 Tentacles — starts hidden!) ---
   const krakenBoss = new THREE.Group();
   krakenBoss.visible = false;
   krakenBoss.position.set(0, -20, -20);
   scene.add(krakenBoss);
 
-  // Massive domed mantle/head + side fins + glowing amber eyes
-  addSphere(krakenBoss, 3.2, 0, 4.2, 0, krakenSkinMat, 1.0, 1.65, 1.15);
+  const krakenHeadGroup = new THREE.Group();
+  krakenBoss.add(krakenHeadGroup);
+  addSphere(krakenHeadGroup, 3.2, 0, 4.2, 0, krakenSkinMat, 1.0, 1.65, 1.15);
   [-1, 1].forEach((side) => {
-    addBox(krakenBoss, 2.4, 1.8, 0.45, side * 2.8, 6.2, 0, krakenSkinMat, 0, 0, side * 0.45);
-    addSphere(krakenBoss, 0.58, side * 1.65, 2.35, 2.55, krakenEyeMat);
-    addSphere(krakenBoss, 0.28, side * 1.75, 2.35, 3.05, ironMat);
+    addBox(krakenHeadGroup, 2.4, 1.8, 0.45, side * 2.8, 6.2, 0, krakenSkinMat, 0, 0, side * 0.45);
+    addSphere(krakenHeadGroup, 0.58, side * 1.65, 2.35, 2.55, krakenEyeMat);
+    addSphere(krakenHeadGroup, 0.28, side * 1.75, 2.35, 3.05, ironMat);
   });
 
   const krakenArms = [];
@@ -431,9 +467,7 @@
       const rBot = 0.75 * (1 - frac) + 0.16 * frac;
       const rTop = 0.64 * (1 - frac) + 0.08 * frac;
       addCyl(pivot, rTop, rBot, 1.65, 0, 0.82, 0, krakenSkinMat, 0, 0, 0, 10);
-      for (let k = 0; k < 2; k++) {
-        addSphere(pivot, rBot * 0.34, 0, 0.45 + k * 0.65, -rBot * 0.84, krakenSuckerMat);
-      }
+      for (let k = 0; k < 2; k++) addSphere(pivot, rBot * 0.34, 0, 0.45 + k * 0.65, -rBot * 0.84, krakenSuckerMat);
       segs.push(pivot);
       parentNode = pivot;
     }
@@ -442,29 +476,36 @@
 
   // --- Gameplay State ---
   const keys = Object.create(null);
-  let mode = 'sail'; // Start sailing to explore calm open ocean!
+  let mode = 'sail';
   let shipSpeed = 0;
   let shipYaw = 0.25;
   let playerYaw = 0;
   let walkCycle = 0;
   let swordSwing = 0;
   let playerHp = 100;
-  let bossesDefeated = 0;
 
-  // Rare Encounters ("none", "enemy_ship", "kraken_boss")
-  let encounterType = 'none';
-  let encounterCooldown = 12.0; // Calm sea first!
+  // Progression: 0-49% = Enemy Ships only | 50-99% = Enemy Ships common, Kraken Tentacles rare | 100% = Whole Kraken Final Boss!
+  let voyageProgress = 0;
+  let encounterType = 'none'; // 'none', 'enemy_ship', 'kraken_tentacles', 'kraken_final_boss'
+  let encounterCooldown = 10.0;
   let sailDistance = 0;
+  let gameWon = false;
 
   const ENEMY_MAX_HP = 18;
   let enemyHp = ENEMY_MAX_HP;
   let enemyAngle = 0;
   let enemyFireTimer = 3.4;
 
-  const KRAKEN_MAX_HP = 25;
-  let krakenHp = KRAKEN_MAX_HP;
+  const TENTACLES_MAX_HP = 14;
+  const KRAKEN_BOSS_MAX_HP = 25;
+  let krakenHp = KRAKEN_BOSS_MAX_HP;
   let krakenEmerge = 0;
-  let krakenGrabCooldown = 4.0;
+  let krakenSlamCooldown = 4.2;
+
+  let fishCaught = 0;
+  let octopusCaught = 0;
+  let sharkCaught = 0;
+  let fishingCooldown = 0;
 
   let cannonCooldown = 0;
   let camYawOffset = 0;
@@ -474,9 +515,20 @@
 
   function updateHud() {
     if (hullPill) hullPill.textContent = `❤️ Hull: ${playerHp}%`;
-    if (winsPill) winsPill.textContent = `🏆 Bosses: ${bossesDefeated}`;
+    if (catchPill) catchPill.textContent = `🐟 ${fishCaught} • 🐙 ${octopusCaught} • 🦈 ${sharkCaught}`;
     if (modeBadge) modeBadge.textContent = mode === 'sail' ? '⛵ SAILING THE SEA' : '🧑 CAPTAIN WALKING';
     if (modeBtn) modeBtn.textContent = mode === 'sail' ? '🧑 Walk Deck' : '⛵ Steer Ship';
+    if (voyageFill) voyageFill.style.width = `${voyageProgress}%`;
+    if (voyageLabel) {
+      if (gameWon) voyageLabel.textContent = '🏆 VOYAGE COMPLETE! Champion of the Seven Seas!';
+      else if (voyageProgress < 50) voyageLabel.textContent = `🗺️ Voyage: ${voyageProgress}% (Enemy Ships only — Kraken unlocks at 50%!)`;
+      else if (voyageProgress < 100) voyageLabel.textContent = `🗺️ Voyage: ${voyageProgress}% (Halfway! Ships common, Kraken hands rare!)`;
+      else voyageLabel.textContent = '🗺️ Voyage: 100% — FINAL KRAKEN BOSS!';
+    }
+
+    if (fishBtn) {
+      fishBtn.textContent = fishingCooldown > 0 ? '🎣 Reeling...' : '🎣 Fish';
+    }
 
     if (encounterType === 'none') {
       if (bossBarWrap) bossBarWrap.classList.add('hidden');
@@ -486,7 +538,7 @@
       }
     } else if (encounterType === 'enemy_ship') {
       if (bossBarWrap) bossBarWrap.classList.remove('hidden');
-      if (bossNameEl) bossNameEl.textContent = '🏴‍☠️ ENEMY PIRATE GALLEON BOSS';
+      if (bossNameEl) bossNameEl.textContent = '🏴‍☠️ ENEMY PIRATE GALLEON';
       if (bossHpText) bossHpText.textContent = `${enemyHp} / ${ENEMY_MAX_HP} HP`;
       if (bossBarFill) bossBarFill.style.width = `${(enemyHp / ENEMY_MAX_HP) * 100}%`;
       if (cannonBtn) {
@@ -494,11 +546,20 @@
         cannonBtn.classList.toggle('locked', !inRange || cannonCooldown > 0);
         cannonBtn.textContent = cannonCooldown > 0 ? '⏳ Reloading...' : (inRange ? '💥 Fire Cannons!' : '🔭 Sail Closer!');
       }
-    } else if (encounterType === 'kraken_boss') {
+    } else if (encounterType === 'kraken_tentacles') {
       if (bossBarWrap) bossBarWrap.classList.remove('hidden');
-      if (bossNameEl) bossNameEl.textContent = '🦑 GIANT KRAKEN BOSS (BEAT WHOLE BOSS!)';
-      if (bossHpText) bossHpText.textContent = `${krakenHp} / ${KRAKEN_MAX_HP} HP`;
-      if (bossBarFill) bossBarFill.style.width = `${(krakenHp / KRAKEN_MAX_HP) * 100}%`;
+      if (bossNameEl) bossNameEl.textContent = '🦑 RARE KRAKEN TENTACLES (HARD TO FIND!)';
+      if (bossHpText) bossHpText.textContent = `${krakenHp} / ${TENTACLES_MAX_HP} HP`;
+      if (bossBarFill) bossBarFill.style.width = `${(krakenHp / TENTACLES_MAX_HP) * 100}%`;
+      if (cannonBtn) {
+        cannonBtn.classList.toggle('locked', cannonCooldown > 0);
+        cannonBtn.textContent = cannonCooldown > 0 ? '⏳ Reloading...' : '💥 Blast Tentacles!';
+      }
+    } else if (encounterType === 'kraken_final_boss') {
+      if (bossBarWrap) bossBarWrap.classList.remove('hidden');
+      if (bossNameEl) bossNameEl.textContent = '🦑 FINAL BOSS: WHOLE GIANT KRAKEN!';
+      if (bossHpText) bossHpText.textContent = `${krakenHp} / ${KRAKEN_BOSS_MAX_HP} HP`;
+      if (bossBarFill) bossBarFill.style.width = `${(krakenHp / KRAKEN_BOSS_MAX_HP) * 100}%`;
       if (cannonBtn) {
         cannonBtn.classList.toggle('locked', cannonCooldown > 0);
         cannonBtn.textContent = cannonCooldown > 0 ? '⏳ Reloading...' : '💥 Blast Kraken Boss!';
@@ -506,39 +567,78 @@
     }
   }
 
-  function triggerRandomEncounter() {
-    if (Math.random() < 0.5) {
+  function triggerProgressionEncounter() {
+    if (voyageProgress >= 100) {
+      // END OF GAME: WHOLE GIANT KRAKEN FINAL BOSS!
+      encounterType = 'kraken_final_boss';
+      krakenHp = KRAKEN_BOSS_MAX_HP;
+      krakenEmerge = 0;
+      krakenHeadGroup.visible = true;
+      krakenBoss.visible = true;
+      if (statusMsg) statusMsg.textContent = '🦑 FINAL BOSS! You reached the end of the game! Beat the WHOLE Giant Kraken Boss (25 HP) to WIN!';
+      updateHud();
+      return;
+    }
+
+    // 0-49%: ONLY Enemy Ships (NO Kraken until halfway!)
+    // 50-99%: Enemy Ships are easier to find (75%), Kraken Hands are rare & hard to find (25%)!
+    if (voyageProgress < 50 || Math.random() < 0.75) {
       encounterType = 'enemy_ship';
       enemyHp = ENEMY_MAX_HP;
       enemyAngle = Math.random() * Math.PI * 2;
       enemyShip.visible = true;
-      enemyShip.position.set(ship.position.x + Math.cos(enemyAngle) * 36, 0, ship.position.z + Math.sin(enemyAngle) * 36);
-      if (statusMsg) statusMsg.textContent = '🏴‍☠️ AHOY! An Enemy Pirate Galleon appeared! It has 18 HP and shoots back!';
+      enemyShip.position.set(ship.position.x + Math.cos(enemyAngle) * 34, 0, ship.position.z + Math.sin(enemyAngle) * 34);
+      if (statusMsg) statusMsg.textContent = '🏴‍☠️ AHOY! Enemy Pirate Galleon spotted! Sink it (18 HP) to move forward on your voyage!';
     } else {
-      encounterType = 'kraken_boss';
-      krakenHp = KRAKEN_MAX_HP;
+      encounterType = 'kraken_tentacles';
+      krakenHp = TENTACLES_MAX_HP;
       krakenEmerge = 0;
+      krakenHeadGroup.visible = false;
       krakenBoss.visible = true;
-      if (statusMsg) statusMsg.textContent = '🦑 RUMBLE! The WHOLE Giant Kraken Boss is rising! You must beat the whole 25 HP boss!';
+      if (statusMsg) statusMsg.textContent = '🦑 RARE FIND! Huge Kraken Tentacles rose out of the deep! Beat them off (14 HP)!';
     }
     updateHud();
   }
 
-  function finishEncounter(msg) {
+  function finishEncounter(msg, progressGain, wonFinal = false) {
     encounterType = 'none';
     enemyShip.visible = false;
     krakenBoss.visible = false;
-    bossesDefeated++;
-    encounterCooldown = 15.0 + Math.random() * 10.0;
+    voyageProgress = Math.min(100, voyageProgress + progressGain);
+    encounterCooldown = 11.0 + Math.random() * 6.0;
     sailDistance = 0;
-    playerHp = Math.min(100, playerHp + 30);
+    playerHp = Math.min(100, playerHp + 25);
+    if (wonFinal) gameWon = true;
     if (statusMsg) statusMsg.textContent = msg;
+    updateHud();
+  }
+
+  function goFishing() {
+    if (fishingCooldown > 0) return;
+    fishingCooldown = 2.4;
+    const roll = Math.random();
+    if (roll < 0.52) {
+      fishCaught++;
+      playerHp = Math.min(100, playerHp + 10);
+      showRealisticCatch('fish');
+      if (statusMsg) statusMsg.textContent = '🐟 SPLASH! You caught a realistic Tropical Fish! (+10% Hull!)';
+    } else if (roll < 0.82) {
+      octopusCaught++;
+      playerHp = Math.min(100, playerHp + 15);
+      showRealisticCatch('octopus');
+      if (statusMsg) statusMsg.textContent = '🐙 WHOA! You caught a realistic Octopus! (+15% Hull!)';
+    } else {
+      sharkCaught++;
+      playerHp = Math.min(100, playerHp + 20);
+      showRealisticCatch('shark');
+      if (statusMsg) statusMsg.textContent = '🦈 CHOMP! You reeled in a realistic Great White Shark! (+20% Hull!)';
+    }
     updateHud();
   }
 
   function tryFireCannon() {
     if (encounterType === 'none') {
-      if (statusMsg) statusMsg.textContent = '🔭 Calm open sea! No enemy ship or Kraken Boss here — cannons stay locked!';
+      if (statusMsg) statusMsg.textContent = '🔭 Calm open sea! No enemy ship or Kraken here — sail around or click 🎣 Fish!';
       return;
     }
     if (cannonCooldown > 0) return;
@@ -550,28 +650,32 @@
       }
       targetPos = enemyShip.position.clone().add(new THREE.Vector3(0, 2.4, 0));
     } else {
-      targetPos = krakenBoss.position.clone().add(new THREE.Vector3(0, 3.8, 0));
+      targetPos = krakenBoss.position.clone().add(new THREE.Vector3(0, 3.6, 0));
     }
-    cannonCooldown = 0.9;
+    cannonCooldown = 0.88;
     const startPos = ship.position.clone().add(new THREE.Vector3(0, 2.2, 0));
     const dir = targetPos.sub(startPos).normalize();
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), ironMat);
     ball.position.copy(startPos).addScaledVector(dir, 2.6);
     scene.add(ball);
     cannonballs.push({ mesh: ball, vel: dir.multiplyScalar(32).add(new THREE.Vector3(0, 3.2, 0)), fromEnemy: false });
-    if (statusMsg) statusMsg.textContent = '💥 BOOM! Cannon volley away!';
+    if (statusMsg) statusMsg.textContent = '💥 BOOM! Cannon volley fired!';
     updateHud();
   }
 
   function slashSword() {
     swordSwing = 1.0;
-    if (encounterType === 'kraken_boss') {
+    if (encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss') {
       krakenHp = Math.max(0, krakenHp - 1);
       krakenArms.forEach((a) => { a.recoil = 1.0; });
       if (krakenHp <= 0) {
-        finishEncounter('🏆 VICTORY! You beat the WHOLE Giant Kraken Boss!');
+        if (encounterType === 'kraken_final_boss') {
+          finishEncounter('🏆 YOU BEAT THE WHOLE GIANT KRAKEN FINAL BOSS! YOU WIN PIRATE\'S LIFE!', 0, true);
+        } else {
+          finishEncounter('⚔️ You drove off the rare Kraken Tentacles! (+25% Voyage Progress!)', 25);
+        }
       } else if (statusMsg) {
-        statusMsg.textContent = `⚔️ SLASH! Pushed tentacle back! Whole Kraken Boss still has ${krakenHp} / ${KRAKEN_MAX_HP} HP!`;
+        statusMsg.textContent = `⚔️ SLASH! Pushed tentacle back! (${krakenHp} HP left — beat the whole boss!)`;
       }
       updateHud();
     } else if (statusMsg) {
@@ -581,14 +685,10 @@
 
   if (cannonBtn) cannonBtn.addEventListener('click', tryFireCannon);
   if (slashBtn) slashBtn.addEventListener('click', slashSword);
+  if (fishBtn) fishBtn.addEventListener('click', goFishing);
   if (modeBtn) {
     modeBtn.addEventListener('click', () => {
       mode = mode === 'sail' ? 'human' : 'sail';
-      if (statusMsg) {
-        statusMsg.textContent = mode === 'sail'
-          ? '⛵ Steering your Pirate Galleon! Sail around to explore the sea!'
-          : '🧑 Walking the wooden deck as your realistic Human Pirate Captain!';
-      }
       updateHud();
     });
   }
@@ -597,6 +697,7 @@
     keys[e.code] = true;
     if (e.code === 'Space') tryFireCannon();
     if (e.code === 'KeyF') slashSword();
+    if (e.code === 'KeyG') goFishing();
     if (e.code === 'KeyE') { mode = mode === 'sail' ? 'human' : 'sail'; updateHud(); }
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -629,7 +730,18 @@
     const t = clock.getElapsedTime();
 
     cannonCooldown = Math.max(0, cannonCooldown - dt);
+    fishingCooldown = Math.max(0, fishingCooldown - dt);
     swordSwing = Math.max(0, swordSwing - dt * 4.2);
+
+    if (catchGroup) {
+      catchTimer -= dt;
+      catchGroup.rotation.y += dt * 2.4;
+      catchGroup.position.y = 4.1 + Math.sin(t * 6) * 0.25;
+      if (catchTimer <= 0) {
+        ship.remove(catchGroup);
+        catchGroup = null;
+      }
+    }
 
     const moveFwd = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0);
     const moveSide = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
@@ -671,15 +783,13 @@
       }
     });
 
-    // Rare Sea Encounter Trigger (only sometimes after sailing!)
-    if (encounterType === 'none') {
+    if (encounterType === 'none' && !gameWon) {
       encounterCooldown -= dt;
-      if (encounterCooldown <= 0 && sailDistance > 16) {
-        triggerRandomEncounter();
+      if (encounterCooldown <= 0 && sailDistance > 14) {
+        triggerProgressionEncounter();
       }
     }
 
-    // Enemy Pirate Galleon Boss AI (circles & shoots back!)
     if (encounterType === 'enemy_ship') {
       enemyAngle += dt * 0.22;
       const targetPos = new THREE.Vector3(ship.position.x + Math.cos(enemyAngle) * 24, Math.sin(t * 1.6) * 0.2, ship.position.z + Math.sin(enemyAngle) * 24);
@@ -697,15 +807,13 @@
       }
     }
 
-    // WHOLE Giant Kraken Boss AI
-    if (encounterType === 'kraken_boss') {
+    if (encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss') {
       krakenEmerge = Math.min(1, krakenEmerge + dt * 0.35);
       const fwd = new THREE.Vector3(-Math.sin(shipYaw), 0, -Math.cos(shipYaw));
       const goal = ship.position.clone().addScaledVector(fwd, 13.5);
       goal.y = (-10 + krakenEmerge * 9.6) + Math.sin(t * 1.2) * 0.35;
       krakenBoss.position.lerp(goal, Math.min(1, dt * 2.0));
       krakenBoss.lookAt(ship.position.x, krakenBoss.position.y, ship.position.z);
-
       krakenArms.forEach((arm) => {
         arm.recoil = Math.max(0, arm.recoil - dt * 1.2);
         const reach = Math.max(0, Math.sin(t * 1.4 + arm.phase)) * (1 - arm.recoil);
@@ -715,16 +823,14 @@
           seg.rotation.x = -(0.18 + reach * 0.28 + Math.sin(t * 3.0 + arm.phase + s * 0.5) * 0.14);
         });
       });
-
-      krakenGrabCooldown -= dt;
-      if (krakenGrabCooldown <= 0 && krakenEmerge > 0.8) {
-        krakenGrabCooldown = 4.2;
+      krakenSlamCooldown -= dt;
+      if (krakenSlamCooldown <= 0 && krakenEmerge > 0.8) {
+        krakenSlamCooldown = 4.2;
         playerHp = Math.max(10, playerHp - 5);
-        if (statusMsg) statusMsg.textContent = '🦑 A Kraken tentacle slammed your hull! Slash with ⚔️ or blast with 💥 to beat the whole Boss!';
+        if (statusMsg) statusMsg.textContent = '🦑 Kraken tentacle slammed your hull! Click 🎣 Fish to heal, ⚔️ Slash, or 💥 Blast!';
       }
     }
 
-    // Camera
     playerObj.root.getWorldPosition(playerWorldPos);
     const totalYaw = shipYaw + camYawOffset;
     if (mode === 'human') {
@@ -737,7 +843,6 @@
       camera.lookAt(ship.position.x, ship.position.y + 3.0, ship.position.z);
     }
 
-    // Cannonball physics
     for (let i = cannonballs.length - 1; i >= 0; i--) {
       const cb = cannonballs[i];
       cb.vel.y -= 13 * dt;
@@ -747,19 +852,35 @@
         if (cb.mesh.position.distanceTo(ship.position.clone().add(new THREE.Vector3(0, 2, 0))) < 4.2) {
           playerHp = Math.max(10, playerHp - 6);
           hit = true;
-          if (statusMsg) statusMsg.textContent = `💥 OUCH! Enemy Pirate Ship hit your hull! (${playerHp}% left)`;
+          if (statusMsg) statusMsg.textContent = `💥 Enemy cannonball hit your hull! (${playerHp}% — click 🎣 Fish to heal!)`;
         }
       } else {
         if (encounterType === 'enemy_ship' && cb.mesh.position.distanceTo(enemyShip.position.clone().add(new THREE.Vector3(0, 2, 0))) < 6.5) {
           enemyHp = Math.max(0, enemyHp - 2);
           hit = true;
-          if (enemyHp <= 0) finishEncounter('🏆 KABOOM! You finally sank the tough Enemy Pirate Galleon!');
-          else if (statusMsg) statusMsg.textContent = `💥 DIRECT HIT! Enemy Galleon still has ${enemyHp} / ${ENEMY_MAX_HP} HP!`;
-        } else if (encounterType === 'kraken_boss' && cb.mesh.position.distanceTo(krakenBoss.position.clone().add(new THREE.Vector3(0, 3.5, 0))) < 7.5) {
+          if (enemyHp <= 0) {
+            const nextProg = Math.min(100, voyageProgress + 25);
+            const note = nextProg === 50
+              ? '🎉 HALFWAY (50%)! Enemy Ship sunk! Rare Kraken Tentacles can now be found in deep water!'
+              : nextProg >= 100
+                ? '🔥 100% VOYAGE REACHED! Sail onward for the FINAL WHOLE KRAKEN BOSS!'
+                : `🏆 KABOOM! Enemy Ship sunk! (+25% Voyage → ${nextProg}%)`;
+            finishEncounter(note, 25);
+          } else if (statusMsg) {
+            statusMsg.textContent = `💥 DIRECT HIT! Enemy Galleon: ${enemyHp} / ${ENEMY_MAX_HP} HP!`;
+          }
+        } else if ((encounterType === 'kraken_tentacles' || encounterType === 'kraken_final_boss') && cb.mesh.position.distanceTo(krakenBoss.position.clone().add(new THREE.Vector3(0, 3.5, 0))) < 7.5) {
           krakenHp = Math.max(0, krakenHp - 2);
           hit = true;
-          if (krakenHp <= 0) finishEncounter('🏆 VICTORY! You defeated the WHOLE Giant Kraken Boss!');
-          else if (statusMsg) statusMsg.textContent = `💥 BOOM! Hit the Giant Kraken Boss! (${krakenHp} / ${KRAKEN_MAX_HP} HP left!)`;
+          if (krakenHp <= 0) {
+            if (encounterType === 'kraken_final_boss') {
+              finishEncounter('🏆 YOU BEAT THE WHOLE GIANT KRAKEN FINAL BOSS! YOU WIN PIRATE\'S LIFE!', 0, true);
+            } else {
+              finishEncounter('🏆 You drove off the rare Kraken Tentacles! (+25% Voyage!)', 25);
+            }
+          } else if (statusMsg) {
+            statusMsg.textContent = `💥 BOOM! Direct hit on the Kraken! (${krakenHp} HP left!)`;
+          }
         }
       }
       if (hit || cb.mesh.position.y < -0.5) {
