@@ -291,7 +291,10 @@
     helm.position.set(0, 3.65, 2.55);
     g.add(helm);
     addBox(helm, 0.24, 0.9, 0.24, 0, -0.35, 0.15, darkOakMat);
-    for (let i = 0; i < 8; i++) addCyl(helm, 0.035, 0.035, 1.15, 0, 0, 0, brassMat, 0, 0, (i * Math.PI) / 8, 6);
+    const wheelSpokes = new THREE.Group();
+    helm.add(wheelSpokes);
+    for (let i = 0; i < 8; i++) addCyl(wheelSpokes, 0.035, 0.035, 1.15, 0, 0, 0, brassMat, 0, 0, (i * Math.PI) / 8, 6);
+    g.userData.wheelSpokes = wheelSpokes;
     addCyl(g, 0.1, 0.22, 4.6, 0, 2.95, -7.8, darkOakMat, Math.PI * 0.38, 0, 0, 10);
     addCyl(g, 0.16, 0.28, 10.6, 0, 6.8, -0.2, darkOakMat, 0, 0, 0, 12);
     addCyl(g, 0.13, 0.22, 8.2, 0, 5.7, -3.5, darkOakMat, 0, 0, 0, 10);
@@ -416,11 +419,29 @@
   const flag = addBox(ship, 2.1, 1.0, 0.06, 1.05, 11.7, -0.2, ironMat);
 
   const playerLocalPos = new THREE.Vector3(0, 3.08, 3.1);
+  // 1. DRIVER (Captain driving at the Ship's Wheel!)
   const playerObj = buildRealisticHuman(ship, playerLocalPos.x, playerLocalPos.y, playerLocalPos.z, {
     isCaptain: true, isPlayer: true, coat: coatRedMat, skin: skinMat,
   });
-  buildRealisticHuman(ship, -1.25, 1.72, -1.8, { coat: coatNavyMat, skin: skinDarkMat });
-  buildRealisticHuman(ship, 1.15, 1.72, -2.6, { coat: coatNavyMat, skin: skinMat });
+
+  // 2. LOOKOUT (Standing up top in the Crow's Nest bucket watching for other ships with a brass spyglass!)
+  const lookoutObj = buildRealisticHuman(ship, 0, 10.0, -0.2, { coat: coatNavyMat, skin: skinDarkMat });
+  lookoutObj.role = 'lookout';
+  // Brass spyglass telescope in the Lookout's hand
+  addCyl(lookoutObj.rightArm, 0.055, 0.038, 0.58, 0, -0.5, -0.3, brassMat, Math.PI / 2, 0, 0, 10);
+
+  // 3. CANNONEER (Standing right by the iron cannons with a glowing lit cannon torch!)
+  const gunnerObj = buildRealisticHuman(ship, -1.15, 1.72, -0.4, { coat: coatBlackMat, skin: skinMat });
+  gunnerObj.role = 'gunner';
+  gunnerObj.root.rotation.y = Math.PI / 2;
+  // Lit torch / linstock in the Cannoneer's hand
+  addCyl(gunnerObj.rightArm, 0.028, 0.028, 0.62, 0, -0.52, -0.24, darkOakMat, 1.2, 0, 0, 6);
+  addSphere(gunnerObj.rightArm, 0.095, 0, -0.44, -0.52, glowMat);
+
+  let gunnerFireAnim = 0;
+  const smokePuffs = [];
+  const smokeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 1.0, transparent: true, opacity: 0.78 });
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
 
   [[28, -28], [-52, -45], [14, -90]].forEach(([ix, iz]) => {
     const isl = new THREE.Group();
@@ -608,14 +629,14 @@
       enemyAngle = Math.random() * Math.PI * 2;
       enemyShip.visible = true;
       enemyShip.position.set(ship.position.x + Math.cos(enemyAngle) * 34, 0, ship.position.z + Math.sin(enemyAngle) * 34);
-      if (statusMsg) statusMsg.textContent = '🏴‍☠️ AHOY! Enemy Pirate Galleon spotted! Sink it (18 HP) to move forward on your voyage!';
+      if (statusMsg) statusMsg.textContent = '🔭 LOOKOUT IN CROW\'S NEST: "SHIP AHOY!! Enemy Pirate Galleon spotted!" (18 HP!)';
     } else {
       encounterType = 'kraken_tentacles';
       krakenHp = TENTACLES_MAX_HP;
       krakenEmerge = 0;
       krakenHeadGroup.visible = false;
       krakenBoss.visible = true;
-      if (statusMsg) statusMsg.textContent = '🦑 RARE FIND! Huge Kraken Tentacles rose out of the deep! Beat them off (14 HP)!';
+      if (statusMsg) statusMsg.textContent = '🔭 LOOKOUT IN CROW\'S NEST: "MONSTER AHOY!! Rare Kraken Tentacles rising!" (14 HP!)';
     }
     updateHud();
   }
@@ -756,7 +777,16 @@
     ball.position.copy(startPos).addScaledVector(dir, 2.6);
     scene.add(ball);
     cannonballs.push({ mesh: ball, vel: dir.multiplyScalar(32).add(new THREE.Vector3(0, 3.2, 0)), fromEnemy: false });
-    if (statusMsg) statusMsg.textContent = '💥 BOOM! Cannon volley fired!';
+    // Cannoneer lights the cannon + muzzle flash & white smoke puff!
+    gunnerFireAnim = 1.0;
+    const muzzleWorld = new THREE.Vector3(-2.35, 2.25, -0.4).applyMatrix4(ship.matrixWorld);
+    const flash = addSphere(scene, 0.55, muzzleWorld.x, muzzleWorld.y, muzzleWorld.z, flashMat);
+    smokePuffs.push({ mesh: flash, life: 0.16, vy: 0.5, grow: 2.5 });
+    for (let p = 0; p < 3; p++) {
+      const puff = addSphere(scene, 0.42 + p * 0.12, muzzleWorld.x + (p - 1) * 0.3, muzzleWorld.y + 0.15, muzzleWorld.z + (p - 1) * 0.2, smokeMat);
+      smokePuffs.push({ mesh: puff, life: 1.1, vy: 1.8, grow: 1.4 });
+    }
+    if (statusMsg) statusMsg.textContent = '💥 CANNONEER FIRED! BOOM! Cannonball away!';
     updateHud();
   }
 
@@ -837,6 +867,18 @@
     speedBoostTimer = Math.max(0, speedBoostTimer - dt);
     inkStunTimer = Math.max(0, inkStunTimer - dt);
     swordSwing = Math.max(0, swordSwing - dt * 4.2);
+    gunnerFireAnim = Math.max(0, gunnerFireAnim - dt * 3.0);
+
+    for (let i = smokePuffs.length - 1; i >= 0; i--) {
+      const sp = smokePuffs[i];
+      sp.life -= dt;
+      sp.mesh.position.y += sp.vy * dt;
+      sp.mesh.scale.addScalar(sp.grow * dt);
+      if (sp.life <= 0) {
+        scene.remove(sp.mesh);
+        smokePuffs.splice(i, 1);
+      }
+    }
 
     if (inkCloudGroup) {
       inkCloudGroup.rotation.y += dt * 0.6;
@@ -903,15 +945,35 @@
 
     humans.forEach((h) => {
       if (h.isPlayer) {
-        const swing = mode === 'human' && (Math.abs(moveFwd) > 0.01 || Math.abs(moveSide) > 0.01) ? Math.sin(walkCycle) * 0.5 : 0;
-        h.leftLeg.rotation.x = swing; h.rightLeg.rotation.x = -swing;
-        h.leftArm.rotation.x = -swing * 0.7;
-        h.rightArm.rotation.x = swordSwing > 0 ? -1.7 * swordSwing : swing * 0.7;
+        if (mode === 'sail') {
+          // Driver holding the steering wheel with both hands!
+          h.leftLeg.rotation.x = 0; h.rightLeg.rotation.x = 0;
+          h.leftArm.rotation.x = -1.05 + moveSide * 0.25;
+          h.rightArm.rotation.x = swordSwing > 0 ? -1.7 * swordSwing : (-1.05 - moveSide * 0.25);
+        } else {
+          const swing = (Math.abs(moveFwd) > 0.01 || Math.abs(moveSide) > 0.01) ? Math.sin(walkCycle) * 0.5 : 0;
+          h.leftLeg.rotation.x = swing; h.rightLeg.rotation.x = -swing;
+          h.leftArm.rotation.x = -swing * 0.7;
+          h.rightArm.rotation.x = swordSwing > 0 ? -1.7 * swordSwing : swing * 0.7;
+        }
+      } else if (h.role === 'lookout') {
+        // Lookout up in the Crow's Nest bucket scanning left & right with spyglass!
+        h.root.rotation.y = Math.sin(t * 0.85) * 1.25;
+        h.rightArm.rotation.x = -1.45;
+        h.leftArm.rotation.x = -0.35;
+      } else if (h.role === 'gunner') {
+        // Cannoneer standing by the cannons swinging the lit torch when firing!
+        h.rightArm.rotation.x = -0.45 - gunnerFireAnim * 1.25;
+        h.leftArm.rotation.x = -0.3 + Math.sin(t * 2.0) * 0.1;
       } else {
         h.leftArm.rotation.x = Math.sin(t * 1.8) * 0.12;
         h.rightArm.rotation.x = -Math.sin(t * 1.8) * 0.12;
       }
     });
+
+    if (ship.userData.wheelSpokes) {
+      ship.userData.wheelSpokes.rotation.z += -moveSide * 2.5 * dt;
+    }
 
     if (encounterType === 'none' && !gameWon) {
       encounterCooldown -= dt;
