@@ -103,6 +103,12 @@
         { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#3b82f6' }
       ]
     },
+    'pirates-life': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'action', label: 'AHOY', key: ' ', code: 'Space', color: '#f59e0b', big: true }
+      ]
+    },
     'default': {
       joystick: { up: ['ArrowUp', 'ArrowUp'], down: ['ArrowDown', 'ArrowDown'], left: ['ArrowLeft', 'ArrowLeft'], right: ['ArrowRight', 'ArrowRight'] },
       buttons: [

@@ -1,0 +1,342 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #102033;
+  font-family: 'Fredoka', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+  color: #fff;
+  user-select: none;
+}
+
+#game-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#game-container:active {
+  cursor: grabbing;
+}
+
+#game-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hud {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(96vw, 620px);
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: rgba(12, 19, 30, 0.74);
+  border: 2px solid rgba(245, 194, 91, 0.78);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.title-block {
+  text-align: left;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f8d477, #d99326);
+  color: #1c1306;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+h1 {
+  font-size: clamp(1.2rem, 3.4vw, 1.65rem);
+  line-height: 1.05;
+  color: #fef3c7;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.stats-col {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.stat-pill {
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.stat-pill.hull {
+  background: rgba(22, 163, 74, 0.3);
+  border: 1.5px solid #4ade80;
+  color: #dcfce7;
+}
+
+.stat-pill.catch {
+  background: rgba(14, 165, 233, 0.25);
+  border: 1.5px solid #38bdf8;
+  color: #e0f2fe;
+}
+
+.voyage-wrap {
+  margin-bottom: 8px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  background: rgba(15, 32, 54, 0.68);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+.voyage-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+
+.voyage-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.voyage-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24, #f43f5e);
+  transition: width 0.35s ease;
+}
+
+.halfway-mark {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  opacity: 0.85;
+}
+
+.boss-bar-wrap {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(88, 12, 28, 0.68);
+  border: 1.5px solid #f43f5e;
+}
+
+.boss-bar-wrap.hidden {
+  display: none;
+}
+
+.boss-bar-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #ffe4e6;
+  margin-bottom: 4px;
+}
+
+.boss-bar-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.boss-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f43f5e, #fb923c);
+  transition: width 0.2s ease;
+}
+
+.controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 7px;
+}
+
+.pirate-btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 13px;
+  padding: 7px 12px;
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: #1e1608;
+  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
+  box-shadow: 0 3px 0 #78350f;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.pirate-btn.locked {
+  opacity: 0.6;
+  background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+  color: #e2e8f0;
+  box-shadow: 0 3px 0 #1e293b;
+}
+
+.pirate-btn.sword {
+  color: #fff;
+  background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+  box-shadow: 0 3px 0 #450a0a;
+}
+
+.pirate-btn.fish {
+  color: #fff;
+  background: linear-gradient(180deg, #14b8a6 0%, #0f766e 100%);
+  box-shadow: 0 3px 0 #115e59;
+}
+
+.pirate-btn.secondary {
+  color: #f8fafc;
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+  box-shadow: 0 3px 0 #0c4a6e;
+}
+
+.pirate-btn:active {
+  transform: translateY(2px);
+}
+
+.bag-row {
+  margin-bottom: 6px;
+}
+
+.bag-btn {
+  cursor: pointer;
+  border: 1.5px solid #38bdf8;
+  border-radius: 11px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #f0f9ff;
+  background: linear-gradient(180deg, #0284c7 0%, #075985 100%);
+  box-shadow: 0 2px 0 #0c4a6e;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.bag-btn.empty {
+  opacity: 0.45;
+  border-color: #64748b;
+  background: rgba(30, 41, 59, 0.75);
+  box-shadow: none;
+}
+
+.bag-btn:active {
+  transform: translateY(2px);
+}
+
+.status-msg {
+  font-size: 0.76rem;
+  color: #f1f5f9;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .hud {
+    top: max(40px, env(safe-area-inset-top));
+    width: min(94vw, 560px);
+    padding: 7px 10px;
+    border-radius: 14px;
+  }
+  .hud-top {
+    margin-bottom: 4px;
+  }
+  .voyage-wrap {
+    margin-bottom: 5px;
+    padding: 4px 7px;
+  }
+  .controls-row {
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .pirate-btn {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    border-radius: 10px;
+  }
+  .bag-btn {
+    padding: 4px 7px;
+    font-size: 0.7rem;
+    border-radius: 9px;
+  }
+  .status-msg {
+    display: none;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .hud {
+    top: max(6px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(74vw, 520px);
+    padding: 5px 8px;
+  }
+  .badge,
+  .voyage-wrap,
+  .status-msg {
+    display: none;
+  }
+  .hud-top {
+    margin-bottom: 3px;
+  }
+  h1 {
+    font-size: 0.95rem;
+  }
+  .stat-pill {
+    padding: 2px 6px;
+    font-size: 0.68rem;
+  }
+  .controls-row {
+    gap: 4px;
+    margin-bottom: 3px;
+  }
+  .pirate-btn,
+  .bag-btn {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+  }
+}

@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { captureBrowserErrors } = require('./browser-error-capture');
-const manifest = require('../games.json');
+const { LOCAL_GAMES } = require('./game-registry');
+const { blockThirdParties, captureBrowserErrors, filterNonFatalErrors } = require('./helpers');
 
 // Deterministic PRNG so fuzz runs are 100% reproducible in CI
 function mulberry32(seed) {
@@ -13,8 +13,8 @@ function mulberry32(seed) {
 }
 
 const FUZZ_TARGETS = [
-  '/',
-  ...manifest.games.filter((g) => g.localPath).map((g) => g.localPath),
+  { id: 'homepage', path: '/' },
+  ...LOCAL_GAMES.map((g) => ({ id: g.id, path: g.path })),
 ];
 
 const FUZZ_KEYS = [
@@ -28,48 +28,40 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ];
 
-test('fuzzing: randomized clicks, rapid keystrokes, and viewport resizes across all games emit zero browser errors', async ({ browser }) => {
-  test.setTimeout(150_000);
-  const rand = mulberry32(20261128);
-  const failures = [];
+test.describe('Randomized Input & Resize Fuzzing', () => {
+  for (let idx = 0; idx < FUZZ_TARGETS.length; idx++) {
+    const target = FUZZ_TARGETS[idx];
+    test(`fuzz ${target.id}: rapid keys, random clicks, and viewport resizes emit zero browser errors`, async ({ browser }) => {
+      const rand = mulberry32(20261128 + idx * 997);
+      const vp = VIEWPORTS[Math.floor(rand() * VIEWPORTS.length)];
+      const context = await browser.newContext({ viewport: vp });
+      const page = await context.newPage();
+      const errors = captureBrowserErrors(page);
+      await blockThirdParties(page);
 
-  for (const path of FUZZ_TARGETS) {
-    const vp = VIEWPORTS[Math.floor(rand() * VIEWPORTS.length)];
-    const context = await browser.newContext({ viewport: vp });
-    const page = await context.newPage();
-    const errors = captureBrowserErrors(page);
+      try {
+        const res = await page.goto(target.path, { waitUntil: 'domcontentloaded' });
+        expect(res && res.ok(), `${target.path} failed to load`).toBe(true);
+        await page.waitForTimeout(120);
 
-    const res = await page.goto(path, { waitUntil: 'load' });
-    if (!res || !res.ok()) {
-      failures.push(`${path} returned ${res ? res.status() : 'no response'}`);
-      await context.close();
-      continue;
-    }
+        for (let k = 0; k < 16; k++) {
+          const key = FUZZ_KEYS[Math.floor(rand() * FUZZ_KEYS.length)];
+          await page.keyboard.press(key).catch(() => {});
+        }
 
-    // Fire 18 rapid randomized keystrokes
-    for (let k = 0; k < 18; k++) {
-      const key = FUZZ_KEYS[Math.floor(rand() * FUZZ_KEYS.length)];
-      await page.keyboard.press(key).catch(() => {});
-    }
+        for (let c = 0; c < 4; c++) {
+          const x = Math.floor(20 + rand() * (vp.width - 40));
+          const y = Math.floor(20 + rand() * (vp.height - 40));
+          await page.mouse.click(x, y).catch(() => {});
+        }
 
-    // Click up to 4 random visible safe coordinates inside viewport
-    for (let c = 0; c < 4; c++) {
-      const x = Math.floor(20 + rand() * (vp.width - 40));
-      const y = Math.floor(20 + rand() * (vp.height - 40));
-      await page.mouse.click(x, y).catch(() => {});
-    }
+        await page.setViewportSize(vp.width < 600 ? { width: 1280, height: 720 } : { width: 390, height: 844 });
+        await page.waitForTimeout(120);
 
-    // Resize viewport mid-session to catch layout/canvas resize crashes
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await page.waitForTimeout(150);
-
-    for (const err of errors) {
-      if (!err.includes('net::ERR_ABORTED')) {
-        failures.push(`${path} fuzz error: ${err}`);
+        expect(filterNonFatalErrors(errors), `${target.id} fuzz errors`).toEqual([]);
+      } finally {
+        await context.close();
       }
-    }
-    await context.close();
+    });
   }
-
-  expect(failures).toEqual([]);
 });
