@@ -73,6 +73,7 @@ canvas.addEventListener('mouseup', () => {
   mouse.down = false;
 });
 
+let canvasTouchFiring = false;
 function updateTouchCoords(e) {
   if (!e.touches || !e.touches.length) return;
   const t = e.touches[0];
@@ -83,20 +84,28 @@ function updateTouchCoords(e) {
 canvas.addEventListener('touchstart', (e) => {
   e.preventDefault();
   updateTouchCoords(e);
-  mouse.down = true;
   sounds.init();
-  handleScreenClick();
+  // During play, canvas touches belong to the floating movement joystick.
+  // The dedicated FIRE button controls mouse.down independently.
+  if (currentState !== STATE.PLAYING) {
+    handleScreenClick();
+  } else if (!window.BlakeTouchControls?.isVisible()) {
+    canvasTouchFiring = true;
+    mouse.down = true;
+  }
 }, { passive: false });
 canvas.addEventListener('touchmove', (e) => {
   e.preventDefault();
   updateTouchCoords(e);
 }, { passive: false });
-canvas.addEventListener('touchend', () => {
-  mouse.down = false;
-});
-canvas.addEventListener('touchcancel', () => {
-  mouse.down = false;
-});
+function endCanvasTouch() {
+  if (canvasTouchFiring) {
+    canvasTouchFiring = false;
+    mouse.down = false;
+  }
+}
+canvas.addEventListener('touchend', endCanvasTouch);
+canvas.addEventListener('touchcancel', endCanvasTouch);
 
 // Game Entities
 let player = null;

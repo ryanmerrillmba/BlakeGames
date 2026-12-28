@@ -921,7 +921,7 @@
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
   window.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target && typeof e.target.closest === 'function' && e.target.closest('button')) return;
     dragging = true; lastX = e.clientX;
   });
   window.addEventListener('pointermove', (e) => {

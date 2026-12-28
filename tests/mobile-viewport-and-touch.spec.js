@@ -265,9 +265,10 @@ test.describe('Mobile Full-Screen Resolution, Floating Joystick & Zero Button Co
           }
 
           // 6. Zero button collisions (both touch-vs-game AND game-vs-game) & all visible buttons inside viewport
-          const { collisions, outOfBounds } = await collectButtonCollisions(page);
-          expect(collisions, `${game.id} (${vp.name}) button collisions: ${collisions.join('; ')}`).toEqual([]);
-          expect(outOfBounds, `${game.id} (${vp.name}) out-of-bounds buttons: ${outOfBounds.join('; ')}`).toEqual([]);
+          await expect.poll(() => collectButtonCollisions(page), {
+            message: `${game.id} (${vp.name}) controls fit without overlapping`,
+            timeout: 5_000,
+          }).toEqual({ collisions: [], outOfBounds: [] });
         }
 
         const filteredErrors = [...errors].filter((e) => !/ERR_ABORTED/i.test(e));

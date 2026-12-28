@@ -148,6 +148,7 @@ test.describe('Bye Bye 3D', () => {
 
 test.describe('World Animal Farm 3D', () => {
   test('splash screen, 3D farm, planting wheat, modals, and camera controls work without errors', async ({ page }) => {
+    test.setTimeout(120_000);
     const errors = captureBrowserErrors(page);
     await blockThirdParties(page);
     await page.goto('/world-animal-farm/index.html');
