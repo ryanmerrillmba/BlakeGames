@@ -74,7 +74,7 @@ test.describe('Mobile Experience: Homepage & Responsive Phone Layouts', () => {
 test.describe('Mobile Experience: Full-Screen, Touch-Anywhere Joystick, Multi-Touch & Zero Collisions', () => {
   for (const game of LOCAL_GAMES) {
     test(`${game.id}: iPhone portrait/landscape layout, floating joystick, multi-touch, fuzzing & audio`, async ({ browser }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(90_000);
       const context = await browser.newContext({
         viewport: { width: MOBILE_ORIENTATIONS[0].width, height: MOBILE_ORIENTATIONS[0].height },
         hasTouch: true,

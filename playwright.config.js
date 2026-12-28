@@ -13,6 +13,9 @@ export default defineConfig({
     browserName: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 800 },
+    launchOptions: {
+      args: ['--mute-audio', '--enable-unsafe-swiftshader'],
+    },
   },
   webServer: {
     command: 'node scripts/static-server.mjs',
