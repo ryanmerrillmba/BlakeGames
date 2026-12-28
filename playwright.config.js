@@ -2,9 +2,10 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
+  fullyParallel: true,
   timeout: 75_000,
-  // 2 workers keeps Chromium memory safe while finishing the full 79-test suite
-  // well inside GitHub Actions' 10-minute workflow timeout.
+  // 2 workers + fullyParallel gives fast parallel execution without CPU-bound
+  // SwiftShader WebGL contention across multiple simultaneous Three.js 3D worlds.
   workers: 2,
   retries: process.env.CI ? 1 : 0,
   use: {

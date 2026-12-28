@@ -476,7 +476,7 @@ html, body {
   .royal-btn { padding: 10px 18px; font-size: 15px; }
   .mini-help { font-size: 11px; margin-top: 12px; }
   #hud { padding: 6px; }
-  #top-bar { gap: 4px; padding-right: 102px; }
+  #top-bar { gap: 4px; padding-left: 78px; padding-right: 102px; }
   .badge { display: none; }
   .stats { gap: 4px; }
   .stat-pill { padding: 3px 6px; font-size: 10px; border-radius: 8px; }

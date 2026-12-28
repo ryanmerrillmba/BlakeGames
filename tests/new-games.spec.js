@@ -1,11 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { captureBrowserErrors } = require('./browser-error-capture');
-
-async function blockThirdParties(page) {
-  await page.route(/googletagmanager|sentry-cdn|telemetry-sdk|\.ingest\.us\.sentry\.io/, (route) =>
-    route.fulfill({ status: 204, body: '' })
-  );
-}
+const { blockThirdParties, captureBrowserErrors } = require('./helpers');
 
 test.describe('New Aquarium', () => {
   test('homepage card, cover image, and GitHub Pages link are configured cleanly', async ({ page }) => {
@@ -271,6 +265,36 @@ test.describe('The Force', () => {
     await page.keyboard.press('Space');
     await page.keyboard.press('KeyE');
     await page.waitForTimeout(200);
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe("Pirate's Life 3D", () => {
+  test('3D pirate ship canvas, HUD, fishing, sword slash, walk-deck toggle, and sailing controls work cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/pirates-life/index.html');
+
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#hull-pill')).toContainText('100%');
+    await expect(page.locator('#voyage-label')).toContainText('Voyage:');
+
+    // Test interactive ship & deck buttons
+    await page.locator('#btn-fish').click();
+    await page.locator('#btn-slash').click();
+    await page.locator('#btn-spin').click();
+    await expect(page.locator('#mode-badge')).toContainText(/WALKING|DECK|CAPTAIN|SAILING/i);
+    await page.locator('#btn-spin').click();
+
+    // Test keyboard sailing, fishing & powers
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('KeyG');
+    await page.keyboard.press('Digit1');
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(150);
 
     expect([...errors]).toEqual([]);
   });

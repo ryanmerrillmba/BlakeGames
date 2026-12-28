@@ -6,6 +6,10 @@
   "scripts": {
     "test": "playwright test",
     "test:browser": "playwright test",
+    "test:smoke": "playwright test tests/homepage-quality.spec.js tests/telemetry-and-bug-report.spec.js",
+    "test:mobile": "playwright test tests/mobile-experience.spec.js tests/military-mills-touch.spec.js",
+    "test:games": "playwright test tests/games.spec.js tests/new-games.spec.js tests/hogle-zoo.spec.js tests/the-game.spec.js tests/flop-and-dope-campaign.spec.js tests/flop-and-dope-images.spec.js tests/local-game-edge-cases.spec.js",
+    "test:fuzz": "playwright test tests/fuzz.spec.js",
     "add-game": "node scripts/add-game.mjs",
     "promote:staging": "node scripts/promote.mjs staging",
     "promote:main": "node scripts/promote.mjs main",
