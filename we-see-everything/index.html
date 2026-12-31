@@ -1,0 +1,2371 @@
+<!DOCTYPE html>
+<html lang="en" data-game="we-see-everything">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>We See Everything: Realistic 3D Boss Arena</title>
+  <script defer src="../telemetry.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      overflow: hidden;
+      background: #0b0e14;
+      font-family: 'Segoe UI', 'Nunito', 'Trebuchet MS', sans-serif;
+      color: #f8fafc;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    canvas {
+      display: block;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 22px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 18px;
+    }
+    .player-panel {
+      background: rgba(12, 16, 26, 0.82);
+      border: 2px solid rgba(251, 191, 36, 0.85);
+      border-radius: 16px;
+      padding: 10px 16px;
+      min-width: 235px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    }
+    .player-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fbbf24;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .hearts {
+      font-size: 22px;
+      letter-spacing: 2px;
+    }
+    .stats-row {
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+    .stats-row span {
+      color: #38bdf8;
+    }
+
+    .objective-panel {
+      flex: 1;
+      max-width: 580px;
+      background: rgba(12, 16, 26, 0.85);
+      border: 2px solid rgba(244, 63, 94, 0.85);
+      border-radius: 18px;
+      padding: 10px 18px 13px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 26px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+    .obj-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      background: #e11d48;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .progress-track {
+      width: 100%;
+      height: 20px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255,255,255,0.28);
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #e11d48, #f97316);
+      transition: width 0.12s ease-out;
+      border-radius: 999px;
+    }
+    .progress-fill.wave-mode {
+      background: linear-gradient(90deg, #0ea5e9, #22d3ee);
+    }
+    .progress-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    }
+    .queue-info {
+      margin-top: 5px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+    }
+    .controls-hint {
+      background: rgba(12, 16, 26, 0.78);
+      border: 1.5px solid rgba(255,255,255,0.2);
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      backdrop-filter: blur(5px);
+    }
+    .key {
+      display: inline-block;
+      background: #fbbf24;
+      color: #0f172a;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      margin: 0 2px;
+      font-size: 12px;
+    }
+    .hud-btn {
+      pointer-events: auto;
+      background: #2563eb;
+      color: #fff;
+      border: 2px solid rgba(255,255,255,0.8);
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .hud-btn:hover {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+
+    /* Center Banner */
+    #banner {
+      position: fixed;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.82);
+      font-size: 46px;
+      font-weight: 900;
+      text-align: center;
+      color: #fbbf24;
+      text-shadow: 0 4px 0 #9f1239, 0 12px 32px rgba(0,0,0,0.85);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 20;
+      letter-spacing: 1px;
+    }
+    #banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.88), rgba(5, 8, 15, 0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+    .card {
+      background: linear-gradient(165deg, #161f33, #0c1220);
+      border: 3px solid #fbbf24;
+      border-radius: 24px;
+      padding: 22px 26px;
+      max-width: 900px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.75);
+      max-height: 94vh;
+      overflow-y: auto;
+    }
+    .game-title {
+      font-size: 36px;
+      font-weight: 900;
+      color: #fbbf24;
+      text-shadow: 0 3px 0 #be123c;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+    .quick-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .mini-btn {
+      background: rgba(255,255,255,0.1);
+      color: #f8fafc;
+      border: 2px solid rgba(255,255,255,0.28);
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mini-btn:hover {
+      background: rgba(251, 191, 36, 0.25);
+      border-color: #fbbf24;
+    }
+
+    .boss-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .boss-pick {
+      background: rgba(255,255,255,0.06);
+      border: 2.5px solid rgba(255,255,255,0.18);
+      border-radius: 14px;
+      padding: 10px 11px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s, background 0.12s;
+      text-align: left;
+      color: #fff;
+      font-family: inherit;
+      position: relative;
+    }
+    .boss-pick:hover {
+      transform: translateY(-2px);
+      border-color: #fbbf24;
+    }
+    .boss-pick.selected {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: #fbbf24;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+    }
+    .boss-check {
+      position: absolute;
+      top: 8px;
+      right: 9px;
+      font-size: 14px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+    .boss-pick-name {
+      font-size: 14px;
+      font-weight: 800;
+      margin-bottom: 3px;
+      padding-right: 18px;
+    }
+    .boss-pick-type {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      opacity: 0.85;
+      margin-bottom: 4px;
+    }
+    .boss-pick-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.3;
+    }
+
+    .big-play-btn {
+      background: linear-gradient(180deg, #10b981, #047857);
+      color: #fff;
+      border: 3px solid #fff;
+      border-radius: 16px;
+      padding: 12px 30px;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #065f46;
+      transition: transform 0.1s;
+    }
+    .big-play-btn:hover {
+      transform: scale(1.03);
+    }
+    .big-play-btn:active {
+      transform: translateY(2px);
+    }
+    .tiny-tip {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .splash-back {
+      display: inline-block;
+      margin-top: 12px;
+      color: #7dd3fc;
+      font-weight: 800;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    @media (max-width: 900px), (pointer: coarse) {
+      #game-container { width: 100vw; height: 100dvh; }
+      #hud { padding: max(40px, env(safe-area-inset-top)) 8px 8px !important; }
+      .top-bar { gap: 6px !important; flex-wrap: wrap !important; }
+      .player-panel, .objective-panel { padding: 6px 8px !important; font-size: 11px !important; min-width: 0 !important; }
+      .bottom-bar { justify-content: flex-start !important; padding-bottom: 4px !important; }
+      .controls-hint { display: none !important; }
+      .overlay .card { max-height: 88dvh; overflow-y: auto; padding: 14px !important; }
+      .boss-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
+    }
+    @media (max-height: 460px) and (orientation: landscape) {
+      #hud { padding: max(6px, env(safe-area-inset-top)) 106px 6px 82px !important; }
+      .stats-row, .queue-info { display: none !important; }
+      .boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="top-bar">
+      <div class="player-panel">
+        <div class="player-name">HERO: SEE EVERYTHING</div>
+        <div class="hearts" id="hearts-display">❤️❤️❤️❤️❤️</div>
+        <div class="stats-row">
+          <div>Stars: <span id="score-display">0</span></div>
+          <div>Bosses Beaten: <span id="bosses-beaten-display">0</span></div>
+        </div>
+      </div>
+
+      <div class="objective-panel">
+        <div class="obj-title">
+          <span id="obj-name">Defeat 30 Main Guys!</span>
+          <span class="badge" id="obj-badge">WAVE BATTLE</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill wave-mode" id="progress-fill"></div>
+          <div class="progress-text" id="progress-text">0 / 30 Main Guys</div>
+        </div>
+        <div class="queue-info" id="queue-info">Boss 1 of 10 • Next: King Bouncy-Slime</div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="controls-hint">
+        Move: <span class="key">W A S D</span> / <span class="key">Arrows</span> &nbsp;|&nbsp;
+        Jump &amp; Shoot: <span class="key">Space</span> &nbsp;|&nbsp;
+        Shoot: <span class="key">Click</span> or <span class="key">F</span> &nbsp;|&nbsp;
+        Dash: <span class="key">Shift</span>
+      </div>
+      <button class="hud-btn" id="menu-btn">Boss Picker</button>
+    </div>
+  </div>
+
+  <!-- Big Center Banner -->
+  <div id="banner">READY!</div>
+
+  <!-- Start / Single-Boss Picker Overlay -->
+  <div class="overlay" id="start-overlay">
+    <div class="card">
+      <div class="game-title">WE SEE EVERYTHING: REALISTIC 3D</div>
+      <div class="subtitle">Pick <b>ONE</b> boss to fight! Beat <b>30 Main Guys</b> first, then battle your boss!</div>
+
+      <div class="boss-grid" id="boss-grid"></div>
+
+      <button class="big-play-btn" id="start-selected-btn">PICK 1 BOSS TO FIGHT!</button>
+      <div class="tiny-tip">
+        Hard Mode Active! Watch out for shooting Main Guys, shockwaves, and meteors!
+      </div>
+      <a class="splash-back" href="../">← Back to Blake Games</a>
+    </div>
+  </div>
+
+  <!-- Win / Lose Overlay -->
+  <div class="overlay hidden" id="end-overlay">
+    <div class="card" style="max-width: 560px;">
+      <div class="game-title" id="end-title">VICTORY!</div>
+      <div class="subtitle" id="end-subtitle">Way to go, See Everything!</div>
+      <button class="big-play-btn" id="play-again-btn">PLAY AGAIN!</button>
+      <div style="margin-top: 12px;">
+        <button class="hud-btn" id="back-to-menu-btn">Choose Different Bosses</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../vendor/three-r128.min.js"></script>
+  <script src="../touch-controls.js" data-touch-game="we-see-everything"></script>
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO SOUND EFFECTS
+    // =========================================================================
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.12) {
+      try {
+        ensureAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+    const SFX = {
+      shoot: () => playTone(620, 920, 0.08, 'triangle', 0.09),
+      jump: () => playTone(240, 520, 0.14, 'sine', 0.12),
+      dash: () => playTone(400, 860, 0.12, 'sawtooth', 0.07),
+      hit: () => playTone(290, 160, 0.07, 'square', 0.07),
+      minionDown: () => playTone(420, 680, 0.09, 'triangle', 0.09),
+      hurt: () => playTone(210, 75, 0.28, 'sawtooth', 0.15),
+      heal: () => { playTone(523, 659, 0.12, 'sine', 0.12); setTimeout(() => playTone(659, 880, 0.15, 'sine', 0.12), 85); },
+      stomp: () => playTone(130, 42, 0.32, 'triangle', 0.2),
+      bossAlarm: () => {
+        playTone(220, 330, 0.22, 'sawtooth', 0.12);
+        setTimeout(() => playTone(220, 330, 0.22, 'sawtooth', 0.12), 260);
+      },
+      bossDown: () => {
+        [523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => playTone(n, n * 1.04, 0.18, 'triangle', 0.14), i * 100));
+      }
+    };
+
+    // =========================================================================
+    // 2. PROCEDURAL REALISTIC TEXTURES (STONE, METAL, SCALES, LAVA, ICE)
+    // =========================================================================
+    function makeProceduralTexture(kind, baseHex, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      if (kind === 'stone') {
+        // Weathered realistic stone tiles & grain
+        for (let i = 0; i < 1800; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          const s = Math.random() * 4 + 1;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+          ctx.fillRect(x, y, s, s);
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+        ctx.lineWidth = 2;
+        for (let y = 0; y < 256; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+          const off = (y / 32) % 2 === 0 ? 0 : 32;
+          for (let x = off; x < 256; x += 64) {
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+          }
+        }
+        // Subtle moss / cracks
+        ctx.strokeStyle = accentHex;
+        ctx.globalAlpha = 0.25;
+        for (let i = 0; i < 18; i++) {
+          ctx.beginPath();
+          let x = Math.random() * 256, y = Math.random() * 256;
+          ctx.moveTo(x, y);
+          for (let j = 0; j < 4; j++) {
+            x += (Math.random() - 0.5) * 35;
+            y += (Math.random() - 0.5) * 35;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (kind === 'metal') {
+        // Brushed steel + panel rivets
+        for (let y = 0; y < 256; y += 2) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
+          ctx.fillRect(0, y, 256, 2);
+        }
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, 248, 248);
+        ctx.strokeRect(128, 4, 124, 248);
+        ctx.fillStyle = accentHex;
+        [[14,14],[118,14],[14,242],[118,242],[140,14],[242,14],[140,242],[242,242]].forEach(([rx,ry]) => {
+          ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (kind === 'scales') {
+        // Reptilian / organic realistic scales
+        for (let y = 0; y < 280; y += 22) {
+          for (let x = 0; x < 280; x += 26) {
+            const ox = (y / 22) % 2 === 0 ? 0 : 13;
+            ctx.beginPath();
+            ctx.arc(x + ox, y, 13, 0, Math.PI * 2);
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.14)';
+            ctx.fill();
+            ctx.strokeStyle = accentHex;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+      } else if (kind === 'lava') {
+        // Dark obsidian rock with glowing magma cracks
+        for (let i = 0; i < 900; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.22)';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 5, 5);
+        }
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 16; i++) {
+          ctx.beginPath();
+          let x = Math.random() * 256, y = Math.random() * 256;
+          ctx.moveTo(x, y);
+          for (let j = 0; j < 5; j++) {
+            x += (Math.random() - 0.5) * 55;
+            y += (Math.random() - 0.5) * 55;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      } else if (kind === 'fur') {
+        // Realistic dark tarantula bristles
+        for (let i = 0; i < 3200; i++) {
+          const x = Math.random() * 256, y = Math.random() * 256;
+          ctx.strokeStyle = Math.random() > 0.35 ? 'rgba(0,0,0,0.45)' : accentHex;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (Math.random() - 0.5) * 6, y + 7 + Math.random() * 6);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (kind === 'feathers') {
+        // Layered realistic eagle/hawk feathers
+        for (let y = 0; y < 270; y += 16) {
+          for (let x = 0; x < 270; x += 22) {
+            const ox = (y / 16) % 2 === 0 ? 0 : 11;
+            ctx.fillStyle = Math.random() > 0.4 ? '#451a03' : '#78350f';
+            ctx.beginPath();
+            ctx.ellipse(x + ox, y, 11, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = accentHex;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+        }
+      } else if (kind === 'nemes') {
+        // Realistic Egyptian gold & lapis lazuli stripes
+        for (let y = 0; y < 256; y += 18) {
+          ctx.fillStyle = (y / 18) % 2 === 0 ? '#eab308' : '#1e3a8a';
+          ctx.fillRect(0, y, 256, 18);
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(0, y, 256, 3);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const TEX_STONE = makeProceduralTexture('stone', '#475569', '#94a3b8');
+    TEX_STONE.repeat.set(5, 5);
+    const TEX_STONE_BUMP = makeProceduralTexture('stone', '#808080', '#ffffff');
+    TEX_STONE_BUMP.repeat.set(5, 5);
+    const TEX_METAL = makeProceduralTexture('metal', '#64748b', '#e2e8f0');
+    const TEX_SCALES = makeProceduralTexture('scales', '#334155', '#94a3b8');
+    const TEX_LAVA = makeProceduralTexture('lava', '#292524', '#f97316');
+    const TEX_FUR = makeProceduralTexture('fur', '#2e1065', '#a855f7');
+    const TEX_FEATHERS = makeProceduralTexture('feathers', '#291509', '#facc15');
+    const TEX_NEMES = makeProceduralTexture('nemes', '#eab308', '#1e3a8a');
+
+    // Load the realistic King Bouncy-Slime picture & knock out the pure black background!
+    function loadCutoutTexture(url) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        ctx.clearRect(0, 0, 512, 512);
+        ctx.drawImage(img, 0, 0, 512, 512);
+        const imgData = ctx.getImageData(0, 0, 512, 512);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const maxC = Math.max(d[i], d[i + 1], d[i + 2]);
+          if (maxC < 12) {
+            d[i + 3] = 0;
+          } else if (maxC < 32) {
+            d[i + 3] = Math.round(((maxC - 12) / 20) * 255);
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+        tex.needsUpdate = true;
+      };
+      img.src = url;
+      return tex;
+    }
+    const BOSS_IMAGES = {
+      0: 'king-bouncy-slime.jpg',
+      1: 'venom-spider-queen.jpg',
+      2: 'shadow-ninja-knight.jpg',
+      3: 'thunder-storm-hawk.jpg',
+      4: 'captain-spark-bot.jpg',
+      5: 'sandstone-pharaoh-mech.jpg',
+      6: 'frosty-dragon-cube.jpg',
+      7: 'galaxy-mecha-shark.jpg',
+      8: 'lava-golem-rex.jpg',
+      9: 'mega-eye-titan.jpg'
+    };
+    const BOSS_TEXTURES = {};
+    Object.entries(BOSS_IMAGES).forEach(([id, url]) => {
+      BOSS_TEXTURES[id] = loadCutoutTexture(url);
+    });
+
+    // =========================================================================
+    // 3. 10 UNIQUE BOSSES — ORDERED BY REAL-LIFE STRENGTH (#1 WEAKEST -> #10 STRONGEST!)
+    // =========================================================================
+    const BOSSES = [
+      {
+        id: 0, rank: '#1 Real-Life Power', name: 'King Bouncy-Slime', type: 'Giant Amoeba Blob',
+        desc: 'Real-life giant jelly blob with floating bubbles & wobbly eyestalks!',
+        maxHp: 38, color: 0x22c55e, accent: 0x86efac,
+        skyTop: 0x0f2922, skyBot: 0x1e3a34, floorTint: 0x3f624d, badge: '#16a34a',
+        style: 'jumper', minionType: 'amoeba', minionColor: 0x4ade80, floats: false
+      },
+      {
+        id: 1, rank: '#2 Real-Life Power', name: 'Venom Spider-Queen', type: 'Giant Tarantula',
+        desc: 'Weird real-life giant spider with 8 bent legs, fangs & 8 glowing eyes!',
+        maxHp: 44, color: 0xa855f7, accent: 0x4ade80,
+        skyTop: 0x160b24, skyBot: 0x2e1065, floorTint: 0x3b2a4f, badge: '#9333ea',
+        style: 'jumper', minionType: 'spiderling', minionColor: 0xc084fc, floats: false
+      },
+      {
+        id: 2, rank: '#3 Real-Life Power', name: 'Shadow Ninja-Knight', type: 'Human Warrior',
+        desc: 'Real-life armored ninja with floating shadow scarves & glowing katana!',
+        maxHp: 48, color: 0x6366f1, accent: 0xc084fc,
+        skyTop: 0x09091a, skyBot: 0x1e1b4b, floorTint: 0x312e81, badge: '#4f46e5',
+        style: 'teleporter', minionType: 'wisp', minionColor: 0x818cf8, floats: false
+      },
+      {
+        id: 3, rank: '#4 Real-Life Power', name: 'Thunder Storm-Hawk', type: 'Electric Raptor',
+        desc: 'Giant real-life bird of prey with hooked beak, talons & static feathers!',
+        maxHp: 52, color: 0xfacc15, accent: 0x38bdf8,
+        skyTop: 0x111827, skyBot: 0x374151, floorTint: 0x4b5563, badge: '#ca8a04',
+        style: 'flyer', minionType: 'sparkbird', minionColor: 0xfde047, floats: true
+      },
+      {
+        id: 4, rank: '#5 Real-Life Power', name: 'Captain Spark-Bot', type: 'Steel War-Mech',
+        desc: 'Heavy steel robot with hydraulic legs, radar dish & glass coil tubes!',
+        maxHp: 58, color: 0x38bdf8, accent: 0x0284c7,
+        skyTop: 0x0b132b, skyBot: 0x1c2541, floorTint: 0x475569, badge: '#0284c7',
+        style: 'shooter', minionType: 'drone', minionColor: 0x38bdf8, floats: false
+      },
+      {
+        id: 5, rank: '#6 Real-Life Power', name: 'Sandstone Pharaoh-Mech', type: 'Living Monument',
+        desc: 'Towering stone monument with golden death-mask & floating stone hands!',
+        maxHp: 64, color: 0xd97706, accent: 0xfef08a,
+        skyTop: 0x3b2314, skyBot: 0x784421, floorTint: 0x785a3a, badge: '#b45309',
+        style: 'shooter', minionType: 'scarab', minionColor: 0xf59e0b, floats: false
+      },
+      {
+        id: 6, rank: '#7 Real-Life Power', name: 'Frosty Dragon-Cube', type: 'Glacier Wyvern',
+        desc: 'Real-life horned ice dragon with crystal wings, spiky crest & long tail!',
+        maxHp: 70, color: 0x67e8f9, accent: 0xe0f2fe,
+        skyTop: 0x0c2d48, skyBot: 0x2e6f95, floorTint: 0x64748b, badge: '#0891b2',
+        style: 'flyer', minionType: 'iceshard', minionColor: 0xa5f3fc, floats: true
+      },
+      {
+        id: 7, rank: '#8 Real-Life Power', name: 'Galaxy Mecha-Shark', type: 'Armored Great White',
+        desc: 'Colossal Great White Shark with jagged teeth, fins & rocket thruster-gills!',
+        maxHp: 76, color: 0xec4899, accent: 0x38bdf8,
+        skyTop: 0x050816, skyBot: 0x1e1b4b, floorTint: 0x27273a, badge: '#db2777',
+        style: 'teleporter', minionType: 'sharklet', minionColor: 0xf472b6, floats: true
+      },
+      {
+        id: 8, rank: '#9 Real-Life Power', name: 'Lava Golem-Rex', type: 'Living Volcano',
+        desc: 'Walking 2,000°F volcano giant with erupting crater back & magma fists!',
+        maxHp: 84, color: 0xf97316, accent: 0xef4444,
+        skyTop: 0x2b0a0a, skyBot: 0x5c1a0e, floorTint: 0x44403c, badge: '#ea580c',
+        style: 'lava', minionType: 'magmaimp', minionColor: 0xfb923c, floats: false
+      },
+      {
+        id: 9, rank: '#10 STRONGEST!', name: 'The Mega Eye-Titan', type: 'Cosmic Space Entity',
+        desc: 'STRONGEST IN REAL LIFE! Giant cosmic eyeball with moons & orbiting eyes!',
+        maxHp: 96, color: 0xf43f5e, accent: 0xfbbf24,
+        skyTop: 0x14051f, skyBot: 0x3b0764, floorTint: 0x3b1d54, badge: '#e11d48',
+        style: 'all', minionType: 'miniEye', minionColor: 0xfb7185, floats: true
+      }
+    ];
+
+    const MAIN_GUYS_REQUIRED = 30;
+    const selectedBossIds = new Set(); // All bosses start unselected (+)
+
+    // =========================================================================
+    // 4. REALISTIC THREE.JS SCENE & ATMOSPHERE
+    // =========================================================================
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.FogExp2(0x0f172a, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.2, 260);
+    camera.position.set(0, 16, 26);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    // Realistic Multi-Point Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.7);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.35);
+    sunLight.position.set(22, 38, 20);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 6;
+    sunLight.shadow.camera.far = 95;
+    const sd = 28;
+    sunLight.shadow.camera.left = -sd;
+    sunLight.shadow.camera.right = sd;
+    sunLight.shadow.camera.top = sd;
+    sunLight.shadow.camera.bottom = -sd;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    rimLight.position.set(-25, 18, -22);
+    scene.add(rimLight);
+
+    const bossGlowLight = new THREE.PointLight(0xff5d8f, 2.2, 26);
+    bossGlowLight.position.set(0, 5, -8);
+    scene.add(bossGlowLight);
+
+    // Realistic Atmospheric Sky + Distant Mountain Ring
+    const mountainGroup = new THREE.Group();
+    const mountainMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b, roughness: 0.95, metalness: 0.05, flatShading: true
+    });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const dist = 62 + (i % 3) * 10;
+      const h = 18 + (i * 7 % 22);
+      const r = 14 + (i % 4) * 4;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mountainMat);
+      m.position.set(Math.cos(a) * dist, h * 0.35 - 6, Math.sin(a) * dist);
+      m.rotation.y = i;
+      mountainGroup.add(m);
+    }
+    scene.add(mountainGroup);
+
+    // Floating Atmospheric Dust / Embers
+    const dustGeo = new THREE.BufferGeometry();
+    const dustCount = 500;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 90;
+      dustPos[i * 3 + 1] = Math.random() * 32 + 1;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({ color: 0xfde68a, size: 0.25, transparent: true, opacity: 0.75 });
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    scene.add(dustPoints);
+
+    // Realistic Textured Stone Colosseum Arena
+    const ARENA_RADIUS = 21;
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: TEX_STONE,
+      bumpMap: TEX_STONE_BUMP,
+      bumpScale: 0.25,
+      color: 0x64748b,
+      roughness: 0.78,
+      metalness: 0.12
+    });
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 2.2, 3.2, 64), floorMat);
+    floor.position.y = -1.6;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Carved Stone Battlement Wall + Glowing Braziers
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: TEX_STONE, bumpMap: TEX_STONE_BUMP, bumpScale: 0.2, color: 0x475569, roughness: 0.85
+    });
+    const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(ARENA_RADIUS, 0.55, 14, 72), wallMat);
+    rimMesh.rotation.x = Math.PI / 2;
+    rimMesh.position.y = 0.2;
+    rimMesh.receiveShadow = true;
+    scene.add(rimMesh);
+
+    const torchFlames = [];
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const px = Math.cos(ang) * (ARENA_RADIUS + 0.6);
+      const pz = Math.sin(ang) * (ARENA_RADIUS + 0.6);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 4.4, 8), wallMat);
+      pillar.position.set(px, 2.2, pz);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      scene.add(pillar);
+
+      const bowl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.85, 0.5, 0.5, 8),
+        new THREE.MeshStandardMaterial({ map: TEX_METAL, color: 0x334155, metalness: 0.7, roughness: 0.35 })
+      );
+      bowl.position.set(px, 4.5, pz);
+      scene.add(bowl);
+
+      const flame = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55, 1),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf97316, emissiveIntensity: 1.4, roughness: 0.2 })
+      );
+      flame.position.set(px, 5.15, pz);
+      scene.add(flame);
+      torchFlames.push(flame);
+    }
+
+    // =========================================================================
+    // 5. DETAILED REALISTIC HERO ("SEE EVERYTHING" ARMORED GUARDIAN)
+    // =========================================================================
+    const playerGroup = new THREE.Group();
+    const heroArmorMat = new THREE.MeshStandardMaterial({
+      map: TEX_METAL, color: 0xe2e8f0, metalness: 0.68, roughness: 0.28
+    });
+    const heroGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, metalness: 0.82, roughness: 0.22
+    });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 1.15, 12), heroArmorMat);
+    torso.position.y = 0.2;
+    torso.castShadow = true;
+    playerGroup.add(torso);
+
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.56, 20, 20), heroGoldMat);
+    helmet.position.y = 1.05;
+    helmet.castShadow = true;
+    playerGroup.add(helmet);
+
+    // Glowing All-Seeing Visor Eye
+    const visor = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.3, roughness: 0.1 })
+    );
+    visor.position.set(0, 1.08, 0.42);
+    playerGroup.add(visor);
+
+    // Shoulder pads
+    [-0.68, 0.68].forEach((sx) => {
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), heroGoldMat);
+      pad.position.set(sx, 0.62, 0);
+      pad.castShadow = true;
+      playerGroup.add(pad);
+    });
+
+    // Cape
+    const cape = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 1.15, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.85 })
+    );
+    cape.position.set(0, 0.2, -0.52);
+    cape.rotation.x = 0.2;
+    playerGroup.add(cape);
+
+    scene.add(playerGroup);
+
+    // =========================================================================
+    // 6. GAME STATE & ENTITIES
+    // =========================================================================
+    let state = 'menu'; // menu, wave, boss, transition, win, lose
+    let bossQueue = [];
+    let queuePos = 0;
+    let score = 0;
+    let bossesBeaten = 0;
+
+    let mainGuysKilled = 0;
+    let mainGuysSpawned = 0;
+    let minionSpawnCd = 0;
+
+    const player = {
+      x: 0, y: 0.6, z: 13,
+      vy: 0, hp: 5, maxHp: 5,
+      onGround: true, invuln: 0,
+      shootCd: 0, dashCd: 0, dashTimer: 0
+    };
+
+    let boss = null;
+    const minions = [];
+    const playerShots = [];
+    const enemyShots = [];
+    const shockwaves = [];
+    const meteors = [];
+    const hearts = [];
+    const particles = [];
+    let heartSpawnTimer = 11;
+    let screenShake = 0;
+
+    // Shared geometries for high FPS
+    const GEO_SHOT = new THREE.OctahedronGeometry(0.36, 0);
+    const GEO_ORB = new THREE.SphereGeometry(0.5, 12, 12);
+    const GEO_PARTICLE = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+
+    // Input
+    const keys = {};
+    let mouseDown = false;
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space' && (state === 'wave' || state === 'boss')) {
+        e.preventDefault();
+        if (player.onGround) {
+          player.vy = 14;
+          player.onGround = false;
+          SFX.jump();
+        }
+      }
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && (state === 'wave' || state === 'boss')) {
+        if (player.dashCd <= 0) {
+          player.dashTimer = 0.2;
+          player.dashCd = 1.25;
+          SFX.dash();
+          spawnBurst(player.x, player.y + 0.6, player.z, 0x38bdf8, 10);
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      mouseDown = true;
+      ensureAudio();
+    });
+    window.addEventListener('mouseup', () => { mouseDown = false; });
+
+    // =========================================================================
+    // 7. HELPERS & HUD
+    // =========================================================================
+    function showBanner(text, duration = 1800) {
+      const el = document.getElementById('banner');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    function updateHUD() {
+      document.getElementById('hearts-display').textContent =
+        '❤️'.repeat(Math.max(0, player.hp)) + '🖤'.repeat(Math.max(0, player.maxHp - player.hp));
+      document.getElementById('score-display').textContent = score;
+      document.getElementById('bosses-beaten-display').textContent = bossesBeaten;
+
+      const def = BOSSES[bossQueue[queuePos]];
+      if (!def) return;
+
+      const fill = document.getElementById('progress-fill');
+      const text = document.getElementById('progress-text');
+      const badge = document.getElementById('obj-badge');
+      const nameEl = document.getElementById('obj-name');
+      const qInfo = document.getElementById('queue-info');
+
+      qInfo.textContent = `Stage ${queuePos + 1} of ${bossQueue.length} • Boss: ${def.name}`;
+
+      if (state === 'wave') {
+        nameEl.textContent = `Defeat 30 Main Guys!`;
+        badge.textContent = '30 MAIN GUYS';
+        badge.style.background = '#0284c7';
+        fill.classList.add('wave-mode');
+        fill.style.width = `${(mainGuysKilled / MAIN_GUYS_REQUIRED) * 100}%`;
+        text.textContent = `${mainGuysKilled} / ${MAIN_GUYS_REQUIRED} Main Guys Defeated`;
+      } else if (boss) {
+        nameEl.textContent = def.name;
+        badge.textContent = def.type;
+        badge.style.background = def.badge;
+        fill.classList.remove('wave-mode');
+        const pct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+        fill.style.width = `${pct}%`;
+        text.textContent = `HP: ${Math.max(0, boss.hp)} / ${boss.maxHp}`;
+      }
+    }
+
+    function spawnBurst(x, y, z, color, count = 12) {
+      const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8, roughness: 0.3 });
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(GEO_PARTICLE, mat);
+        m.position.set(x, y, z);
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 14,
+          vy: Math.random() * 10 + 2,
+          vz: (Math.random() - 0.5) * 14,
+          life: 0.45 + Math.random() * 0.3
+        });
+      }
+    }
+
+    function clearArenaObjects() {
+      [minions, playerShots, enemyShots, shockwaves, meteors, hearts].forEach((arr) => {
+        arr.forEach((item) => {
+          if (item.mesh) scene.remove(item.mesh);
+          if (item.group) scene.remove(item.group);
+          if (item.ring) scene.remove(item.ring);
+        });
+        arr.length = 0;
+      });
+      if (boss && boss.group) {
+        scene.remove(boss.group);
+        boss = null;
+      }
+    }
+
+    function applyArenaTheme(def) {
+      scene.background = new THREE.Color(def.skyTop);
+      scene.fog.color = new THREE.Color(def.skyBot);
+      floorMat.color.setHex(def.floorTint);
+      bossGlowLight.color.setHex(def.color);
+    }
+
+    // =========================================================================
+    // 8. WEIRD, DIFFERENT-LOOKING MAIN GUYS (30 PER BOSS!)
+    // =========================================================================
+    function spawnMainGuy(def) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = ARENA_RADIUS - 2.5;
+      const x = Math.cos(ang) * dist;
+      const z = Math.sin(ang) * dist;
+      const isShooter = Math.random() < 0.38;
+      const variant = Math.floor(Math.random() * 3); // Extra weirdness variety!
+
+      const group = new THREE.Group();
+      const matMain = new THREE.MeshStandardMaterial({
+        map: (def.minionType === 'drone' || def.minionType === 'sharklet') ? TEX_METAL : (def.minionType === 'magmaimp' ? TEX_LAVA : TEX_SCALES),
+        color: isShooter ? def.accent : def.minionColor,
+        roughness: def.minionType === 'amoeba' ? 0.15 : 0.5,
+        metalness: (def.minionType === 'drone' || def.minionType === 'sharklet') ? 0.72 : 0.22
+      });
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: isShooter ? 0xfacc15 : 0xff0044,
+        emissive: isShooter ? 0xf59e0b : 0xff0044,
+        emissiveIntensity: 1.5
+      });
+
+      const mt = def.minionType;
+      if (mt === 'amoeba') {
+        // Weird multi-blob jelly with tall eyestalks
+        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 14), matMain);
+        b1.scale.set(1.2, 0.75, 1.0); b1.position.y = 0.6; b1.castShadow = true; group.add(b1);
+        const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), matMain);
+        b2.position.set(0.45, 0.9, -0.2); group.add(b2);
+        [-0.25, 0.25].forEach((ex, idx) => {
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.75 + idx * 0.2, 6), matMain);
+          stalk.position.set(ex, 1.25, 0.3); group.add(stalk);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), eyeMat);
+          eye.position.set(ex, 1.65 + idx * 0.15, 0.35); group.add(eye);
+        });
+      } else if (mt === 'spiderling') {
+        // Real-life weird scuttling spiderling with 6 bent legs
+        const abd = new THREE.Mesh(new THREE.SphereGeometry(0.58, 12, 12), matMain);
+        abd.scale.set(1.0, 0.8, 1.3); abd.position.set(0, 0.65, -0.35); abd.castShadow = true; group.add(abd);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), matMain);
+        head.position.set(0, 0.62, 0.45); group.add(head);
+        for (let l = -1; l <= 1; l++) {
+          [-1, 1].forEach(s => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 1.15, 6), matMain);
+            leg.position.set(s * 0.72, 0.45, l * 0.38);
+            leg.rotation.z = s * 0.85; group.add(leg);
+          });
+        }
+        [-0.18, 0, 0.18].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), eyeMat);
+          eye.position.set(ex, 0.72, 0.78); group.add(eye);
+        });
+      } else if (mt === 'wisp') {
+        // Weird tall hooded shadow wisp with crooked horns
+        const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.9, 6), matMain);
+        cloak.position.y = 1.05; cloak.castShadow = true; group.add(cloak);
+        const mask = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        mask.position.set(0, 1.65, 0.25); group.add(mask);
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.12), eyeMat);
+        eye.position.set(0, 1.68, 0.56); group.add(eye);
+      } else if (mt === 'sparkbird') {
+        // Weird spiky hovering storm-crow
+        const body = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 6), matMain);
+        body.rotation.x = Math.PI / 2; body.position.y = 1.35; body.castShadow = true; group.add(body);
+        const wL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.55), matMain);
+        wL.position.set(-0.75, 1.4, 0); wL.rotation.z = 0.25; group.add(wL);
+        const wR = wL.clone(); wR.position.x = 0.75; wR.rotation.z = -0.25; group.add(wR);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), eyeMat);
+        eye.position.set(0, 1.45, 0.55); group.add(eye);
+      } else if (mt === 'drone') {
+        // Weird hovering cyclops robot with antenna & spinning ring
+        const orb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), matMain);
+        orb.position.y = 1.25; orb.castShadow = true; group.add(orb);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.08, 6, 16), eyeMat);
+        ring.rotation.x = Math.PI / 2; ring.position.y = 1.25; group.add(ring);
+        const lens = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), eyeMat);
+        lens.position.set(0, 1.25, 0.56); group.add(lens);
+      } else if (mt === 'scarab') {
+        // Weird armored desert scarab beetle with pinchers
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 12), matMain);
+        shell.scale.set(1.0, 0.6, 1.35); shell.position.y = 0.55; shell.castShadow = true; group.add(shell);
+        [-0.25, 0.25].forEach(px => {
+          const pincher = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.65, 5), heroGoldMat);
+          pincher.rotation.x = Math.PI / 2; pincher.position.set(px, 0.5, 1.05); group.add(pincher);
+        });
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), eyeMat);
+        eye.position.set(0, 0.72, 0.8); group.add(eye);
+      } else if (mt === 'iceshard') {
+        // Jagged floating crystal icicle-golem
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), matMain);
+        shard.scale.set(0.75, 1.55, 0.75); shard.position.y = 1.25; shard.castShadow = true; group.add(shard);
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.2), eyeMat);
+        eye.position.set(0, 1.35, 0.5); group.add(eye);
+      } else if (mt === 'sharklet') {
+        // Weird floating mini cyber-shark with fin
+        const body = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.6, 8), matMain);
+        body.rotation.x = Math.PI / 2; body.position.y = 1.15; body.castShadow = true; group.add(body);
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.55), eyeMat);
+        fin.position.set(0, 1.58, -0.1); group.add(fin);
+      } else if (mt === 'magmaimp') {
+        // Weird jagged volcanic rock imp with crooked horns
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72, 0), matMain);
+        rock.position.y = 0.85; rock.castShadow = true; group.add(rock);
+        [-0.32, 0.32].forEach(hx => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 5), eyeMat);
+          horn.position.set(hx, 1.55, 0); horn.rotation.z = -hx * 0.8; group.add(horn);
+        });
+        [-0.2, 0.2].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), eyeMat);
+          eye.position.set(ex, 0.95, 0.62); group.add(eye);
+        });
+      } else {
+        // Weird floating cosmic mini-eyeball with dangling tentacles!
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 14), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 }));
+        ball.position.y = 1.35; ball.castShadow = true; group.add(ball);
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), eyeMat);
+        iris.position.set(0, 1.35, 0.45); group.add(iris);
+        for (let k = 0; k < 3; k++) {
+          const tent = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.02, 0.85, 6), matMain);
+          tent.position.set((k - 1) * 0.25, 0.55, -0.1); group.add(tent);
+        }
+      }
+
+      // Give each minion a slightly weird random size!
+      const s = 0.85 + variant * 0.16;
+      group.scale.setScalar(s);
+      group.position.set(x, 0, z);
+      scene.add(group);
+
+      minions.push({
+        group,
+        x, z,
+        hp: isShooter ? 2 : 3,
+        speed: isShooter ? 4.4 : 6.0 + Math.random() * 1.4,
+        isShooter,
+        shootCd: 1.2 + Math.random() * 1.4,
+        hitFlash: 0
+      });
+    }
+
+    // =========================================================================
+    // 9. REALISTIC & WEIRD 3D BOSS BUILDER (ALL 10 TOTALLY DIFFERENT SHAPES!)
+    // =========================================================================
+    function buildBossMesh(def) {
+      const group = new THREE.Group();
+      const id = def.id;
+
+      const scaleMat = new THREE.MeshStandardMaterial({
+        map: TEX_SCALES, bumpMap: TEX_SCALES, bumpScale: 0.22,
+        color: def.color, roughness: 0.42, metalness: 0.22
+      });
+      const metalMat = new THREE.MeshStandardMaterial({
+        map: TEX_METAL, bumpMap: TEX_METAL, bumpScale: 0.18,
+        color: def.color, roughness: 0.25, metalness: 0.78
+      });
+      const darkMetalMat = new THREE.MeshStandardMaterial({
+        map: TEX_METAL, color: 0x1e293b, roughness: 0.35, metalness: 0.8
+      });
+      const stoneMat = new THREE.MeshStandardMaterial({
+        map: TEX_STONE, bumpMap: TEX_STONE_BUMP, bumpScale: 0.28,
+        color: def.color, roughness: 0.7, metalness: 0.18
+      });
+      const lavaMat = new THREE.MeshStandardMaterial({
+        map: TEX_LAVA, bumpMap: TEX_STONE_BUMP, bumpScale: 0.35,
+        color: 0x44403c, emissive: def.color, emissiveIntensity: 0.55, roughness: 0.75
+      });
+      const glowMat = new THREE.MeshStandardMaterial({
+        color: def.accent, emissive: def.accent, emissiveIntensity: 1.4, roughness: 0.15
+      });
+
+      // If this boss has a realistic generated picture, render that EXACT picture in 3D!
+      if (BOSS_TEXTURES[id]) {
+        const spriteMat = new THREE.SpriteMaterial({
+          map: BOSS_TEXTURES[id],
+          transparent: true,
+          alphaTest: 0.05
+        });
+        const baseSize = id === 9 ? 9.6 : (id === 8 || id === 6 ? 8.8 : 7.8);
+        const bossSprite = new THREE.Sprite(spriteMat);
+        bossSprite.scale.set(baseSize, baseSize, 1);
+        bossSprite.position.y = def.floats ? 0.4 : baseSize * 0.48;
+        group.add(bossSprite);
+
+        if (!def.floats) {
+          const shadowDisc = new THREE.Mesh(
+            new THREE.CircleGeometry(2.9, 28),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 })
+          );
+          shadowDisc.rotation.x = -Math.PI / 2;
+          shadowDisc.position.y = 0.08;
+          group.add(shadowDisc);
+        }
+
+        group.userData.bossSprite = bossSprite;
+        group.userData.spriteBaseSize = baseSize;
+        return group;
+      }
+
+      if (id === 1) {
+        // #2 VENOM SPIDER-QUEEN: Hyper-detailed realistic hairy tarantula with 3-segment jointed legs, pedipalps, fangs, tiara & 8 glossy eyes!
+        const furMat = new THREE.MeshStandardMaterial({
+          map: TEX_FUR, bumpMap: TEX_FUR, bumpScale: 0.32,
+          color: 0x3b0764, roughness: 0.85, metalness: 0.08
+        });
+        const chitinMat = new THREE.MeshStandardMaterial({
+          map: TEX_FUR, color: 0x1e1b2e, roughness: 0.28, metalness: 0.45
+        });
+        const abd = new THREE.Mesh(new THREE.SphereGeometry(2.35, 32, 28), furMat);
+        abd.scale.set(1.15, 0.92, 1.48); abd.position.set(0, 2.55, -1.7); abd.castShadow = true; group.add(abd);
+        // Glowing neon-green venomous hourglass on abdomen
+        const hgTop = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.0, 4), glowMat);
+        hgTop.rotation.x = Math.PI; hgTop.position.set(0, 4.35, -1.2); group.add(hgTop);
+        const hgBot = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.0, 4), glowMat);
+        hgBot.position.set(0, 4.35, -2.0); group.add(hgBot);
+        // Sculpted cephalothorax
+        const ceph = new THREE.Mesh(new THREE.SphereGeometry(1.48, 26, 22), chitinMat);
+        ceph.scale.set(1.05, 0.85, 1.15); ceph.position.set(0, 2.15, 1.35); ceph.castShadow = true; group.add(ceph);
+        // Tiny dark crystal queen tiara!
+        const tiara = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.55, 6), heroGoldMat);
+        tiara.position.set(0, 3.45, 1.2); group.add(tiara);
+        // Curved glossy fangs & fuzzy pedipalps!
+        [-0.52, 0.52].forEach(fx => {
+          const fang = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.25, 10), glowMat);
+          fang.rotation.x = Math.PI * 0.92; fang.position.set(fx, 1.35, 2.75); group.add(fang);
+          const palp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 1.5, 8), furMat);
+          palp.position.set(fx * 2.1, 1.7, 2.5); palp.rotation.x = 0.9; group.add(palp);
+        });
+        // 8 glossy clustered spider eyes!
+        [[-0.58,2.52,2.65],[-0.2,2.68,2.78],[0.2,2.68,2.78],[0.58,2.52,2.65],[-0.42,2.24,2.72],[0.42,2.24,2.72],[-0.15,2.28,2.82],[0.15,2.28,2.82]].forEach(([ex,ey,ez], idx) => {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(idx < 4 ? 0.18 : 0.12, 12, 12), glowMat);
+          e.position.set(ex, ey, ez); group.add(e);
+        });
+        // 8 realistic 3-segment jointed hairy legs!
+        const legs = [];
+        for (let i = 0; i < 4; i++) {
+          [-1, 1].forEach(side => {
+            const legG = new THREE.Group();
+            legG.position.set(side * 1.25, 2.1, (i - 1.5) * 0.95);
+            const femur = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 2.5, 10), furMat);
+            femur.position.set(side * 1.0, 0.95, 0); femur.rotation.z = -side * 0.85; legG.add(femur);
+            const knee = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), chitinMat);
+            knee.position.set(side * 1.9, 1.7, 0); legG.add(knee);
+            const tibia = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.07, 3.5, 10), chitinMat);
+            tibia.position.set(side * 2.55, 0.0, 0); tibia.rotation.z = side * 0.35; legG.add(tibia);
+            group.add(legG); legs.push(legG);
+          });
+        }
+        group.userData.body = abd;
+        group.userData.legs = legs;
+      } else if (id === 2) {
+        // #3 SHADOW NINJA-KNIGHT: Realistic layered samurai-ninja armor, wide woven kasa hat, glowing eyes, flowing scarves & plasma katana!
+        const armorMat = new THREE.MeshStandardMaterial({
+          map: TEX_METAL, bumpMap: TEX_METAL, bumpScale: 0.15,
+          color: 0x1e1b4b, roughness: 0.32, metalness: 0.72
+        });
+        const clothMat = new THREE.MeshStandardMaterial({
+          map: TEX_SCALES, color: 0x0f172a, roughness: 0.88, metalness: 0.05
+        });
+        // Armored legs & hakama
+        [-0.55, 0.55].forEach(lx => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 2.3, 10), clothMat);
+          leg.position.set(lx, 1.15, 0); leg.castShadow = true; group.add(leg);
+          const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 1.2, 8), armorMat);
+          shin.position.set(lx, 0.65, 0.08); group.add(shin);
+        });
+        // Layered chest cuirass + waist sash
+        const chest = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.82, 2.1, 10), armorMat);
+        chest.position.y = 3.25; chest.castShadow = true; group.add(chest);
+        const sash = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.16, 8, 20), glowMat);
+        sash.rotation.x = Math.PI / 2; sash.position.y = 2.35; group.add(sash);
+        // Layered samurai shoulder pauldrons!
+        [-1.35, 1.35].forEach(sx => {
+          const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.68, 14, 10), armorMat);
+          pauldron.scale.set(1.2, 0.65, 1.0); pauldron.position.set(sx, 4.05, 0); group.add(pauldron);
+        });
+        // Hooded head + wide weathered bamboo-steel conical hat!
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 18), clothMat);
+        head.position.y = 4.78; group.add(head);
+        const hat = new THREE.Mesh(new THREE.ConeGeometry(2.5, 0.95, 24), new THREE.MeshStandardMaterial({ map: TEX_STONE, color: 0x334155, roughness: 0.65, metalness: 0.35 }));
+        hat.position.y = 5.42; hat.castShadow = true; group.add(hat);
+        [-0.26, 0.26].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), glowMat);
+          eye.scale.set(1.4, 0.55, 1.0); eye.position.set(ex, 4.82, 0.68); group.add(eye);
+        });
+        // Dual ethereal swirling shadow scarves
+        [-0.5, 0.5].forEach((sx, i) => {
+          const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.8, 0.1), glowMat);
+          scarf.position.set(sx, 3.6, -1.1 - i * 0.25); scarf.rotation.x = 0.55; scarf.rotation.z = sx * 0.3; group.add(scarf);
+        });
+        // Curved silver-and-plasma katana!
+        const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8), heroGoldMat);
+        hilt.position.set(1.45, 2.3, 0.8); hilt.rotation.z = -0.35; group.add(hilt);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.6, 0.32), glowMat);
+        blade.position.set(2.15, 4.45, 0.95); blade.rotation.z = -0.35; group.add(blade);
+        group.userData.blade = blade;
+      } else if (id === 3) {
+        // #4 THUNDER STORM-HAWK: Realistic feathered golden-and-charcoal raptor with curved neck, hooked beak, layered wing feathers & lightning!
+        const featherMat = new THREE.MeshStandardMaterial({
+          map: TEX_FEATHERS, bumpMap: TEX_FEATHERS, bumpScale: 0.25,
+          color: 0xd97706, roughness: 0.62, metalness: 0.15
+        });
+        const darkFeatherMat = new THREE.MeshStandardMaterial({
+          map: TEX_FEATHERS, color: 0x334155, roughness: 0.65, metalness: 0.2
+        });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(1.55, 24, 20), featherMat);
+        body.scale.set(0.95, 0.88, 1.85); body.castShadow = true; group.add(body);
+        // Sculpted eagle head & fierce golden brow
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.95, 20, 20), featherMat);
+        head.position.set(0, 0.85, 2.55); group.add(head);
+        const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.44, 1.55, 8), heroGoldMat);
+        upperBeak.rotation.x = Math.PI * 0.65; upperBeak.position.set(0, 0.55, 3.65); group.add(upperBeak);
+        const hookTip = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 6), heroGoldMat);
+        hookTip.rotation.x = Math.PI * 0.95; hookTip.position.set(0, 0.2, 4.25); group.add(hookTip);
+        [-0.45, 0.45].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), glowMat);
+          eye.position.set(ex, 1.0, 3.15); group.add(eye);
+        });
+        // Fanned realistic tail feathers!
+        for (let f = -2; f <= 2; f++) {
+          const tf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 2.6), f % 2 === 0 ? featherMat : darkFeatherMat);
+          tf.position.set(f * 0.52, 0.1, -3.2); tf.rotation.y = f * 0.16; group.add(tf);
+        }
+        // Gripping armored talons!
+        [-0.7, 0.7].forEach(tx => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 1.2, 8), heroGoldMat);
+          leg.position.set(tx, -1.1, 0.3); group.add(leg);
+          [-0.22, 0, 0.22].forEach(c => {
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.75, 6), heroGoldMat);
+            claw.rotation.x = Math.PI * 0.8; claw.position.set(tx + c, -1.75, 0.55); group.add(claw);
+          });
+        });
+        // Layered sculpted wings (multiple overlapping feathers + electric blue arcs!)
+        function makeWing(side) {
+          const wg = new THREE.Group();
+          wg.position.set(side * 1.1, 0.45, 0.2);
+          for (let i = 0; i < 6; i++) {
+            const f = new THREE.Mesh(
+              new THREE.BoxGeometry(1.5, 0.16, 2.5 - i * 0.22),
+              i % 2 === 0 ? featherMat : darkFeatherMat
+            );
+            f.position.set(side * (0.9 + i * 0.95), -i * 0.06, -i * 0.18);
+            f.rotation.y = -side * (i * 0.07);
+            f.castShadow = true;
+            wg.add(f);
+          }
+          const arc = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 0.16), glowMat);
+          arc.position.set(side * 3.1, 0.2, 0.4);
+          wg.add(arc);
+          return wg;
+        }
+        const wingL = makeWing(-1); group.add(wingL);
+        const wingR = makeWing(1); group.add(wingR);
+        group.userData.wingL = wingL; group.userData.wingR = wingR;
+      } else if (id === 5) {
+        // #6 SANDSTONE PHARAOH-MECH: Realistic carved sandstone monument with striped gold/lapis Nemes headdress, cobra crest & floating gauntlets!
+        const nemesMat = new THREE.MeshStandardMaterial({
+          map: TEX_NEMES, bumpMap: TEX_NEMES, bumpScale: 0.12,
+          roughness: 0.35, metalness: 0.65
+        });
+        const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 2.75, 5.2, 4), stoneMat);
+        obelisk.position.y = 2.6; obelisk.rotation.y = Math.PI / 4; obelisk.castShadow = true; group.add(obelisk);
+        // Ornate jeweled Egyptian collar
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.32, 10, 24), nemesMat);
+        collar.rotation.x = Math.PI / 2; collar.position.y = 4.6; group.add(collar);
+        // Sculpted striped gold-and-lapis Pharaoh Nemes headdress!
+        const headdress = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.35, 1.3), nemesMat);
+        headdress.position.set(0, 5.85, -0.15); headdress.castShadow = true; group.add(headdress);
+        const crownTop = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 1.1, 8), nemesMat);
+        crownTop.position.set(0, 7.2, -0.1); group.add(crownTop);
+        // Golden cobra (uraeus) on forehead!
+        const cobra = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.95, 8), heroGoldMat);
+        cobra.position.set(0, 6.75, 0.95); cobra.rotation.x = 0.25; group.add(cobra);
+        // Carved sandstone face + pharaoh beard + glowing golden eyes
+        const face = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.9, 1.65), stoneMat);
+        face.position.set(0, 5.75, 0.35); group.add(face);
+        const beard = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 1.1, 6), heroGoldMat);
+        beard.position.set(0, 4.45, 1.0); group.add(beard);
+        [-0.42, 0.42].forEach(ex => {
+          const e = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.22), glowMat);
+          e.position.set(ex, 5.95, 1.18); group.add(e);
+        });
+        // Floating carved sandstone gauntlets with glowing rune cores!
+        function makeGauntlet(side) {
+          const g = new THREE.Group();
+          g.position.set(side * 3.5, 3.3, 1.0);
+          const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), stoneMat);
+          fist.castShadow = true; g.add(fist);
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 8, 16), nemesMat);
+          cuff.position.y = 0.6; cuff.rotation.x = Math.PI / 2; g.add(cuff);
+          const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), glowMat);
+          core.position.set(0, 0, 1.05); g.add(core);
+          return g;
+        }
+        const armL = makeGauntlet(-1); group.add(armL);
+        const armR = makeGauntlet(1); group.add(armR);
+        group.userData.armL = armL; group.userData.armR = armR;
+      } else if (id === 6) {
+        // #7 FROSTY DRAGON-CUBE: Real-life horned glacial wyvern with long segmented tail & crystal prism wings!
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 4.4, 8), scaleMat);
+        body.rotation.x = Math.PI / 2; body.castShadow = true; group.add(body);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 2.2, 8), scaleMat);
+        neck.position.set(0, 1.0, 2.5); neck.rotation.x = 0.65; group.add(neck);
+        const skull = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.6, 6), scaleMat);
+        skull.rotation.x = Math.PI / 2; skull.position.set(0, 1.6, 3.9); group.add(skull);
+        // Dragon horns!
+        [-0.6, 0.6].forEach(hx => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.6, 5), glowMat);
+          horn.position.set(hx, 2.35, 3.0); horn.rotation.x = -0.7; group.add(horn);
+        });
+        // Long segmented ice tail!
+        for (let t = 0; t < 4; t++) {
+          const seg = new THREE.Mesh(new THREE.OctahedronGeometry(0.85 - t * 0.16, 0), scaleMat);
+          seg.position.set(0, -0.1 * t, -2.6 - t * 1.1); group.add(seg);
+        }
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 2.8), glowMat);
+        wingL.position.set(-3.9, 0.5, 0.2); group.add(wingL);
+        const wingR = wingL.clone(); wingR.position.x = 3.9; group.add(wingR);
+        group.userData.wingL = wingL; group.userData.wingR = wingR;
+      } else if (id === 7) {
+        // #8 GALAXY MECHA-SHARK: Real-life Great White Shark shape with jaw, teeth, fins & rocket thruster-gills!
+        const body = new THREE.Mesh(new THREE.SphereGeometry(2.0, 24, 20), metalMat);
+        body.scale.set(0.95, 0.9, 2.6); body.castShadow = true; group.add(body);
+        // Big iconic dorsal fin!
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 4), darkMetalMat);
+        dorsal.position.set(0, 2.3, -0.2); dorsal.rotation.x = -0.35; group.add(dorsal);
+        // Pectoral side fins
+        [-2.2, 2.2].forEach(fx => {
+          const pFin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 1.4), darkMetalMat);
+          pFin.position.set(fx, -0.5, 0.6); pFin.rotation.z = fx > 0 ? -0.35 : 0.35; group.add(pFin);
+        });
+        // Swishing crescent tail fin
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.4, 1.5), glowMat);
+        tailFin.position.set(0, 0.3, -5.2); group.add(tailFin);
+        // Jagged glowing teeth!
+        for (let t = -3; t <= 3; t++) {
+          const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 4), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe2e8f0, emissiveIntensity: 0.4 }));
+          tooth.rotation.x = Math.PI; tooth.position.set(t * 0.26, -0.55, 4.3); group.add(tooth);
+        }
+        // Weird rocket thruster gills on the sides!
+        [-1.6, 1.6].forEach(gx => {
+          const gill = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 8), glowMat);
+          gill.rotation.x = Math.PI / 2; gill.position.set(gx, 0.2, 1.6); group.add(gill);
+        });
+        group.userData.tailFin = tailFin;
+      } else if (id === 8) {
+        // #9 LAVA GOLEM-REX: Real-life living volcano titan with erupting crater back & colossal magma fists!
+        const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(3.0, 0), lavaMat);
+        torso.position.y = 3.2; torso.castShadow = true; group.add(torso);
+        // Volcano crater erupting on its back!
+        const crater = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.9, 1.8, 8), lavaMat);
+        crater.position.set(0, 5.5, -1.3); group.add(crater);
+        const magmaCore = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 14), glowMat);
+        magmaCore.position.set(0, 6.2, -1.3); group.add(magmaCore);
+        const head = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), lavaMat);
+        head.position.set(0, 5.6, 1.0); group.add(head);
+        [-0.5, 0.5].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.2), glowMat);
+          eye.position.set(ex, 5.75, 2.25); group.add(eye);
+        });
+        // Asymmetrical giant boulder fists!
+        const armL = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 0), lavaMat);
+        armL.position.set(-3.6, 2.3, 0.8); group.add(armL);
+        const armR = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), lavaMat);
+        armR.position.set(3.5, 2.6, 0.6); group.add(armR);
+        group.userData.armL = armL; group.userData.armR = armR;
+      } else {
+        // #10 THE MEGA EYE-TITAN (STRONGEST IN REAL LIFE!): Giant cosmic entity with orbiting moons & mini-eyes!
+        const eyeball = new THREE.Mesh(
+          new THREE.SphereGeometry(3.1, 32, 32),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.14, metalness: 0.12 })
+        );
+        eyeball.castShadow = true; group.add(eyeball);
+        const iris = new THREE.Mesh(
+          new THREE.SphereGeometry(1.75, 24, 24),
+          new THREE.MeshStandardMaterial({ color: 0x9333ea, emissive: 0xe11d48, emissiveIntensity: 1.0 })
+        );
+        iris.position.set(0, 0, 2.05); group.add(iris);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 20), glowMat);
+        pupil.position.set(0, 0, 3.2); group.add(pupil);
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(4.7, 0.24, 12, 48), heroGoldMat);
+        group.add(ring1);
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.22, 12, 48), glowMat);
+        ring2.rotation.x = Math.PI / 2; group.add(ring2);
+        // Weird orbiting mini-eyes & asteroid moons!
+        const orbitGroup = new THREE.Group();
+        for (let o = 0; o < 5; o++) {
+          const oa = (o / 5) * Math.PI * 2;
+          const mEye = new THREE.Mesh(new THREE.SphereGeometry(0.65, 14, 14), o % 2 === 0 ? glowMat : stoneMat);
+          mEye.position.set(Math.cos(oa) * 6.0, Math.sin(oa * 2) * 1.4, Math.sin(oa) * 6.0);
+          orbitGroup.add(mEye);
+        }
+        group.add(orbitGroup);
+        group.userData.ring1 = ring1;
+        group.userData.ring2 = ring2;
+        group.userData.orbitGroup = orbitGroup;
+      }
+
+      return group;
+    }
+
+    // =========================================================================
+    // 10. STAGE FLOW: 30 MAIN GUYS -> BOSS!
+    // =========================================================================
+    function startStageWave(qIdx) {
+      clearArenaObjects();
+      queuePos = qIdx;
+      const def = BOSSES[bossQueue[queuePos]];
+      applyArenaTheme(def);
+
+      mainGuysKilled = 0;
+      mainGuysSpawned = 0;
+      minionSpawnCd = 0.5;
+      state = 'wave';
+
+      player.x = 0;
+      player.y = 0.6;
+      player.z = 12;
+      player.vy = 0;
+      player.hp = player.maxHp;
+      player.invuln = 1.2;
+
+      updateHUD();
+      showBanner(`DEFEAT 30 MAIN GUYS!\n(Before ${def.name})`, 2200);
+    }
+
+    function spawnCurrentBoss() {
+      const def = BOSSES[bossQueue[queuePos]];
+      const group = buildBossMesh(def);
+      const isFlyer = def.floats;
+      const startY = def.style === 'flyer' ? 7.5 : (def.floats ? 4.5 : 0);
+      group.position.set(0, startY, -9);
+      scene.add(group);
+
+      boss = {
+        def,
+        group,
+        x: 0, y: startY, z: -9, vy: 0,
+        hp: def.maxHp,
+        maxHp: def.maxHp,
+        timer: 0,
+        attackCd: 1.2,
+        jumpPhase: 'idle',
+        hitFlash: 0,
+        radius: 2.9,
+        isFlyer
+      };
+
+      state = 'boss';
+      screenShake = 0.45;
+      SFX.bossAlarm();
+      updateHUD();
+      showBanner(`BOSS INCOMING:\n${def.name.toUpperCase()}!`, 2200);
+    }
+
+    // =========================================================================
+    // 11. COMBAT & ATTACKS (HARD MODE!)
+    // =========================================================================
+    function spawnShockwave(x, z, color, speed = 13, maxR = 26) {
+      const mesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1, 0.28, 10, 48),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1 })
+      );
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(x, 0.4, z);
+      scene.add(mesh);
+      shockwaves.push({ mesh, x, z, radius: 1, speed, maxR });
+    }
+
+    function spawnEnemyOrb(x, y, z, vx, vy, vz, color = 0xf43f5e, size = 0.55) {
+      const mesh = new THREE.Mesh(
+        GEO_ORB,
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.2 })
+      );
+      mesh.scale.setScalar(size / 0.5);
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      enemyShots.push({ mesh, x, y, z, vx, vy, vz, size, life: 5 });
+    }
+
+    function spawnMeteor(tx, tz, color = 0x67e8f9) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.4, 2.4, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(tx, 0.14, tz);
+      scene.add(ring);
+
+      const mesh = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.2, 0),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, roughness: 0.3 })
+      );
+      mesh.position.set(tx, 24, tz);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      meteors.push({ mesh, ring, x: tx, y: 24, z: tz, vy: -20 });
+    }
+
+    function spawnHeartPickup() {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 5 + Math.random() * 12;
+      const x = Math.cos(ang) * dist;
+      const z = Math.sin(ang) * dist;
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.7, 0),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 1.1 })
+      );
+      mesh.position.set(x, 1.2, z);
+      scene.add(mesh);
+      hearts.push({ mesh, x, z, t: 0 });
+    }
+
+    function findBestTarget() {
+      if (state === 'boss' && boss) {
+        const ty = boss.y + (boss.isFlyer ? 0.3 : 2.6);
+        return { x: boss.x, y: ty, z: boss.z };
+      }
+      let best = null, bestD = Infinity;
+      for (const m of minions) {
+        const d = Math.hypot(m.x - player.x, m.z - player.z);
+        if (d < bestD) { bestD = d; best = { x: m.x, y: 1.2, z: m.z }; }
+      }
+      return best;
+    }
+
+    function shootPlayerStar() {
+      const target = findBestTarget();
+      if (!target) return;
+      SFX.shoot();
+
+      const dx = target.x - player.x;
+      const dy = target.y - (player.y + 0.9);
+      const dz = target.z - player.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const speed = 38;
+
+      const mesh = new THREE.Mesh(
+        GEO_SHOT,
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.3 })
+      );
+      mesh.position.set(player.x, player.y + 0.9, player.z);
+      scene.add(mesh);
+      playerShots.push({
+        mesh,
+        x: player.x, y: player.y + 0.9, z: player.z,
+        vx: (dx / len) * speed, vy: (dy / len) * speed, vz: (dz / len) * speed,
+        life: 2.0
+      });
+    }
+
+    function hurtPlayer() {
+      if (player.invuln > 0 || (state !== 'wave' && state !== 'boss')) return;
+      player.hp -= 1;
+      player.invuln = 1.15; // Harder: shorter invulnerability!
+      screenShake = 0.4;
+      SFX.hurt();
+      spawnBurst(player.x, player.y + 0.8, player.z, 0xf43f5e, 16);
+      updateHUD();
+      if (player.hp <= 0) {
+        state = 'lose';
+        document.getElementById('end-title').textContent = 'DEFEATED!';
+        document.getElementById('end-subtitle').textContent =
+          `You beat ${bossesBeaten} boss(es) and earned ${score} Stars! Ready to try again, See Everything?`;
+        document.getElementById('end-overlay').classList.remove('hidden');
+      }
+    }
+
+    function onBossDefeated() {
+      SFX.bossDown();
+      bossesBeaten += 1;
+      score += 200;
+      spawnBurst(boss.x, boss.y + 2, boss.z, 0xfbbf24, 42);
+      spawnBurst(boss.x, boss.y + 2, boss.z, boss.def.color, 32);
+      scene.remove(boss.group);
+      boss = null;
+      updateHUD();
+
+      if (queuePos < bossQueue.length - 1) {
+        state = 'transition';
+        showBanner('BOSS DEFEATED!\nNEXT 30 MAIN GUYS COMING!', 2100);
+        setTimeout(() => {
+          if (state === 'transition') startStageWave(queuePos + 1);
+        }, 2300);
+      } else {
+        state = 'win';
+        showBanner('ULTIMATE CHAMPION!', 2000);
+        setTimeout(() => {
+          document.getElementById('end-title').textContent = 'YOU BEAT THEM ALL!';
+          document.getElementById('end-subtitle').textContent =
+            `LEGENDARY, See Everything! You crushed ALL ${bossQueue.length} Bosses and got ${score} Stars!`;
+          document.getElementById('end-overlay').classList.remove('hidden');
+        }, 1400);
+      }
+    }
+
+    // =========================================================================
+    // 12. HARD MODE BOSS AI
+    // =========================================================================
+    function updateBoss(dt) {
+      if (!boss) return;
+      boss.timer += dt;
+      boss.attackCd -= dt;
+
+      const angToPlayer = Math.atan2(player.x - boss.x, player.z - boss.z);
+      boss.group.rotation.y = angToPlayer;
+      bossGlowLight.position.set(boss.x, boss.y + 3, boss.z);
+
+      if (boss.hitFlash > 0) {
+        boss.hitFlash -= dt;
+        boss.group.scale.setScalar(1.07);
+      } else {
+        boss.group.scale.setScalar(1.0);
+      }
+
+      // Animate weird unique boss parts!
+      if (boss.group.userData.stalks) {
+        boss.group.userData.stalks.forEach((st, i) => {
+          st.rotation.z = Math.sin(boss.timer * 5 + i * 2) * 0.28;
+        });
+      }
+      if (boss.group.userData.legs) {
+        boss.group.userData.legs.forEach((lg, i) => {
+          lg.rotation.y = Math.sin(boss.timer * 10 + i) * 0.25;
+        });
+      }
+      if (boss.group.userData.bossSprite) {
+        const sz = boss.group.userData.spriteBaseSize || 7.8;
+        const pulse = Math.sin(boss.timer * 6.5) * 0.35;
+        boss.group.userData.bossSprite.scale.set(sz - pulse * 0.6, sz + pulse, 1);
+      }
+      if (boss.group.userData.radar) boss.group.userData.radar.rotation.y += dt * 4;
+      if (boss.group.userData.tailFin) boss.group.userData.tailFin.rotation.y = Math.sin(boss.timer * 9) * 0.45;
+      if (boss.group.userData.orbitGroup) boss.group.userData.orbitGroup.rotation.y += dt * 1.4;
+
+      const enraged = boss.hp < boss.maxHp * 0.45;
+      const spd = enraged ? 1.4 : 1.05;
+      const style = boss.def.style;
+
+      if (style === 'jumper' || style === 'lava') {
+        if (boss.jumpPhase === 'air') {
+          boss.vy -= 30 * dt;
+          boss.y += boss.vy * dt;
+          boss.x += (player.x - boss.x) * 1.15 * dt;
+          boss.z += (player.z - boss.z) * 1.15 * dt;
+          if (boss.y <= 0) {
+            boss.y = 0; boss.vy = 0; boss.jumpPhase = 'idle';
+            screenShake = 0.35;
+            SFX.stomp();
+            spawnShockwave(boss.x, boss.z, boss.def.color, enraged ? 15.5 : 12.5, 26);
+            if (enraged) setTimeout(() => { if (boss) spawnShockwave(boss.x, boss.z, boss.def.accent, 14, 26); }, 360);
+            spawnBurst(boss.x, 0.5, boss.z, boss.def.color, 16);
+          }
+        } else {
+          if (boss.group.userData.body) {
+            boss.group.userData.body.scale.y = 0.85 + Math.sin(boss.timer * 8) * 0.09;
+          }
+          if (boss.group.userData.slimeSprite) {
+            const squish = Math.sin(boss.timer * 8) * 0.45;
+            boss.group.userData.slimeSprite.scale.set(7.6 - squish, 7.6 + squish, 1);
+          }
+          if (boss.attackCd <= 0) {
+            if (Math.random() < 0.55) {
+              boss.jumpPhase = 'air';
+              boss.vy = 17.5;
+              boss.attackCd = enraged ? 1.55 : 2.1;
+            } else {
+              const fan = enraged ? 7 : 5;
+              const half = Math.floor(fan / 2);
+              for (let i = -half; i <= half; i++) {
+                const a = angToPlayer + i * 0.22;
+                spawnEnemyOrb(boss.x, 2.0, boss.z, Math.sin(a) * 14, 0, Math.cos(a) * 14, boss.def.accent, 0.62);
+              }
+              if (style === 'lava') spawnMeteor(player.x, player.z, 0xf97316);
+              boss.attackCd = enraged ? 1.35 : 1.85;
+            }
+          }
+        }
+      } else if (style === 'shooter') {
+        const orbA = boss.timer * 0.85 * spd;
+        boss.x += (Math.sin(orbA) * 11 - boss.x) * 2.5 * dt;
+        boss.z += (Math.cos(orbA) * 10 - 2 - boss.z) * 2.5 * dt;
+        if (boss.group.userData.armL) {
+          boss.group.userData.armL.rotation.x = Math.sin(boss.timer * 10) * 0.7;
+          boss.group.userData.armR.rotation.x = -Math.sin(boss.timer * 10) * 0.7;
+        }
+        if (boss.attackCd <= 0) {
+          if (Math.random() < 0.5) {
+            const count = enraged ? 14 : 10;
+            for (let i = 0; i < count; i++) {
+              const a = (i / count) * Math.PI * 2 + boss.timer;
+              spawnEnemyOrb(boss.x, 1.5, boss.z, Math.sin(a) * 13.5, 0, Math.cos(a) * 13.5, boss.def.color, 0.55);
+            }
+          } else {
+            for (let i = -2; i <= 2; i++) {
+              const a = angToPlayer + i * 0.14;
+              spawnEnemyOrb(boss.x, 1.6, boss.z, Math.sin(a) * 18, 0, Math.cos(a) * 18, 0xf43f5e, 0.52);
+            }
+          }
+          boss.attackCd = enraged ? 1.05 : 1.5;
+        }
+      } else if (style === 'flyer') {
+        const flyA = boss.timer * 1.0 * spd;
+        boss.x = Math.cos(flyA) * 12;
+        boss.z = Math.sin(flyA) * 11;
+        boss.y = 7.4 + Math.sin(boss.timer * 4.2) * 1.2;
+        if (boss.group.userData.wingL) {
+          boss.group.userData.wingL.rotation.z = Math.sin(boss.timer * 12) * 0.6;
+          boss.group.userData.wingR.rotation.z = -Math.sin(boss.timer * 12) * 0.6;
+        }
+        if (boss.attackCd <= 0) {
+          spawnMeteor(player.x, player.z, boss.def.color);
+          const extra = enraged ? 4 : 3;
+          for (let i = 0; i < extra; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = Math.random() * (ARENA_RADIUS - 3);
+            spawnMeteor(Math.cos(a) * r, Math.sin(a) * r, boss.def.accent);
+          }
+          boss.attackCd = enraged ? 1.25 : 1.7;
+        }
+      } else if (style === 'teleporter') {
+        if (boss.def.floats) {
+          boss.y = 4.2 + Math.sin(boss.timer * 3.5) * 0.9;
+        }
+        if (boss.attackCd <= 0) {
+          // Teleport to a new spot!
+          const a = Math.random() * Math.PI * 2;
+          const r = 8 + Math.random() * 8;
+          spawnBurst(boss.x, boss.y + 2, boss.z, boss.def.color, 14);
+          boss.x = Math.cos(a) * r;
+          boss.z = Math.sin(a) * r;
+          spawnBurst(boss.x, boss.y + 2, boss.z, boss.def.accent, 14);
+          const aim = Math.atan2(player.x - boss.x, player.z - boss.z);
+          const count = enraged ? 9 : 7;
+          const half = Math.floor(count / 2);
+          for (let i = -half; i <= half; i++) {
+            const sa = aim + i * 0.18;
+            spawnEnemyOrb(boss.x, 1.5, boss.z, Math.sin(sa) * 15.5, 0, Math.cos(sa) * 15.5, boss.def.accent, 0.55);
+          }
+          boss.attackCd = enraged ? 1.25 : 1.75;
+        }
+      } else {
+        // ALL POWERS COMBINED (The Mega Eye-Titan!)
+        boss.x = Math.sin(boss.timer * 0.9 * spd) * 10;
+        boss.z = Math.cos(boss.timer * 0.65 * spd) * 8 - 2;
+        boss.y = 4.6 + Math.sin(boss.timer * 3) * 1.0;
+        if (boss.group.userData.ring1) {
+          boss.group.userData.ring1.rotation.x += dt * 2.2;
+          boss.group.userData.ring1.rotation.y += dt * 1.5;
+          boss.group.userData.ring2.rotation.z -= dt * 2.5;
+        }
+        if (boss.attackCd <= 0) {
+          const pick = Math.floor(Math.random() * 3);
+          if (pick === 0) {
+            spawnShockwave(boss.x, boss.z, 0xfbbf24, enraged ? 16 : 13, 28);
+            SFX.stomp();
+          } else if (pick === 1) {
+            const count = enraged ? 16 : 12;
+            for (let i = 0; i < count; i++) {
+              const a = (i / count) * Math.PI * 2 + boss.timer;
+              spawnEnemyOrb(boss.x, 1.4, boss.z, Math.sin(a) * 14, 0, Math.cos(a) * 14, 0xf43f5e, 0.56);
+            }
+          } else {
+            spawnMeteor(player.x, player.z, 0xfbbf24);
+            for (let i = 0; i < (enraged ? 3 : 2); i++) {
+              spawnMeteor(player.x + (Math.random() - 0.5) * 10, player.z + (Math.random() - 0.5) * 10, 0xf43f5e);
+            }
+          }
+          boss.attackCd = enraged ? 0.95 : 1.4;
+        }
+      }
+
+      const bDist = Math.hypot(boss.x, boss.z);
+      if (bDist > ARENA_RADIUS - 3) {
+        boss.x = (boss.x / bDist) * (ARENA_RADIUS - 3);
+        boss.z = (boss.z / bDist) * (ARENA_RADIUS - 3);
+      }
+      boss.group.position.set(boss.x, boss.y, boss.z);
+
+      if (Math.hypot(player.x - boss.x, player.z - boss.z) < boss.radius + 0.7 && Math.abs(player.y - (boss.y + 1.5)) < 3.0) {
+        hurtPlayer();
+      }
+    }
+
+    // =========================================================================
+    // 13. MAIN LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // Flicker arena torches & drift dust
+      torchFlames.forEach((f, i) => {
+        const s = 0.85 + Math.sin(t * 9 + i * 2) * 0.2;
+        f.scale.set(s, s * 1.35, s);
+        f.rotation.y += dt * 3;
+      });
+      dustPoints.rotation.y += dt * 0.03;
+
+      const active = state === 'wave' || state === 'boss';
+      if (active) {
+        // Player Movement
+        let mx = 0, mz = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        const mLen = Math.hypot(mx, mz);
+        if (mLen > 0) { mx /= mLen; mz /= mLen; }
+
+        const speed = player.dashTimer > 0 ? 26 : 12.2;
+        if (player.dashTimer > 0) player.dashTimer -= dt;
+        if (player.dashCd > 0) player.dashCd -= dt;
+        if (player.invuln > 0) player.invuln -= dt;
+        if (player.shootCd > 0) player.shootCd -= dt;
+
+        player.x += mx * speed * dt;
+        player.z += mz * speed * dt;
+        const pDist = Math.hypot(player.x, player.z);
+        if (pDist > ARENA_RADIUS - 1.2) {
+          player.x = (player.x / pDist) * (ARENA_RADIUS - 1.2);
+          player.z = (player.z / pDist) * (ARENA_RADIUS - 1.2);
+        }
+
+        player.vy -= 34 * dt;
+        player.y += player.vy * dt;
+        if (player.y <= 0.6) {
+          player.y = 0.6; player.vy = 0; player.onGround = true;
+        }
+
+        playerGroup.position.set(player.x, player.y, player.z);
+        const target = findBestTarget();
+        if (target) {
+          playerGroup.rotation.y = Math.atan2(target.x - player.x, target.z - player.z);
+        }
+        playerGroup.visible = player.invuln <= 0 || Math.floor(player.invuln * 16) % 2 === 0;
+
+        if ((mouseDown || keys['KeyF'] || keys['Enter'] || !player.onGround) && player.shootCd <= 0) {
+          shootPlayerStar();
+          player.shootCd = 0.16;
+        }
+
+        // WAVE MODE: Spawn & update 30 Main Guys!
+        if (state === 'wave') {
+          minionSpawnCd -= dt;
+          if (minionSpawnCd <= 0 && mainGuysSpawned < MAIN_GUYS_REQUIRED && minions.length < 7) {
+            spawnMainGuy(BOSSES[bossQueue[queuePos]]);
+            mainGuysSpawned += 1;
+            minionSpawnCd = 0.65;
+          }
+
+          for (let i = minions.length - 1; i >= 0; i--) {
+            const m = minions[i];
+            const dx = player.x - m.x;
+            const dz = player.z - m.z;
+            const dist = Math.hypot(dx, dz) || 1;
+            const desiredDist = m.isShooter ? 8.5 : 0.8;
+
+            if (dist > desiredDist) {
+              m.x += (dx / dist) * m.speed * dt;
+              m.z += (dz / dist) * m.speed * dt;
+            }
+            m.group.position.set(m.x, Math.abs(Math.sin(t * 7 + i)) * 0.25, m.z);
+            m.group.rotation.y = Math.atan2(dx, dz);
+
+            if (m.hitFlash > 0) {
+              m.hitFlash -= dt;
+              m.group.scale.setScalar(1.15);
+            } else {
+              m.group.scale.setScalar(1.0);
+            }
+
+            if (m.isShooter) {
+              m.shootCd -= dt;
+              if (m.shootCd <= 0) {
+                spawnEnemyOrb(m.x, 1.3, m.z, (dx / dist) * 12, 0, (dz / dist) * 12, 0xf43f5e, 0.42);
+                m.shootCd = 2.0 + Math.random() * 0.8;
+              }
+            }
+
+            if (dist < 1.35 && player.y < 1.8) {
+              hurtPlayer();
+            }
+          }
+        }
+
+        // BOSS MODE
+        if (state === 'boss') {
+          updateBoss(dt);
+        }
+
+        // Player Shots
+        for (let i = playerShots.length - 1; i >= 0; i--) {
+          const s = playerShots[i];
+          s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+          s.life -= dt;
+          s.mesh.position.set(s.x, s.y, s.z);
+          s.mesh.rotation.x += dt * 12;
+          s.mesh.rotation.y += dt * 12;
+
+          let hit = false;
+          if (state === 'wave') {
+            for (let j = minions.length - 1; j >= 0; j--) {
+              const m = minions[j];
+              if (Math.hypot(s.x - m.x, s.z - m.z) < 1.25 && Math.abs(s.y - 1.1) < 1.5) {
+                hit = true;
+                m.hp -= 1;
+                m.hitFlash = 0.08;
+                SFX.hit();
+                spawnBurst(s.x, s.y, s.z, 0xfbbf24, 5);
+                if (m.hp <= 0) {
+                  SFX.minionDown();
+                  spawnBurst(m.x, 1.1, m.z, BOSSES[bossQueue[queuePos]].minionColor, 12);
+                  scene.remove(m.group);
+                  minions.splice(j, 1);
+                  mainGuysKilled += 1;
+                  score += 15;
+                  updateHUD();
+                  if (mainGuysKilled >= MAIN_GUYS_REQUIRED) {
+                    spawnCurrentBoss();
+                  }
+                }
+                break;
+              }
+            }
+          } else if (state === 'boss' && boss) {
+            const by = boss.y + (boss.isFlyer ? 0.3 : 2.6);
+            if (Math.hypot(s.x - boss.x, s.y - by, s.z - boss.z) < boss.radius + 0.9) {
+              hit = true;
+              boss.hp -= 1;
+              boss.hitFlash = 0.08;
+              score += 5;
+              SFX.hit();
+              spawnBurst(s.x, s.y, s.z, 0xfbbf24, 6);
+              updateHUD();
+              if (boss.hp <= 0) onBossDefeated();
+            }
+          }
+
+          if (hit || s.life <= 0) {
+            scene.remove(s.mesh);
+            playerShots.splice(i, 1);
+          }
+        }
+
+        // Enemy Orbs
+        for (let i = enemyShots.length - 1; i >= 0; i--) {
+          const s = enemyShots[i];
+          s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+          s.life -= dt;
+          s.mesh.position.set(s.x, s.y, s.z);
+          if (Math.hypot(s.x - player.x, s.y - (player.y + 0.7), s.z - player.z) < s.size + 0.75) {
+            hurtPlayer();
+            scene.remove(s.mesh);
+            enemyShots.splice(i, 1);
+            continue;
+          }
+          if (s.life <= 0 || Math.hypot(s.x, s.z) > ARENA_RADIUS + 8) {
+            scene.remove(s.mesh);
+            enemyShots.splice(i, 1);
+          }
+        }
+
+        // Shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const w = shockwaves[i];
+          w.radius += w.speed * dt;
+          w.mesh.scale.set(w.radius, w.radius, 1);
+          const dist = Math.hypot(player.x - w.x, player.z - w.z);
+          if (Math.abs(dist - w.radius) < 0.9 && player.y < 1.8) hurtPlayer();
+          if (w.radius > w.maxR) {
+            scene.remove(w.mesh);
+            shockwaves.splice(i, 1);
+          }
+        }
+
+        // Meteors
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const m = meteors[i];
+          m.y += m.vy * dt;
+          m.mesh.position.y = m.y;
+          m.mesh.rotation.x += dt * 4;
+          m.mesh.rotation.y += dt * 4;
+          if (m.y <= 0.8) {
+            SFX.stomp();
+            spawnBurst(m.x, 0.8, m.z, 0xfbbf24, 14);
+            if (Math.hypot(player.x - m.x, player.z - m.z) < 2.6 && player.y < 2.4) hurtPlayer();
+            scene.remove(m.mesh);
+            scene.remove(m.ring);
+            meteors.splice(i, 1);
+          }
+        }
+
+        // Healing Hearts (rarer in Hard Mode!)
+        heartSpawnTimer -= dt;
+        if (heartSpawnTimer <= 0 && hearts.length < 1) {
+          spawnHeartPickup();
+          heartSpawnTimer = 13;
+        }
+        for (let i = hearts.length - 1; i >= 0; i--) {
+          const h = hearts[i];
+          h.t += dt;
+          h.mesh.rotation.y += dt * 3;
+          h.mesh.position.y = 1.2 + Math.sin(h.t * 4) * 0.28;
+          if (Math.hypot(player.x - h.x, player.z - h.z) < 1.6) {
+            if (player.hp < player.maxHp) player.hp += 1;
+            score += 25;
+            SFX.heal();
+            spawnBurst(h.x, 1.2, h.z, 0xf43f5e, 12);
+            updateHUD();
+            scene.remove(h.mesh);
+            hearts.splice(i, 1);
+          }
+        }
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy -= 24 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.life -= dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      // Smooth Realistic Arena Camera
+      const camTargetX = player.x * 0.45;
+      const camTargetZ = player.z * 0.45 + 23;
+      const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2.6 : 0;
+      const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2.6 : 0;
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 1.5);
+
+      camera.position.x += (camTargetX - camera.position.x) * 4 * dt + shakeX;
+      camera.position.y += (15.5 - camera.position.y) * 4 * dt + shakeY;
+      camera.position.z += (camTargetZ - camera.position.z) * 4 * dt;
+      camera.lookAt(player.x * 0.25, 1.8, player.z * 0.15 - 2);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // =========================================================================
+    // 14. SINGLE-BOSS PICKER UI + 3D STUDIO PORTRAITS FOR REMAINING 4 BOSSES
+    // =========================================================================
+    function generate3DStudioPortraits() {
+      const studioRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      studioRenderer.setSize(256, 256);
+      studioRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      studioRenderer.toneMappingExposure = 1.25;
+      studioRenderer.outputEncoding = THREE.sRGBEncoding;
+
+      const studioCam = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+
+      BOSSES.forEach((b) => {
+        if (BOSS_IMAGES[b.id]) return;
+        const sScene = new THREE.Scene();
+        sScene.background = new THREE.Color(0x000000);
+        sScene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 0.85));
+        const key = new THREE.DirectionalLight(0xfffbeb, 1.8);
+        key.position.set(6, 10, 10);
+        sScene.add(key);
+        const rim = new THREE.DirectionalLight(b.accent, 1.5);
+        rim.position.set(-8, 6, -6);
+        sScene.add(rim);
+
+        const mesh = buildBossMesh(b);
+        mesh.rotation.y = 0.25;
+        sScene.add(mesh);
+
+        if (b.id === 3) {
+          // Thunder Storm-Hawk (flying pose)
+          studioCam.position.set(0, 1.6, 11.5);
+          studioCam.lookAt(0, 0.2, 0);
+        } else if (b.id === 1) {
+          // Venom Spider-Queen
+          studioCam.position.set(0, 4.0, 10.5);
+          studioCam.lookAt(0, 2.2, 0);
+        } else {
+          // Shadow Ninja-Knight & Sandstone Pharaoh-Mech
+          studioCam.position.set(0, 4.2, 11.5);
+          studioCam.lookAt(0, 3.4, 0);
+        }
+
+        studioRenderer.render(sScene, studioCam);
+        BOSS_IMAGES[b.id] = studioRenderer.domElement.toDataURL('image/png');
+      });
+
+      studioRenderer.dispose();
+    }
+    generate3DStudioPortraits();
+
+    const bossGrid = document.getElementById('boss-grid');
+    const startBtn = document.getElementById('start-selected-btn');
+
+    function renderBossPicker() {
+      bossGrid.innerHTML = '';
+      BOSSES.forEach((b) => {
+        const isSel = selectedBossIds.has(b.id);
+        const btn = document.createElement('button');
+        btn.className = 'boss-pick' + (isSel ? ' selected' : '');
+        const imgUrl = BOSS_IMAGES[b.id];
+        const thumb = imgUrl
+          ? `<img src="${imgUrl}" alt="${b.name}" style="width:100%;height:78px;object-fit:contain;background:#000;border-radius:10px;margin-bottom:6px;border:1.5px solid ${b.badge};" />`
+          : '';
+        btn.innerHTML = `
+          <div class="boss-check">${isSel ? '✓' : '+'}</div>
+          ${thumb}
+          <div class="boss-pick-name" style="color:${b.badge}">${b.id + 1}. ${b.name}</div>
+          <div class="boss-pick-type">${b.rank} • ${b.type}</div>
+          <div class="boss-pick-desc">${b.desc}</div>
+        `;
+        btn.addEventListener('click', () => {
+          const already = selectedBossIds.has(b.id);
+          selectedBossIds.clear();
+          if (!already) selectedBossIds.add(b.id);
+          renderBossPicker();
+        });
+        bossGrid.appendChild(btn);
+      });
+      const count = selectedBossIds.size;
+      if (count === 1) {
+        const chosen = BOSSES[[...selectedBossIds][0]];
+        startBtn.textContent = `FIGHT ${chosen.name.toUpperCase()}!`;
+      } else {
+        startBtn.textContent = 'PICK 1 BOSS TO FIGHT!';
+      }
+      startBtn.disabled = count !== 1;
+      startBtn.style.opacity = count === 1 ? 1 : 0.5;
+    }
+
+    function launchSelected() {
+      if (selectedBossIds.size !== 1) return;
+      ensureAudio();
+      bossQueue = [...selectedBossIds];
+      score = 0;
+      bossesBeaten = 0;
+      document.getElementById('start-overlay').classList.add('hidden');
+      document.getElementById('end-overlay').classList.add('hidden');
+      document.getElementById('hud').style.display = 'flex';
+      startStageWave(0);
+    }
+
+    startBtn.addEventListener('click', launchSelected);
+    document.getElementById('play-again-btn').addEventListener('click', launchSelected);
+
+    function openMenu() {
+      state = 'menu';
+      clearArenaObjects();
+      selectedBossIds.clear();
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('end-overlay').classList.add('hidden');
+      document.getElementById('start-overlay').classList.remove('hidden');
+      renderBossPicker();
+    }
+    document.getElementById('menu-btn').addEventListener('click', openMenu);
+    document.getElementById('back-to-menu-btn').addEventListener('click', openMenu);
+
+    renderBossPicker();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

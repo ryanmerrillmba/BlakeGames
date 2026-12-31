@@ -118,6 +118,42 @@ footer { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 0 0 34p
 .pl-palm { position: absolute; right: 16%; bottom: 14px; font-size: 4.5rem; }
 .pl-treasure { position: absolute; left: 50%; bottom: 14px; font-size: 2.8rem; }
 
+.we-ghost { background: #1e1646; box-shadow: 0 14px 40px #0006; }
+.we-ghost-art { background: radial-gradient(circle at 50% 35%, #5b21b6 0%, #241754 60%, #0e0b24 100%); }
+.wg-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #67e8f9, #0891b2); color: #082f49; border: 3px solid #cffafe; border-radius: 12px; padding: 4px 16px; font: 900 1.2rem Fredoka, sans-serif; z-index: 3; white-space: nowrap; }
+.wg-ghost { left: 20%; bottom: 12px; font-size: 4.8rem; filter: drop-shadow(0 0 14px rgba(103, 232, 249, 0.7)); }
+.wg-vac { position: absolute; left: 50%; bottom: 18px; font-size: 3.1rem; }
+.wg-hotel { position: absolute; right: 16%; bottom: 12px; font-size: 4.3rem; }
+
+.we-see-everything { background: #1a1026; box-shadow: 0 14px 40px #0006; }
+.we-see-art { background: #0f172a; }
+.wse-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #f43f5e, #9f1239); color: #fff1f2; border: 3px solid #fda4af; border-radius: 12px; padding: 4px 14px; font: 900 1.05rem Fredoka, sans-serif; z-index: 3; white-space: nowrap; }
+
+.golden-shark { background: #06254a; box-shadow: 0 14px 40px #0006; }
+.golden-shark-art { background: linear-gradient(180deg, #0369a1 0%, #075985 52%, #00204a 100%); }
+.gs-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #fde047, #d97706); color: #0f172a; border: 3px solid #fef9c3; border-radius: 12px; padding: 4px 14px; font: 900 1.1rem Fredoka, sans-serif; z-index: 3; white-space: nowrap; }
+.gs-shark { left: 18%; bottom: 12px; font-size: 5rem; filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.75)); }
+.gs-sub { position: absolute; right: 20%; bottom: 20px; font-size: 3.4rem; }
+.gs-bubble { position: absolute; left: 52%; bottom: 22px; font-size: 2.8rem; }
+
+.presto-egg-tycoon { background: #1c4727; box-shadow: 0 14px 40px #0006; }
+.presto-art { background: linear-gradient(180deg, #7dd3fc 0% 52%, #4ade80 52% 100%); }
+.pe-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #f472b6, #9333ea); color: #fff; border: 3px solid #fbcfe8; border-radius: 12px; padding: 4px 14px; font: 900 1.05rem Fredoka, sans-serif; z-index: 3; white-space: nowrap; }
+.pe-bunny { left: 18%; bottom: 10px; font-size: 4.8rem; }
+.pe-egg { position: absolute; left: 50%; bottom: 14px; font-size: 3.4rem; }
+.pe-hat { position: absolute; right: 18%; bottom: 14px; font-size: 4.1rem; }
+
+.dragon-tube-fusion { background: #1b153c; box-shadow: 0 14px 40px #0006; }
+.dragon-tube-art { background: radial-gradient(circle at 50% 45%, #312e81 0%, #1e1b4b 58%, #090d1c 100%); }
+.dt-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #34d399, #059669); color: #052e16; border: 3px solid #a7f3d0; border-radius: 12px; padding: 4px 14px; font: 900 1.05rem Fredoka, sans-serif; z-index: 3; white-space: nowrap; }
+.dt-dragon { left: 18%; bottom: 12px; font-size: 4.9rem; filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.7)); }
+.dt-egg { position: absolute; left: 52%; bottom: 16px; font-size: 3.3rem; }
+.dt-bolt { position: absolute; right: 18%; bottom: 18px; font-size: 3.6rem; }
+
+.element-adventure { background: #0c3b54; box-shadow: 0 14px 40px #0006; }
+.element-adv-art { background: #072638; }
+.ea-sign { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #38bdf8, #f97316); color: #fff; border: 3px solid #fef08a; border-radius: 12px; padding: 4px 14px; font: 900 1.02rem Fredoka, sans-serif; z-index: 3; white-space: nowrap; }
+
 .creator-pill { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 212, 81, 0.16); border: 1.5px solid rgba(255, 212, 81, 0.65); color: var(--yellow); font-size: .78rem; letter-spacing: .04em; vertical-align: middle; }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .filter-pill { border: 1.5px solid rgba(255,255,255,.24); background: rgba(255,255,255,.07); color: #e2daf0; border-radius: 999px; padding: 7px 14px; font: 700 .86rem "Space Grotesk", sans-serif; cursor: pointer; transition: background .15s ease, color .15s ease, transform .12s ease; }

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en" data-game="we-ghost">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>We Ghost! — 3D Ghostbuster Adventure</title>
+  <link rel="stylesheet" href="style.css?v=18" />
+  <script defer src="../telemetry.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three-0.160.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Top HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="pill level-pill">
+        <span class="icon">🏆</span>
+        <span id="level-label">Level 1</span>
+      </div>
+      <div class="pill catch-pill">
+        <span class="icon">👻</span>
+        <span class="label">Sucked Up:</span>
+        <span id="catch-count" class="value">0 / 3</span>
+      </div>
+      <div class="pill total-pill">
+        <span class="icon">🚪</span>
+        <span class="label">Rooms:</span>
+        <span id="kitchen-status" class="value">1 / 5</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button id="spawn-btn" class="spawn-btn hidden" title="Pick & spawn any ghost you defeated!">👻 My Ghosts (0)</button>
+      <button id="skip-btn" class="skip-btn" title="Jump to next level!">⏭️ Skip Level</button>
+      <button id="levels-btn" class="levels-btn" title="Pick any level 1-50!">🗺️ Levels</button>
+      <button id="mute-btn" class="icon-btn" title="Sound On/Off">🔊</button>
+    </div>
+  </div>
+
+  <!-- Boss Health Bar (Level 5 & Level 10) -->
+  <div id="boss-bar-wrap" class="hidden">
+    <div id="boss-title" class="boss-title">🤢 CRAZY GREEN MANAGER GHOST 👔</div>
+    <div class="boss-bar-bg">
+      <div id="boss-bar-fill" class="boss-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Controls -->
+  <div id="bottom-bar" class="hidden">
+    <div class="controls-hint">
+      <span>⬆️⬇️⬅️➡️ or <b>WASD</b> to Run</span>
+      <span>•</span>
+      <span>Hold <b>SPACE</b> or <b>Click</b> to SUCK UP GHOSTS!</span>
+      <span>•</span>
+      <span><b>Q / E</b> to Spin Camera</span>
+    </div>
+    <button id="vac-btn" class="vac-btn">🌀 VACUUM!</button>
+  </div>
+
+  <!-- Floating Toast Message -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Start Screen -->
+  <div id="start-screen" class="overlay">
+    <div class="card">
+      <h1>We Ghost! 👻</h1>
+      <div class="badge-row">
+        <span class="mini-badge">50 Levels! 🏆</span>
+        <span class="mini-badge">Boss Every 5 Levels! 👑</span>
+        <span class="mini-badge">⚡🐍 Electric Pop-Out Eel!</span>
+        <span class="mini-badge">🪼👁️🌪️ Weird 3D Ghosts!</span>
+      </div>
+      <p class="subtitle">
+        Explore the <b>3D Haunted Hotel Halls &amp; Huge Kitchen</b> across <b>50 LEVELS</b>! Battle a huge <b>BOSS</b> every 5 levels and catch weird, realistic 3D ghosts all the way to the <b>LEVEL 50 FINAL BOSS</b>!
+      </p>
+      <div class="how-to">
+        <div>🕹️ <b>Arrow Keys</b> or <b>W A S D</b> = Run around</div>
+        <div>🌀 Hold <b>SPACE</b> or <b>Click</b> = Ghost Vacuum Beam!</div>
+        <div>👻 Suck up all the ghosts in each level to unlock the next!</div>
+      </div>
+      <div class="win-buttons">
+        <button id="play-btn" class="big-btn">START GHOSTBUSTING! 🚀</button>
+        <button id="start-levels-btn" class="secondary-btn">🗺️ Pick Level (1–50)</button>
+      </div>
+      <a class="splash-back" href="../">← Back to Blake Games</a>
+    </div>
+  </div>
+
+  <!-- Level Picker Overlay (Jump to any level 1-50!) -->
+  <div id="level-picker" class="overlay hidden">
+    <div class="card picker-card">
+      <h1>🗺️ Pick Any Level (1–50)!</h1>
+      <p class="subtitle">Click any level to jump right there! (Lv4 Kitchen • Lv11 Lab • Lv21 Arcade • Lv35 Ballroom)</p>
+      <div class="level-grid" id="level-grid"></div>
+      <button id="close-picker-btn" class="secondary-btn">Close ✖️</button>
+    </div>
+  </div>
+
+  <!-- My Ghosts Collection Overlay (Spawn any ghost you defeated — NO bosses!) -->
+  <div id="ghost-collection" class="overlay hidden">
+    <div class="card picker-card">
+      <h1>👻 My Defeated Ghosts!</h1>
+      <p class="subtitle">Click any ghost you defeated to spawn it! (Bosses can't be collected!)</p>
+      <div class="level-grid" id="collection-grid"></div>
+      <button id="close-collection-btn" class="secondary-btn">Close ✖️</button>
+    </div>
+  </div>
+
+  <!-- Level Up Screen -->
+  <div id="levelup-screen" class="overlay hidden">
+    <div class="card levelup-card">
+      <div id="levelup-emoji" class="hero-emoji">🎉👻</div>
+      <h1 id="levelup-title">LEVEL 2 UNLOCKED!</h1>
+      <p id="levelup-desc" class="subtitle"></p>
+      <button id="next-level-btn" class="big-btn">LET'S GO! ⚡</button>
+    </div>
+  </div>
+
+  <!-- Win Screen (Beat Level 50 Final Boss!) -->
+  <div id="win-screen" class="overlay hidden">
+    <div class="card win-card">
+      <div class="hero-emoji">🌟👑🏆👻🎉</div>
+      <h1>LEVEL 50 CHAMPION!!</h1>
+      <p class="subtitle">
+        INCREDIBLE!! You beat ALL 50 LEVELS and sucked up the <b>OMEGA GHOST EMPEROR</b>!!<br />
+        Total Ghosts Caught: <b id="final-total">0</b>
+      </p>
+      <div class="win-buttons">
+        <button id="rematch-btn" class="big-btn">Fight Level 50 Boss Again! 🌟</button>
+        <button id="restart-btn" class="secondary-btn">Play From Level 1 🔄</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js?v=18"></script>
+  <script src="../touch-controls.js" data-touch-game="we-ghost"></script>
+</body>
+</html>
