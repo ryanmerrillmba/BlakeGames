@@ -6,8 +6,14 @@
   "scripts": {
     "test": "playwright test",
     "test:browser": "playwright test",
+    "test:smoke": "playwright test tests/homepage-quality.spec.js tests/telemetry-and-bug-report.spec.js",
+    "test:mobile": "playwright test tests/mobile-experience.spec.js tests/military-mills-touch.spec.js",
+    "test:games": "playwright test tests/games.spec.js tests/new-games.spec.js tests/hogle-zoo.spec.js tests/the-game.spec.js tests/flop-and-dope-campaign.spec.js tests/flop-and-dope-images.spec.js tests/local-game-edge-cases.spec.js",
+    "test:fuzz": "playwright test tests/fuzz.spec.js",
     "add-game": "node scripts/add-game.mjs",
-    "lint": "node --check telemetry.js && node --check touch-controls.js && node --check sw.js && node --check scripts/static-server.mjs && node --check scripts/add-game.mjs && node --check flop-and-dope/game.js && node --check 10-military-mills/audio.js && node --check 10-military-mills/characters.js && node --check 10-military-mills/game.js && node --check hogle-zoo/game.js && node --check world-animal-farm/game.js && node --check the-new-sea/game.js && node --check the-force/game.js"
+    "promote:staging": "node scripts/promote.mjs staging",
+    "promote:main": "node scripts/promote.mjs main",
+    "lint": "node scripts/lint.mjs"
   },
   "repository": {
     "type": "git",

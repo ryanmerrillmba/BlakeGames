@@ -5,6 +5,7 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024;
 function getCorsHeaders(origin) {
   const allowed =
     origin === 'https://blakegames.pages.dev' ||
+    origin === 'https://staging.blakegames.pages.dev' ||
     origin === 'https://dev.blakegames.pages.dev' ||
     origin === 'https://ryanmerrillmba.github.io' ||
     (typeof origin === 'string' && /^https:\/\/[a-z0-9-]+\.blakegames\.pages\.dev$/i.test(origin));

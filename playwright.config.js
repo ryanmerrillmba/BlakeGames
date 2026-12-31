@@ -2,9 +2,10 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 45_000,
-  // 2 workers keeps Chromium memory safe while finishing the full 79-test suite
-  // well inside GitHub Actions' 10-minute workflow timeout.
+  fullyParallel: true,
+  timeout: 75_000,
+  // 2 workers + fullyParallel gives fast parallel execution without CPU-bound
+  // SwiftShader WebGL contention across multiple simultaneous Three.js 3D worlds.
   workers: 2,
   retries: process.env.CI ? 1 : 0,
   use: {
@@ -12,6 +13,9 @@ export default defineConfig({
     browserName: 'chromium',
     headless: true,
     viewport: { width: 1280, height: 800 },
+    launchOptions: {
+      args: ['--mute-audio', '--enable-unsafe-swiftshader'],
+    },
   },
   webServer: {
     command: 'node scripts/static-server.mjs',

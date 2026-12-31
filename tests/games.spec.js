@@ -1,13 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const manifest = require('../games.json');
-
-const localGames = manifest.games
-  .filter((g) => g.localPath)
-  .map((g) => [g.localPath.replace(/index\.html$/, ''), g.titleRegex]);
-
-async function blockThirdParties(page) {
-  await page.route(/googletagmanager|sentry-cdn|telemetry-sdk|\.ingest\.us\.sentry\.io/, (route) => route.fulfill({ status: 204, body: '' }));
-}
+const { blockThirdParties } = require('./helpers');
 
 test('landing page exposes all games from games.json, PWA manifest, OG preview, and category filters', async ({ page, request }) => {
   await blockThirdParties(page);
@@ -44,31 +37,6 @@ test('landing page exposes all games from games.json, PWA manifest, OG preview, 
   await page.locator('.filter-pill[data-filter="all"]').click();
   await expect(page.locator('.game-card:not(.is-filtered-out)')).toHaveCount(manifest.games.length);
 });
-
-for (const [path, title] of localGames) {
-  test(`${title} loads without uncaught page errors`, async ({ page }) => {
-    const failures = [];
-    page.on('pageerror', (error) => failures.push(error.message));
-    await blockThirdParties(page);
-    await page.goto(path);
-    await expect(page).toHaveTitle(new RegExp(title, 'i'));
-    if (path === '/flop-and-dope/') {
-      await expect(page.locator('#character-select-screen')).toHaveClass(/active/);
-    } else if (path === '/nut-throw-catch/') {
-      await expect(page.locator('#game')).toBeVisible();
-      await expect(page.locator('#throw')).toBeEnabled();
-      await expect(page.locator('#nutGuideBtn')).toBeVisible();
-      await page.locator('#nutGuideBtn').click();
-      await expect(page.locator('#nutGuide')).toBeVisible();
-      await expect(page.getByText('Yellow', { exact: true })).toBeVisible();
-      await expect(page.getByText('Blue', { exact: true })).toBeVisible();
-    } else {
-      await expect(page.locator('canvas').first()).toBeVisible();
-    }
-    await page.waitForTimeout(300);
-    expect(failures).toEqual([]);
-  });
-}
 
 test('Flop & Dope reaches gameplay after hero selection without missing-image draw errors', async ({ page }) => {
   const failures = [];
@@ -124,10 +92,10 @@ test('Flop & Dope reaches the reordered Nippin and boss levels without browser e
   await page.locator('.level-select-btn[data-level="3"]').click();
   await page.locator('#start-game-btn').click();
   await expect(page.locator('#gameplay-screen')).toHaveClass(/active/);
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(300);
   for (const level of ['4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34']) {
     await page.locator('#hud-level-select').selectOption(level);
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(40);
   }
   expect(failures).toEqual([]);
 });

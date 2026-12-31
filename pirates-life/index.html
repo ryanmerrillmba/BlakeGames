@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-game="pirates-life">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pirate's Life 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="../telemetry.js"></script>
+</head>
+<body>
+  <div id="game-container" aria-label="Pirate's Life 3D Realistic Pirate Voyage"></div>
+
+  <div class="hud">
+    <div class="hud-top">
+      <div class="title-block">
+        <span class="badge" id="mode-badge">⛵ SAILING THE SEA</span>
+        <h1>Pirate's Life</h1>
+      </div>
+      <div class="stats-col">
+        <div class="stat-pill hull" id="hull-pill">❤️ Hull: 100%</div>
+        <div class="stat-pill catch" id="catch-pill">🐟 0 • 🐙 0 • 🦈 0</div>
+      </div>
+    </div>
+
+    <div class="voyage-wrap">
+      <div class="voyage-header">
+        <span id="voyage-label">🗺️ Voyage: 0% (No Kraken until 50% Halfway!)</span>
+        <span id="voyage-goal">End Boss: 100% 🦑</span>
+      </div>
+      <div class="voyage-track">
+        <div id="voyage-fill" class="voyage-fill"></div>
+        <div class="halfway-mark" title="Halfway: Rare Kraken Tentacles unlock!"></div>
+      </div>
+    </div>
+
+    <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+      <div class="boss-bar-header">
+        <span id="boss-name">🏴‍☠️ ENEMY PIRATE GALLEON</span>
+        <span id="boss-hp-text">18 / 18 HP</span>
+      </div>
+      <div class="boss-bar-track">
+        <div id="boss-bar-fill" class="boss-bar-fill"></div>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <button id="btn-horn" type="button" class="pirate-btn locked">🔒 Calm Seas</button>
+      <button id="btn-slash" type="button" class="pirate-btn sword">⚔️ Slash Sword</button>
+      <button id="btn-fish" type="button" class="pirate-btn fish">🎣 Fish</button>
+      <button id="btn-spin" type="button" class="pirate-btn secondary">🧑 Walk Deck</button>
+    </div>
+    <div class="controls-row bag-row">
+      <button id="btn-use-fish" type="button" class="bag-btn empty">🐟 Eat Fish (0)</button>
+      <button id="btn-use-octopus" type="button" class="bag-btn empty">🐙 Ink Cloud (0)</button>
+      <button id="btn-use-shark" type="button" class="bag-btn empty">🦈 Send Shark (0)</button>
+    </div>
+    <p id="status-msg" class="status-msg">⛵ Sail to find ships! Click 🎣 Fish, then USE your Fish (Heal+Speed), Octopus (Ink Stun), or Shark (5 DMG Chomp!)</p>
+  </div>
+
+  <script src="../vendor/three-r128.min.js"></script>
+  <script src="game.js"></script>
+  <script src="../touch-controls.js" data-touch-game="pirates-life"></script>
+</body>
+</html>

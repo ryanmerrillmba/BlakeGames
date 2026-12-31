@@ -1,10 +1,11 @@
 const { test, expect } = require('@playwright/test');
+const { blockThirdParties } = require('./helpers');
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`10 Military Mills touch movement does not fire (${viewport.width}x${viewport.height})`, async ({ browser }) => {
     const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
     const page = await context.newPage();
-    await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, route => route.fulfill({ status: 204, body: '' }));
+    await blockThirdParties(page);
     await page.goto('/10-military-mills/');
     const tapVirtual = async (x, y) => {
       const box = await page.locator('#gameCanvas').boundingBox();

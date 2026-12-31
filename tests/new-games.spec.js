@@ -1,11 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { captureBrowserErrors } = require('./browser-error-capture');
-
-async function blockThirdParties(page) {
-  await page.route(/googletagmanager|sentry-cdn|\.ingest\.us\.sentry\.io/, (route) =>
-    route.fulfill({ status: 204, body: '' })
-  );
-}
+const { blockThirdParties, captureBrowserErrors } = require('./helpers');
 
 test.describe('New Aquarium', () => {
   test('homepage card, cover image, and GitHub Pages link are configured cleanly', async ({ page }) => {
@@ -271,6 +265,201 @@ test.describe('The Force', () => {
     await page.keyboard.press('Space');
     await page.keyboard.press('KeyE');
     await page.waitForTimeout(200);
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe("Pirate's Life 3D", () => {
+  test('3D pirate ship canvas, HUD, fishing, sword slash, walk-deck toggle, and sailing controls work cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/pirates-life/index.html');
+
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#hull-pill')).toContainText('100%');
+    await expect(page.locator('#voyage-label')).toContainText('Voyage:');
+
+    // Test interactive ship & deck buttons
+    await page.locator('#btn-fish').click();
+    await page.locator('#btn-slash').click();
+    await page.locator('#btn-spin').click();
+    await expect(page.locator('#mode-badge')).toContainText(/WALKING|DECK|CAPTAIN|SAILING/i);
+    await page.locator('#btn-spin').click();
+
+    // Test keyboard sailing, fishing & powers
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('KeyG');
+    await page.keyboard.press('Digit1');
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(150);
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('We Ghost! 3D', () => {
+  test('start screen, 50-level picker, 3D haunted hotel, vacuum & movement work without errors', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/we-ghost/index.html');
+
+    await expect(page.locator('#start-screen')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#play-btn').click();
+    await expect(page.locator('#start-screen')).toBeHidden();
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#level-label')).toContainText('Level 1');
+
+    // Open & close 50-level picker
+    await page.locator('#levels-btn').click();
+    await expect(page.locator('#level-picker')).toBeVisible();
+    expect(await page.locator('#level-grid button').count()).toBe(50);
+    await page.locator('#close-picker-btn').click();
+    await expect(page.locator('#level-picker')).toBeHidden();
+
+    // Move & activate ghost vacuum
+    await page.keyboard.down('KeyW');
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('Space');
+    await page.keyboard.up('KeyW');
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('We See Everything 3D', () => {
+  test('boss picker renders all 10 custom portraits and launches 3D wave/boss battle cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/we-see-everything/index.html');
+
+    await expect(page.locator('#start-overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await expect(page.locator('#boss-grid .boss-pick')).toHaveCount(10);
+
+    const imgsLoaded = await page.locator('#boss-grid img').evaluateAll((imgs) =>
+      imgs.length >= 10 && imgs.every((img) => img.complete && img.naturalWidth > 0)
+    );
+    expect(imgsLoaded).toBe(true);
+
+    await page.locator('#boss-grid .boss-pick').first().click();
+    await page.locator('#start-selected-btn').click();
+    await expect(page.locator('#start-overlay')).toBeHidden();
+    await expect(page.locator('#game-container canvas').first()).toBeVisible({ timeout: 20_000 });
+
+    await page.keyboard.down('KeyW');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ShiftLeft');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('KeyW');
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('Golden Shark 3D', () => {
+  test('splash screen launches WebGL 3D submarine vs Golden Shark boss with bubble blaster & restart', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/golden-shark/index.html');
+
+    await expect(page.locator('#splash-overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+    await expect(page.locator('#glCanvas')).toBeVisible();
+    await expect(page.locator('#bossHpText')).toContainText('120');
+
+    await page.locator('#fireBtn').click();
+    await page.keyboard.down('KeyW');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(180);
+    await page.keyboard.up('KeyW');
+    await page.locator('#restartBtn').click();
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('Presto! Easter Egg Tycoon', () => {
+  test('start overlay launches 3D meadow, Magic Shop opens/closes, and jump/move work cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/presto-egg-tycoon/index.html');
+
+    await expect(page.locator('#startOverlay')).toHaveClass(/visible/);
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#startBtn').click();
+    await expect(page.locator('#startOverlay')).not.toHaveClass(/visible/);
+    await expect(page.locator('#canvasHost canvas').first()).toBeVisible({ timeout: 20_000 });
+
+    // Open & close Magic Shop
+    await page.locator('#shopBtn').click();
+    await expect(page.locator('#shopOverlay')).toHaveClass(/visible/);
+    expect(await page.locator('#shopItems button').count()).toBeGreaterThan(0);
+    await page.locator('#closeShopBtn').click();
+    await expect(page.locator('#shopOverlay')).not.toHaveClass(/visible/);
+
+    await page.keyboard.down('KeyW');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('KeyW');
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('Dragon Tube Fusion', () => {
+  test('splash screen, dragon hatching, fusion combine, and 50-dragon encyclopedia work cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/dragon-tube-fusion/index.html');
+
+    await expect(page.locator('#splash-overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await page.locator('#btn-start-game').click();
+    await expect(page.locator('#splash-overlay')).toBeHidden();
+    await expect(page.locator('#gameCanvas')).toBeVisible();
+
+    // Hatch 2 eggs and trigger COMBINE!
+    await page.locator('#hatchBtn').click();
+    await page.locator('#hatchBtn').click();
+    await page.locator('#combineBtn').click();
+
+    // Open 50 Dragons encyclopedia
+    await page.locator('#openBookBtn').click();
+    await expect(page.locator('#bookModal')).toBeVisible();
+    expect(await page.locator('#bookGrid > div').count()).toBe(50);
+    await page.locator('#closeBookBtn').click();
+    await expect(page.locator('#bookModal')).toBeHidden();
+
+    expect([...errors]).toEqual([]);
+  });
+});
+
+test.describe('3D Element Adventure', () => {
+  test('splash screen, 10-element roadmap, 3D Water Island & Sea world, and bubble blast work cleanly', async ({ page }) => {
+    const errors = captureBrowserErrors(page);
+    await blockThirdParties(page);
+    await page.goto('/element-adventure/index.html');
+
+    await expect(page.locator('#overlay')).toBeVisible();
+    await expect(page.locator('.splash-back')).toHaveAttribute('href', '../');
+    await expect(page.locator('#levels-grid .lvl-chip')).toHaveCount(10);
+    await page.locator('#start-btn').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#hearts-pill')).toContainText('❤️');
+
+    await page.keyboard.down('KeyW');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+    await page.keyboard.up('KeyW');
 
     expect([...errors]).toEqual([]);
   });

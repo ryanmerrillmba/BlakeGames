@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-game="presto-egg-tycoon">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Presto! 3D Easter Egg Tycoon</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐇</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="../telemetry.js"></script>
+</head>
+<body>
+  <div id="viewport">
+    <div id="canvasHost"></div>
+
+    <header class="hud">
+      <div class="hud-left">
+        <div class="pill gold-pill">
+          <span class="label">Coins</span>
+          <span id="coins" class="value">🪙 0</span>
+        </div>
+        <div class="pill">
+          <span class="label">Score</span>
+          <span id="score" class="value">0</span>
+        </div>
+        <div class="pill">
+          <span class="label">Combo</span>
+          <span id="combo" class="value">x1</span>
+        </div>
+        <div class="pill">
+          <span class="label">Rank</span>
+          <span id="rank" class="value rank-val">Apprentice</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill">
+          <span class="label">Lives</span>
+          <span id="lives" class="value">❤️❤️❤️</span>
+        </div>
+        <button id="shopBtn" class="action-btn">🛒 Magic Shop</button>
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast"></div>
+
+    <div class="controls-bar">
+      <span><strong>WASD / Arrows</strong> Move in 3D</span>
+      <span><strong>Space</strong> Jump</span>
+      <span><strong>Shift</strong> Magic Dash</span>
+      <span><strong>B</strong> Open Shop</span>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="overlay visible">
+      <div class="card">
+        <div class="badge">🎩🐇🥚✨</div>
+        <h1>Presto! 3D Easter Egg Hunt</h1>
+        <p class="subtitle">Free 3D Meadow Adventure · Collect Eggs &amp; Get Rich!</p>
+        <ul class="rules">
+          <li><span class="dot rose"></span> Run across the <strong>3D sunlit meadow</strong> to collect glossy Easter eggs!</li>
+          <li><span class="dot gold"></span> Grab <strong>Golden &amp; Jewel Eggs</strong> for massive coin payouts &amp; Golden Hour!</li>
+          <li><span class="dot purple"></span> Spend coins in the <strong>Magic Shop</strong> on Magnet, Speed &amp; Luck upgrades!</li>
+          <li><span class="dot mud"></span> Dodge <strong>Muddy Eggs</strong> (dark rings) or lose a heart!</li>
+        </ul>
+        <button id="startBtn" class="magic-btn">✨ Play in 3D Now ✨</button>
+        <div><a class="splash-back" href="../">← Back to Blake Games</a></div>
+      </div>
+    </div>
+
+    <!-- Magic Upgrade Shop Modal -->
+    <div id="shopOverlay" class="overlay">
+      <div class="card shop-card">
+        <div class="shop-header">
+          <h2>🎩 Magician's Upgrade Shop</h2>
+          <span id="shopCoins" class="shop-balance">🪙 0</span>
+        </div>
+        <p class="shop-sub">Invest your Easter fortune to earn coins even faster!</p>
+        <div id="shopItems" class="shop-grid"></div>
+        <button id="closeShopBtn" class="magic-btn secondary-btn">Return to Meadow</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverOverlay" class="overlay">
+      <div class="card">
+        <div class="badge">🌸🏆🥚</div>
+        <h2>Grand Finale!</h2>
+        <p class="final-stats">
+          Score: <strong id="finalScore">0</strong><br />
+          Eggs Collected: <strong id="finalEggs">0</strong><br />
+          Total Fortune: <strong id="finalCoins">🪙 0</strong><br />
+          Rank: <strong id="finalRank">Apprentice</strong>
+        </p>
+        <p class="keep-note">✨ Your Coins &amp; Shop Upgrades are saved!</p>
+        <div class="btn-row">
+          <button id="restartBtn" class="magic-btn">🎩 Play Again</button>
+          <button id="overShopBtn" class="magic-btn secondary-btn">🛒 Visit Shop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+  <script src="../touch-controls.js" data-touch-game="presto-egg-tycoon"></script>
+</body>
+</html>
