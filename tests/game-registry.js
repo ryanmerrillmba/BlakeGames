@@ -102,6 +102,49 @@ const GAME_HOOKS = {
       await expect(page.locator('#btn-fish')).toBeVisible();
     },
   },
+  'we-ghost': {
+    hasSplashScreen: true,
+    enterGameplay: async (page) => {
+      await page.locator('#play-btn').click();
+      await expect(page.locator('#start-screen')).toBeHidden();
+    },
+  },
+  'we-see-everything': {
+    hasSplashScreen: true,
+    enterGameplay: async (page) => {
+      await page.locator('#boss-grid .boss-pick').first().click();
+      await page.locator('#start-selected-btn').click();
+      await expect(page.locator('#start-overlay')).toBeHidden();
+    },
+  },
+  'golden-shark': {
+    hasSplashScreen: true,
+    enterGameplay: async (page) => {
+      await page.locator('#btn-start-game').click();
+      await expect(page.locator('#splash-overlay')).toBeHidden();
+    },
+  },
+  'presto-egg-tycoon': {
+    hasSplashScreen: true,
+    enterGameplay: async (page) => {
+      await page.locator('#startBtn').click();
+      await expect(page.locator('#startOverlay')).not.toHaveClass(/visible/);
+    },
+  },
+  'dragon-tube-fusion': {
+    hasSplashScreen: true,
+    enterGameplay: async (page) => {
+      await page.locator('#btn-start-game').click();
+      await expect(page.locator('#splash-overlay')).toBeHidden();
+    },
+  },
+  'element-adventure': {
+    hasSplashScreen: true,
+    enterGameplay: async (page) => {
+      await page.locator('#start-btn').click();
+      await expect(page.locator('#overlay')).toBeHidden();
+    },
+  },
 };
 
 const ALL_GAMES = manifest.games;

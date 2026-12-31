@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="en" data-game="element-adventure">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>3D Element Adventure — Water &amp; Fire Worlds!</title>
+  <script defer src="../telemetry.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      overflow: hidden;
+      background: #4ab6f0;
+      font-family: 'Comic Sans MS', 'Trebuchet MS', 'Rounded Mplus 1c', sans-serif;
+      color: #fff;
+    }
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .pill {
+      background: rgba(2, 42, 74, 0.82);
+      border: 3px solid #4be3ff;
+      border-radius: 24px;
+      padding: 10px 18px;
+      font-size: 22px;
+      font-weight: bold;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #controls-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(2, 42, 74, 0.82);
+      border: 2px solid #7ef2ff;
+      border-radius: 20px;
+      padding: 8px 18px;
+      font-size: 18px;
+      pointer-events: none;
+      z-index: 10;
+      text-align: center;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(5, 86, 138, 0.88), rgba(2, 26, 48, 0.94));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      text-align: center;
+      padding: 24px;
+    }
+    #overlay.hidden { display: none; }
+    #overlay h1 {
+      font-size: 52px;
+      color: #ffeb55;
+      text-shadow: 0 4px 0 #d97706, 0 10px 24px rgba(0,0,0,0.5);
+      margin-bottom: 14px;
+    }
+    #overlay p {
+      font-size: 24px;
+      max-width: 660px;
+      line-height: 1.45;
+      margin-bottom: 22px;
+      color: #e0faff;
+    }
+    .big-btn {
+      background: linear-gradient(180deg, #ffdf40, #ff9900);
+      color: #2b1400;
+      border: 4px solid #fff;
+      border-radius: 30px;
+      padding: 16px 40px;
+      font-size: 28px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 0 #b85c00, 0 14px 26px rgba(0,0,0,0.4);
+      transition: transform 0.1s;
+    }
+    .big-btn:hover { transform: scale(1.06); }
+    .big-btn:active { transform: translateY(4px); }
+    .btn-row {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .levels-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 720px;
+      margin-bottom: 22px;
+    }
+    .lvl-chip {
+      background: rgba(2, 42, 74, 0.85);
+      border: 2px solid #4be3ff;
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #cbd5e1;
+    }
+    .lvl-chip.active {
+      background: linear-gradient(180deg, #0ea5e9, #0369a1);
+      border-color: #ffeb55;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 235, 85, 0.65);
+      cursor: pointer;
+    }
+    .lvl-chip.fire-active {
+      background: linear-gradient(180deg, #f97316, #b91c1c);
+      border-color: #ffeb55;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(249, 115, 22, 0.85);
+      cursor: pointer;
+    }
+    .fire-btn {
+      background: linear-gradient(180deg, #ff7a18, #dc2626);
+      color: #fff;
+      border: 4px solid #ffeb55;
+      box-shadow: 0 8px 0 #7f1d1d, 0 14px 26px rgba(0,0,0,0.45);
+    }
+    .boss-btn {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #fff;
+      border: 4px solid #ffeb55;
+      box-shadow: 0 8px 0 #075985, 0 14px 26px rgba(0,0,0,0.45);
+    }
+    #boss-bar-wrap {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(520px, 86vw);
+      background: rgba(2, 24, 48, 0.88);
+      border: 3px solid #ffeb55;
+      border-radius: 22px;
+      padding: 8px 14px;
+      z-index: 14;
+      display: none;
+      text-align: center;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.75);
+    }
+    #boss-bar-title {
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffeb55;
+      margin-bottom: 6px;
+      text-shadow: 0 0 10px #38bdf8;
+    }
+    #boss-bar-bg {
+      width: 100%;
+      height: 18px;
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #7ef2ff;
+    }
+    #boss-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #facc15, #38bdf8, #facc15);
+      transition: width 0.15s;
+    }
+    .photo-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .photo-card {
+      background: rgba(2, 42, 74, 0.85);
+      border: 3px solid #7ef2ff;
+      border-radius: 16px;
+      padding: 8px;
+      width: 170px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.4);
+    }
+    .photo-card img {
+      width: 100%;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 10px;
+      display: block;
+    }
+    .photo-card span {
+      display: block;
+      margin-top: 6px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #ffeb55;
+    }
+    #toast {
+      position: fixed;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffeb55;
+      color: #1f2937;
+      border: 3px solid #fff;
+      border-radius: 20px;
+      padding: 8px 20px;
+      font-size: 22px;
+      font-weight: bold;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 28px;
+      height: 28px;
+      transform: translate(-50%, -50%);
+      border: 3px solid rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      box-shadow: 0 0 10px #4be3ff, inset 0 0 6px #4be3ff;
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+    }
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      background: #ffeb55;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    #mouse-glow {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 4px solid #ffeb55;
+      background: rgba(255, 235, 85, 0.22);
+      box-shadow: 0 0 18px #ffeb55, 0 0 8px #4be3ff;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      display: none;
+    }
+    .splash-back {
+      display: inline-block;
+      margin-top: 14px;
+      color: #a5f3fc;
+      font-weight: 800;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    @media (max-width: 900px), (pointer: coarse) {
+      #hud {
+        top: max(40px, env(safe-area-inset-top)) !important;
+        left: 8px !important;
+        right: 8px !important;
+        gap: 6px !important;
+        flex-wrap: wrap !important;
+      }
+      .pill { padding: 4px 8px !important; font-size: 11px !important; }
+      #controls-hint { display: none !important; }
+      #overlay { overflow-y: auto; justify-content: flex-start; padding-top: 44px; padding-bottom: 24px; }
+      #overlay h1 { font-size: 24px !important; }
+      #overlay p { font-size: 13px !important; }
+      .levels-grid { gap: 5px !important; }
+      .lvl-chip { padding: 4px 8px !important; font-size: 11px !important; }
+    }
+    @media (max-height: 460px) and (orientation: landscape) {
+      #hud {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        left: 82px !important;
+        right: 106px !important;
+      }
+      .levels-grid { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="crosshair"></div>
+  <div id="mouse-glow"></div>
+  <div id="hud">
+    <div class="pill" id="hearts-pill">❤️❤️❤️❤️❤️</div>
+    <div class="pill" id="level-pill">🏝️ 100% 3D ISLAND &amp; SEA</div>
+    <div class="pill" id="enemies-pill">🐙 Sea Creatures Left: 12</div>
+  </div>
+
+  <div id="boss-bar-wrap">
+    <div id="boss-bar-title">⚡ MEGA ELECTRIC SHARK-OCTOPUS-LIONFISH BOSS ⚡</div>
+    <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+  </div>
+
+  <div id="toast">SPLASH!</div>
+
+  <div id="controls-hint">
+    🕹️ <b>W A S D / Arrows</b> to Walk &amp; Swim &nbsp;|&nbsp; 🖱️ <b>Press &amp; Drag Mouse</b> to Move Camera &nbsp;|&nbsp; 🫧 <b>SPACE</b> to Shoot!
+  </div>
+
+  <div id="overlay">
+    <h1 id="overlay-title">🌍 3D ELEMENT ADVENTURE! 🌊</h1>
+    <p id="overlay-text">
+      <b>Level 1: WATER!</b> Walk off your 3D palm tree island into the 3D sea, beat all 12 sea creatures, and battle the <b>Mega Electric Boss</b>!
+    </p>
+    <div class="levels-grid" id="levels-grid">
+      <div class="lvl-chip active" id="chip-lvl1">1. 🌊 Water (PLAY!)</div>
+      <div class="lvl-chip" id="chip-lvl2">2. 🔥 Fire 🔒</div>
+      <div class="lvl-chip">3. 🌿 Nature</div>
+      <div class="lvl-chip">4. 💨 Air</div>
+      <div class="lvl-chip">5. ❄️ Ice</div>
+      <div class="lvl-chip">6. 🌋 Lava</div>
+      <div class="lvl-chip">7. ⚡✨ Sparklight</div>
+      <div class="lvl-chip">8. 🌑 Dark</div>
+      <div class="lvl-chip">9. 🧱 Clay</div>
+      <div class="lvl-chip">10. 🌌 Galaxy</div>
+    </div>
+    <div class="btn-row">
+      <button class="big-btn" id="start-btn">▶ PLAY LEVEL 1: WATER!</button>
+      <button class="big-btn fire-btn" id="next-lvl2-btn" style="display:none;">🔥 GO TO LEVEL 2: FIRE!</button>
+    </div>
+    <a class="splash-back" href="../">← Back to Blake Games</a>
+  </div>
+
+  <script type="module">
+    import * as THREE from '../vendor/three-0.160.module.js';
+    // --- Simple Web Audio Sounds ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, endFreq, dur, type = 'sine', vol = 0.14) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    }
+    function sfxShoot() { playTone(520, 980, 0.12, 'sine', 0.12); }
+    function sfxSplash() { playTone(380, 140, 0.2, 'triangle', 0.15); }
+    function sfxPop() { playTone(300, 880, 0.16, 'triangle', 0.18); }
+    function sfxOuch() { playTone(200, 80, 0.25, 'sawtooth', 0.16); }
+    function sfxZap() {
+      playTone(920, 260, 0.18, 'sawtooth', 0.14);
+      setTimeout(() => playTone(1240, 380, 0.14, 'square', 0.1), 60);
+    }
+    function sfxWin() {
+      [523, 659, 784, 1046].forEach((f, i) => {
+        setTimeout(() => playTone(f, f * 1.05, 0.25, 'triangle', 0.18), i * 130);
+      });
+    }
+
+    // --- Realistic Textures (including ocean water extracted right from images/island_land.jpg!) ---
+    function makeOceanTextureFromIslandPhoto() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      // Fallback ocean gradient while image loads
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#2bb8c8');
+      grad.addColorStop(0.5, '#54d8d8');
+      grad.addColorStop(1, '#1ea2be');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 14);
+      tex.colorSpace = THREE.SRGBColorSpace;
+
+      const img = new Image();
+      img.onload = () => {
+        // Crop the pure turquoise ocean water from the bottom of images/island_land.jpg (separated from the island!)
+        const sx = 0, sy = Math.floor(img.height * 0.78);
+        const sw = img.width, sh = Math.floor(img.height * 0.22);
+        // Mirror-tile it smoothly so there are no seams across the 3D ocean!
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 512, 256);
+        ctx.save();
+        ctx.translate(0, 512);
+        ctx.scale(1, -1);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 512, 256);
+        ctx.restore();
+        tex.needsUpdate = true;
+      };
+      img.src = 'images/island_land.jpg';
+      return tex;
+    }
+
+    function makeOctopusSkinTextures() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#9c4e32';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 180; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(110, 42, 22, 0.55)' : 'rgba(168, 86, 48, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, 10 + Math.random() * 34, 8 + Math.random() * 24, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 240; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const r = 4 + Math.random() * 14;
+        ctx.fillStyle = Math.random() > 0.3 ? 'rgba(232, 214, 192, 0.65)' : 'rgba(182, 200, 198, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * (0.6 + Math.random() * 0.6), Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 650; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(72, 26, 14, 0.55)' : 'rgba(245, 232, 214, 0.55)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const map = new THREE.CanvasTexture(c);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+      const b = document.createElement('canvas');
+      b.width = 256; b.height = 256;
+      const bctx = b.getContext('2d');
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 400; i++) {
+        const v = 135 + Math.floor(Math.random() * 100);
+        bctx.fillStyle = `rgb(${v},${v},${v})`;
+        bctx.beginPath();
+        bctx.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 6, 0, Math.PI * 2);
+        bctx.fill();
+      }
+      const bumpMap = new THREE.CanvasTexture(b);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      return { map, bumpMap };
+    }
+
+    function makeSharkSkinTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, '#3f5261');
+      grad.addColorStop(0.5, '#586c7a');
+      grad.addColorStop(1, '#3b4d5c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = 'rgba(215, 245, 255, 0.26)';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 36; i++) {
+        ctx.beginPath();
+        ctx.ellipse(Math.random() * 512, Math.random() * 512, 16 + Math.random() * 34, 8 + Math.random() * 18, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#eef4f7';
+      ctx.beginPath();
+      const leftEdge = 285, rightEdge = 465;
+      ctx.moveTo(leftEdge, 0);
+      for (let y = 0; y <= 512; y += 16) ctx.lineTo(leftEdge + (Math.sin(y * 0.08) * 10 + (Math.random() - 0.5) * 14), y);
+      for (let y = 512; y >= 0; y -= 16) ctx.lineTo(rightEdge + (Math.cos(y * 0.07) * 10 + (Math.random() - 0.5) * 14), y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#1b2630';
+      ctx.lineWidth = 3.5;
+      for (let side of [265, 480]) {
+        for (let g = 0; g < 5; g++) {
+          const gy = 325 + g * 11;
+          ctx.beginPath();
+          ctx.moveTo(side - 18, gy);
+          ctx.lineTo(side + 14, gy - 4);
+          ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeLionfishTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f5ebe0';
+      ctx.fillRect(0, 0, 512, 512);
+      let y = 0, toggle = 0;
+      while (y < 512) {
+        const w = 10 + (toggle % 3 === 0 ? 18 : 9);
+        ctx.fillStyle = toggle % 2 === 0 ? '#8c1d18' : '#3a110e';
+        ctx.fillRect(0, y, 512, w);
+        y += w + 8 + (toggle % 2) * 5;
+        toggle++;
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeLionfishSpineTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 256;
+      const ctx = c.getContext('2d');
+      for (let y = 0; y < 256; y += 22) {
+        ctx.fillStyle = '#f7efe6';
+        ctx.fillRect(0, y, 64, 11);
+        ctx.fillStyle = '#7c1a15';
+        ctx.fillRect(0, y + 11, 64, 11);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeLionfishTailTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(240, 232, 224, 0.78)';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(130, 50, 38, 0.65)';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 128);
+        ctx.lineTo(256, (i / 11) * 256);
+        ctx.stroke();
+      }
+      for (let r = 0; r < 6; r++) {
+        const x = 34 + r * 38;
+        for (let k = 0; k < 10; k++) {
+          const y = 18 + k * 24 + (r % 2) * 8;
+          ctx.fillStyle = (r + k) % 2 === 0 ? '#3a1410' : '#7c1a15';
+          ctx.beginPath();
+          ctx.ellipse(x, y, 6, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeSandTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ead099';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 1600; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(205,175,118,0.4)' : 'rgba(255,244,210,0.45)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      return tex;
+    }
+
+    function makePalmBarkTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b7355';
+      ctx.fillRect(0, 0, 128, 256);
+      for (let y = 0; y < 256; y += 14) {
+        ctx.fillStyle = 'rgba(65, 48, 32, 0.55)';
+        ctx.fillRect(0, y, 128, 4);
+        ctx.fillStyle = 'rgba(175, 152, 120, 0.35)';
+        ctx.fillRect(0, y + 4, 128, 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4e7a2e';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1800; i++) {
+        const cols = ['#3b6320', '#5e8f35', '#739e3c', '#305219', '#879e47'];
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 4 + Math.random() * 5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 3);
+      return tex;
+    }
+
+    function makeObsidianFireTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      // Glossy volcanic black obsidian stone base
+      ctx.fillStyle = '#120f16';
+      ctx.fillRect(0, 0, 512, 512);
+      // Shimmering dark purple-slate obsidian facets
+      for (let i = 0; i < 160; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(38, 28, 52, 0.55)' : 'rgba(10, 8, 14, 0.7)';
+        ctx.beginPath();
+        const x = Math.random() * 512, y = Math.random() * 512;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70);
+        ctx.lineTo(x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Glowing molten orange-and-yellow fire cracks running through the obsidian!
+      for (let i = 0; i < 28; i++) {
+        let x = Math.random() * 512, y = Math.random() * 512;
+        ctx.strokeStyle = '#ff4d00';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 5; s++) {
+          x += (Math.random() - 0.5) * 90;
+          y += (Math.random() - 0.5) * 90;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffdd33';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const oceanWaterTex = makeOceanTextureFromIslandPhoto();
+    const octopusTextures = makeOctopusSkinTextures();
+    const sharkSkinTex = makeSharkSkinTexture();
+    const lionfishTex = makeLionfishTexture();
+    const lionfishSpineTex = makeLionfishSpineTexture();
+    const lionfishTailTex = makeLionfishTailTexture();
+    const sandTex = makeSandTexture();
+    const palmBarkTex = makePalmBarkTexture();
+    const grassTex = makeGrassTexture();
+    function makeLavaFaceTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      // Blazing molten orange-yellow glowing lava skin!
+      const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 145);
+      grad.addColorStop(0, '#fff34d');
+      grad.addColorStop(0.55, '#ff6a00');
+      grad.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Crusty black obsidian freckles/cracks on the lava face
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = 'rgba(24, 14, 18, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 14, 4 + Math.random() * 9, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Weird skewed lopsided dark obsidian eyes with blazing yellow pupils!
+      ctx.fillStyle = '#12080a';
+      ctx.beginPath(); ctx.ellipse(84, 96, 24, 18, -0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(174, 112, 28, 22, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff966';
+      ctx.beginPath(); ctx.arc(88, 96, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(170, 112, 11, 0, Math.PI * 2); ctx.fill();
+
+      // Big crooked jagged molten lava monster mouth!
+      ctx.fillStyle = '#1a0606';
+      ctx.beginPath();
+      ctx.moveTo(62, 168);
+      ctx.lineTo(92, 154);
+      ctx.lineTo(126, 174);
+      ctx.lineTo(164, 150);
+      ctx.lineTo(198, 172);
+      ctx.lineTo(176, 204);
+      ctx.lineTo(128, 194);
+      ctx.lineTo(80, 206);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing yellow lava teeth inside the crooked mouth!
+      ctx.fillStyle = '#ffeb3b';
+      for (let t = 0; t < 5; t++) {
+        const tx = 82 + t * 22;
+        ctx.beginPath();
+        ctx.moveTo(tx, 164);
+        ctx.lineTo(tx + 8, 182);
+        ctx.lineTo(tx + 16, 164);
+        ctx.fill();
+      }
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeVolcanoTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#241b1e';
+      ctx.fillRect(0, 0, 512, 512);
+      // Craggy dark volcanic rock patches
+      for (let i = 0; i < 200; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(54, 42, 46, 0.5)' : 'rgba(18, 12, 15, 0.6)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 14 + Math.random() * 30, 20 + Math.random() * 50);
+      }
+      // Glowing molten lava rivers flowing down from the top crater!
+      for (let r = 0; r < 9; r++) {
+        let x = (r / 9) * 512 + 25;
+        ctx.strokeStyle = '#ff3d00';
+        ctx.lineWidth = 10 + Math.random() * 8;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        for (let y = 40; y <= 512; y += 40) {
+          x += (Math.random() - 0.5) * 32;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#ffdd33';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const obsidianFireTex = makeObsidianFireTexture();
+    const lavaFaceTex = makeLavaFaceTexture();
+    const volcanoTex = makeVolcanoTexture();
+
+    // --- Three.js Scene Setup: Sunny Sky + Separated 3D Ocean + 3D Palm Tree Island! ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x52a8e8);
+    scene.fog = new THREE.FogExp2(0x52a8e8, 0.0055);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 280);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f7ff, 0x0b5578, 1.45);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbe6, 1.45);
+    sunLight.position.set(28, 55, 24);
+    scene.add(sunLight);
+
+    // --- World Groups so Level 1 (Water) and Level 2 (Fire) swap cleanly! ---
+    const waterWorldGroup = new THREE.Group();
+    scene.add(waterWorldGroup);
+    const fireWorldGroup = new THREE.Group();
+    fireWorldGroup.visible = false;
+    scene.add(fireWorldGroup);
+
+    // --- 100% 3D Realistic Palm Tree Island (Level 1: Water) ---
+    const ISLAND_RADIUS = 7.4;
+    let currentLevel = 1;
+    function getTerrainHeight(x, z) {
+      if (currentLevel === 2) {
+        return Math.sin(x * 0.08) * 0.35 + Math.cos(z * 0.08) * 0.35;
+      }
+      const d = Math.hypot(x, z);
+      const island = 4.9 * Math.exp(-(d * d) / (ISLAND_RADIUS * ISLAND_RADIUS * 0.92));
+      const seabed = -3.6 + Math.sin(x * 0.1) * 0.35 + Math.cos(z * 0.1) * 0.35;
+      return seabed + island;
+    }
+
+    const terrainGeo = new THREE.PlaneGeometry(240, 240, 120, 120);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const pos = terrainGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, getTerrainHeight(x, z));
+    }
+    terrainGeo.computeVertexNormals();
+    const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.92 }));
+    waterWorldGroup.add(terrain);
+
+    // Smooth organic 3D grassy mound STRICTLY in the center under the 3 palm trees (leaving a wide golden sandy beach all around!)
+    const grassDomeGeo = new THREE.SphereGeometry(3.3, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.45);
+    const gPos = grassDomeGeo.attributes.position;
+    for (let i = 0; i < gPos.count; i++) {
+      const gx = gPos.getX(i);
+      const gy = gPos.getY(i);
+      const gz = gPos.getZ(i);
+      const bump = Math.sin(gx * 2.1) * Math.cos(gz * 2.1) * 0.08;
+      gPos.setY(i, gy * 0.24 + bump);
+    }
+    grassDomeGeo.computeVertexNormals();
+    const grassCap = new THREE.Mesh(
+      grassDomeGeo,
+      new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 })
+    );
+    grassCap.position.set(0, 0.85, -0.5);
+    waterWorldGroup.add(grassCap);
+
+    // Natural 3D grass blades & tiny tropical bushes tucked around the palm tree roots!
+    const tuftMat = new THREE.MeshStandardMaterial({ color: 0x3b6e24, roughness: 0.85 });
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x4b7d2c, roughness: 0.88 });
+    for (let i = 0; i < 36; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rad = 0.4 + Math.random() * 2.7;
+      const gx = Math.cos(a) * rad;
+      const gz = -0.5 + Math.sin(a) * rad;
+      const gy = getTerrainHeight(gx, gz);
+      if (i % 4 === 0) {
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + Math.random() * 0.18, 1), bushMat);
+        bush.scale.set(1.2, 0.75, 1.2);
+        bush.position.set(gx, gy + 0.18, gz);
+        waterWorldGroup.add(bush);
+      } else {
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 5), tuftMat);
+        tuft.position.set(gx, gy + 0.2, gz);
+        tuft.rotation.z = (Math.random() - 0.5) * 0.4;
+        waterWorldGroup.add(tuft);
+      }
+    }
+
+    // Gentle white ocean wave foam ring around the golden sandy beach!
+    const foamRing = new THREE.Mesh(
+      new THREE.RingGeometry(6.8, 7.8, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf0ffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+    );
+    foamRing.rotation.x = -Math.PI / 2;
+    foamRing.position.y = 0.04;
+    waterWorldGroup.add(foamRing);
+
+    // 3 REALISTIC 3D COCONUT PALM TREES (ringed bark trunks, coconuts, arching feathery palm fronds!)
+    function create3DPalmTree(x, z, leanX, leanZ, scale = 1.0) {
+      const tree = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ map: palmBarkTex, roughness: 0.92 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x356e2b, roughness: 0.68, side: THREE.DoubleSide });
+      const leafTipMat = new THREE.MeshStandardMaterial({ color: 0x4c8533, roughness: 0.65, side: THREE.DoubleSide });
+      const cocoMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.85 });
+
+      let y = 0;
+      const segs = 9;
+      for (let i = 0; i < segs; i++) {
+        const rBot = (0.23 - i * 0.013) * scale;
+        const rTop = (0.20 - i * 0.012) * scale;
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.72 * scale, 12), trunkMat);
+        seg.position.set(leanX * i * 0.14 * scale, y + 0.34 * scale, leanZ * i * 0.14 * scale);
+        seg.rotation.z = -leanX * 0.11;
+        seg.rotation.x = leanZ * 0.11;
+        tree.add(seg);
+        y += 0.65 * scale;
+      }
+
+      const crown = new THREE.Group();
+      crown.position.set(leanX * (segs - 0.6) * 0.14 * scale, y + 0.08 * scale, leanZ * (segs - 0.6) * 0.14 * scale);
+
+      // Cluster of 5 realistic coconuts under the fronds!
+      for (let c = 0; c < 5; c++) {
+        const ang = (c / 5) * Math.PI * 2;
+        const coco = new THREE.Mesh(new THREE.SphereGeometry(0.15 * scale, 10, 10), cocoMat);
+        coco.scale.set(0.9, 1.15, 0.9);
+        coco.position.set(Math.cos(ang) * 0.2 * scale, -0.22 * scale, Math.sin(ang) * 0.2 * scale);
+        crown.add(coco);
+      }
+
+      // 13 Realistic Arching 3D Feathery Palm Fronds!
+      for (let f = 0; f < 13; f++) {
+        const ang = (f / 13) * Math.PI * 2 + (f % 2) * 0.15;
+        const elev = (f % 3 === 0) ? 0.32 : (f % 3 === 1 ? 0.05 : -0.18);
+        const frondGroup = new THREE.Group();
+        frondGroup.rotation.y = ang;
+        frondGroup.rotation.z = elev;
+
+        // Curved central rib + feathery leaflets fanning along the frond!
+        const segLen = 0.62 * scale;
+        let px = 0, py = 0;
+        for (let s = 0; s < 5; s++) {
+          const pitch = 0.38 - s * 0.24;
+          const nx = px + Math.cos(pitch) * segLen;
+          const ny = py + Math.sin(pitch) * segLen;
+          const mx = (px + nx) * 0.5;
+          const my = (py + ny) * 0.5;
+          const w = (0.48 - s * 0.07) * scale;
+          const leaflet = new THREE.Mesh(new THREE.ConeGeometry(w, segLen * 1.25, 4), s >= 3 ? leafTipMat : leafMat);
+          leaflet.scale.set(0.22, 1.0, 1.45);
+          leaflet.rotation.z = -Math.PI / 2 + pitch;
+          leaflet.position.set(mx, my, 0);
+          frondGroup.add(leaflet);
+          px = nx; py = ny;
+        }
+        crown.add(frondGroup);
+      }
+
+      tree.add(crown);
+      tree.position.set(x, getTerrainHeight(x, z) - 0.18, z);
+      waterWorldGroup.add(tree);
+      return crown;
+    }
+
+    const palmCrowns = [
+      create3DPalmTree(-1.35, -0.5, -0.52, -0.12, 0.92),
+      create3DPalmTree(0.05, -0.75, 0.06, -0.16, 0.86),
+      create3DPalmTree(1.35, -0.45, 0.5, 0.12, 1.04)
+    ];
+
+    // --- 100% 3D Animated Ocean Surface (Level 1: Water) ---
+    const waterGeo = new THREE.PlaneGeometry(260, 260, 56, 56);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterSurface = new THREE.Mesh(waterGeo, new THREE.MeshPhysicalMaterial({
+      map: oceanWaterTex,
+      color: 0x62e2ee,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.12,
+      metalness: 0.08,
+      clearcoat: 0.8
+    }));
+    waterWorldGroup.add(waterSurface);
+
+    // 3D Fluffy Clouds in the Sunny Sky (Level 1)
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+    for (let i = 0; i < 14; i++) {
+      const cloud = new THREE.Group();
+      for (let p = 0; p < 4; p++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(3.2 + Math.random() * 2.5, 10, 10), cloudMat);
+        puff.scale.set(1.5, 0.55, 1.0);
+        puff.position.set((p - 1.5) * 3.2, (Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.8);
+        cloud.add(puff);
+      }
+      const ang = (i / 14) * Math.PI * 2;
+      const dist = 70 + Math.random() * 55;
+      cloud.position.set(Math.cos(ang) * dist, 28 + Math.random() * 14, Math.sin(ang) * dist);
+      waterWorldGroup.add(cloud);
+    }
+
+    // =========================================================================
+    // 🔥 LEVEL 2: FIRE WORLD (Volcanic Obsidian Ground, Glowing Fire Spires & Rising Embers!)
+    // =========================================================================
+    const fireFloorTex = obsidianFireTex.clone();
+    fireFloorTex.needsUpdate = true;
+    fireFloorTex.repeat.set(14, 14);
+    const fireFloorGeo = new THREE.PlaneGeometry(240, 240, 80, 80);
+    fireFloorGeo.rotateX(-Math.PI / 2);
+    const fPos = fireFloorGeo.attributes.position;
+    for (let i = 0; i < fPos.count; i++) {
+      const fx = fPos.getX(i), fz = fPos.getZ(i);
+      fPos.setY(i, Math.sin(fx * 0.08) * 0.35 + Math.cos(fz * 0.08) * 0.35);
+    }
+    fireFloorGeo.computeVertexNormals();
+    const fireFloor = new THREE.Mesh(
+      fireFloorGeo,
+      new THREE.MeshStandardMaterial({ map: fireFloorTex, roughness: 0.65, metalness: 0.25 })
+    );
+    fireWorldGroup.add(fireFloor);
+
+    // 3D ERUPTING VOLCANOES all around the Fire Land!
+    const volcanoMat = new THREE.MeshStandardMaterial({ map: volcanoTex, roughness: 0.88, metalness: 0.15 });
+    const craterLavaMat = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+    const volcanoTops = [];
+    const fireEmbers = [];
+
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + (i % 2) * 0.12;
+      const dist = 34 + (i % 3) * 14;
+      const vx = Math.cos(ang) * dist;
+      const vz = Math.sin(ang) * dist;
+      const h = 11 + (i % 3) * 5.5;
+      const rBot = 6.5 + (i % 3) * 2.5;
+      const rTop = 1.8 + (i % 2) * 0.7;
+
+      const volc = new THREE.Group();
+      // Truncated cone volcano mountain with glowing lava rivers down the sides!
+      const mountain = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 14), volcanoMat);
+      mountain.position.y = h / 2 - 0.6;
+      volc.add(mountain);
+
+      // Glowing molten lava pool inside the volcano crater!
+      const crater = new THREE.Mesh(new THREE.CircleGeometry(rTop * 0.92, 14), craterLavaMat);
+      crater.rotation.x = -Math.PI / 2;
+      crater.position.y = h - 0.52;
+      volc.add(crater);
+
+      // Glowing lava rim glow!
+      const rimGlow = new THREE.Mesh(
+        new THREE.TorusGeometry(rTop * 0.95, 0.25, 8, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffbb22 })
+      );
+      rimGlow.rotation.x = Math.PI / 2;
+      rimGlow.position.y = h - 0.5;
+      volc.add(rimGlow);
+
+      volc.position.set(vx, 0, vz);
+      fireWorldGroup.add(volc);
+      volcanoTops.push(new THREE.Vector3(vx, h - 0.2, vz));
+    }
+
+    // Floating glowing lava embers & sparks erupting from the volcanoes!
+    const emberGeo = new THREE.OctahedronGeometry(0.28, 0);
+    const emberMat1 = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+    const emberMat2 = new THREE.MeshBasicMaterial({ color: 0xffdd33 });
+    for (let i = 0; i < 85; i++) {
+      const em = new THREE.Mesh(emberGeo, i % 2 === 0 ? emberMat1 : emberMat2);
+      const src = volcanoTops[i % volcanoTops.length];
+      em.position.set(src.x + (Math.random() - 0.5) * 4, src.y + Math.random() * 10, src.z + (Math.random() - 0.5) * 4);
+      em.userData = { speed: 2.2 + Math.random() * 3.0, src };
+      fireWorldGroup.add(em);
+      fireEmbers.push(em);
+    }
+
+    // Clean open crystal-clear ocean water (nothing cluttering the water!)
+    const seaweeds = [];
+
+    // --- Player: 100% 3D Realistic Human Swimmer ---
+    function createSwimmer() {
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xedc09a, roughness: 0.58 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 });
+      const shortsMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.62 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 });
+      const eyeW = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const eyeB = new THREE.MeshBasicMaterial({ color: 0x1a120b });
+      const goggleLens = new THREE.MeshPhysicalMaterial({ color: 0x7ef2ff, transparent: true, opacity: 0.65, roughness: 0.08 });
+      const strapMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.62, 10, 18), shirtMat);
+      torso.scale.set(1.12, 1.0, 0.78);
+      torso.position.y = 1.18;
+      bodyPivot.add(torso);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.18, 12), skinMat);
+      neck.position.y = 1.62;
+      bodyPivot.add(neck);
+
+      const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.34, 0.38, 16), shortsMat);
+      shorts.scale.set(1.08, 1.0, 0.82);
+      shorts.position.y = 0.76;
+      bodyPivot.add(shorts);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.9, 0);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 20), skinMat);
+      head.scale.set(0.92, 1.06, 0.96);
+      headGroup.add(head);
+
+      [-0.25, 0.25].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), skinMat);
+        ear.scale.set(0.55, 1.1, 0.8);
+        ear.position.set(ex, 0.0, 0.02);
+        headGroup.add(ear);
+      });
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 8), skinMat);
+      nose.rotation.x = -Math.PI / 2;
+      nose.position.set(0, -0.02, -0.27);
+      headGroup.add(nose);
+
+      [-0.1, 0.1].forEach(ex => {
+        const w = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), eyeW);
+        w.position.set(ex, 0.04, -0.23);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeB);
+        pupil.position.set(ex, 0.04, -0.265);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.022, 0.03), hairMat);
+        brow.position.set(ex, 0.1, -0.24);
+        headGroup.add(w, pupil, brow);
+      });
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.295, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+      hair.scale.set(0.94, 1.04, 0.99);
+      hair.position.set(0, 0.04, 0.02);
+      headGroup.add(hair);
+
+      [-0.1, 0.1].forEach(gx => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 8, 16), strapMat);
+        rim.position.set(gx, 0.16, -0.24);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.068, 12), goggleLens);
+        lens.position.set(gx, 0.16, -0.245);
+        lens.rotation.y = Math.PI;
+        headGroup.add(rim, lens);
+      });
+      const goggleBand = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.024, 8, 22), strapMat);
+      goggleBand.rotation.x = Math.PI / 2;
+      goggleBand.position.y = 0.16;
+      headGroup.add(goggleBand);
+      bodyPivot.add(headGroup);
+
+      function makeArm(side) {
+        const pivot = new THREE.Group();
+        const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.2, 6, 10), stripeMat);
+        sleeve.position.y = -0.12;
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.48, 8, 12), skinMat);
+        arm.position.y = -0.36;
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), skinMat);
+        hand.scale.set(0.85, 1.15, 0.65);
+        hand.position.y = -0.66;
+        pivot.add(sleeve, arm, hand);
+        pivot.position.set(side * 0.44, 1.46, 0);
+        return pivot;
+      }
+      const armL = makeArm(-1);
+      const armR = makeArm(1);
+      bodyPivot.add(armL, armR);
+
+      function makeLeg(side) {
+        const pivot = new THREE.Group();
+        const shortLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.135, 0.24, 10), shortsMat);
+        shortLeg.position.y = -0.1;
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.5, 8, 12), skinMat);
+        leg.position.y = -0.36;
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), skinMat);
+        foot.scale.set(0.85, 0.5, 1.45);
+        foot.position.set(0, -0.66, -0.06);
+        pivot.add(shortLeg, leg, foot);
+        pivot.position.set(side * 0.17, 0.66, 0);
+        return pivot;
+      }
+      const legL = makeLeg(-1);
+      const legR = makeLeg(1);
+      bodyPivot.add(legL, legR);
+
+      root.userData = { bodyPivot, armL, armR, legL, legR };
+      return root;
+    }
+
+    const player = createSwimmer();
+    player.position.set(0, getTerrainHeight(0, 2.8), 2.8);
+    scene.add(player);
+
+    // =========================================================================
+    // 100% TRUE 3D SCULPTED SEA CREATURES! (Octopus, Great White Shark, Lionfish with Tail!)
+    // =========================================================================
+
+    function createOctopus() {
+      const g = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({
+        map: octopusTextures.map,
+        bumpMap: octopusTextures.bumpMap,
+        bumpScale: 0.08,
+        roughness: 0.48,
+        metalness: 0.05
+      });
+      const suckerMat = new THREE.MeshStandardMaterial({ color: 0xefe1cf, roughness: 0.6 });
+
+      const mantlePts = [
+        new THREE.Vector2(0.01, -1.35),
+        new THREE.Vector2(0.55, -1.2),
+        new THREE.Vector2(0.98, -0.7),
+        new THREE.Vector2(1.06, -0.15),
+        new THREE.Vector2(0.82, 0.45),
+        new THREE.Vector2(0.56, 0.85),
+        new THREE.Vector2(0.01, 0.95)
+      ];
+      const mantleGeo = new THREE.LatheGeometry(mantlePts, 22);
+      mantleGeo.rotateX(Math.PI / 2);
+      const mantle = new THREE.Mesh(mantleGeo, skinMat);
+      mantle.position.set(0, 0.45, -0.65);
+      mantle.rotation.x = -0.32;
+      g.add(mantle);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 16), skinMat);
+      head.scale.set(1.05, 0.88, 1.15);
+      head.position.set(0, 0.12, 0.35);
+      g.add(head);
+
+      const siphon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.5, 10), skinMat);
+      siphon.position.set(0.55, -0.05, -0.15);
+      siphon.rotation.z = -0.8;
+      g.add(siphon);
+
+      const irisMat = new THREE.MeshStandardMaterial({ color: 0xd4a24c, roughness: 0.25 });
+      const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
+      [-0.46, 0.46].forEach(ex => {
+        const brow = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), skinMat);
+        brow.position.set(ex, 0.48, 0.42);
+        brow.scale.set(1.0, 0.85, 1.1);
+        g.add(brow);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 12), irisMat);
+        eye.position.set(ex * 1.18, 0.46, 0.5);
+        g.add(eye);
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), pupilMat);
+        slit.position.set(ex * 1.35, 0.46, 0.54);
+        g.add(slit);
+      });
+
+      const tentacles = [];
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const armRoot = new THREE.Group();
+        armRoot.position.set(Math.cos(ang) * 0.45, -0.15 + Math.sin(ang) * 0.2, 0.65);
+        armRoot.rotation.y = Math.cos(ang) * 0.55;
+        armRoot.rotation.x = -0.18 + Math.sin(ang) * 0.25;
+
+        const segments = [];
+        let parent = armRoot;
+        for (let s = 0; s < 5; s++) {
+          const rTop = 0.24 * (1 - s * 0.17);
+          const rBot = 0.24 * (1 - (s + 1) * 0.17);
+          const len = 0.68;
+          const pivot = new THREE.Group();
+          if (s > 0) pivot.position.set(0, 0, len * 0.92);
+          const segGeo = new THREE.CylinderGeometry(rBot, rTop, len, 10);
+          segGeo.rotateX(Math.PI / 2);
+          segGeo.translate(0, 0, len / 2);
+          pivot.add(new THREE.Mesh(segGeo, skinMat));
+          if (s < 4) {
+            for (let k = 0; k < 2; k++) {
+              [-0.08, 0.08].forEach(sx => {
+                const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * (1 - s * 0.15), 0.065 * (1 - s * 0.15), 0.06, 8), suckerMat);
+                cup.position.set(sx, -rTop * 0.85, 0.18 + k * 0.32);
+                pivot.add(cup);
+              });
+            }
+          }
+          parent.add(pivot);
+          segments.push(pivot);
+          parent = pivot;
+        }
+        g.add(armRoot);
+        tentacles.push({ root: armRoot, segments, phase: i * 0.8 });
+      }
+      g.userData.tentacles = tentacles;
+      g.userData.kind = 'Reef Octopus';
+      return g;
+    }
+
+    function createShark() {
+      const g = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ map: sharkSkinTex, roughness: 0.32, metalness: 0.1 });
+      const finMat = new THREE.MeshStandardMaterial({ color: 0x455866, roughness: 0.38 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0xedf3f7, roughness: 0.45 });
+
+      const bodyPts = [
+        new THREE.Vector2(0.01, -2.95),
+        new THREE.Vector2(0.32, -2.65),
+        new THREE.Vector2(0.68, -2.05),
+        new THREE.Vector2(0.95, -1.25),
+        new THREE.Vector2(1.06, -0.35),
+        new THREE.Vector2(0.96, 0.55),
+        new THREE.Vector2(0.72, 1.35),
+        new THREE.Vector2(0.42, 2.05),
+        new THREE.Vector2(0.22, 2.65),
+        new THREE.Vector2(0.08, 2.9)
+      ];
+      const bodyGeo = new THREE.LatheGeometry(bodyPts, 24);
+      bodyGeo.rotateX(-Math.PI / 2);
+      bodyGeo.scale(0.88, 1.0, 1.0);
+      g.add(new THREE.Mesh(bodyGeo, skinMat));
+
+      function makeFinShape(coords, depth = 0.08) {
+        const s = new THREE.Shape();
+        s.moveTo(coords[0][0], coords[0][1]);
+        for (let i = 1; i < coords.length; i++) s.lineTo(coords[i][0], coords[i][1]);
+        s.closePath();
+        const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+        geo.translate(0, 0, -depth / 2);
+        return geo;
+      }
+
+      const dorsalGeo = makeFinShape([[0, 0], [0.55, 1.35], [0.82, 1.32], [1.15, 0.35], [1.35, 0]], 0.1);
+      dorsalGeo.rotateY(Math.PI / 2);
+      const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+      dorsal.position.set(0, 0.85, -0.45);
+      g.add(dorsal);
+
+      const dorsal2 = new THREE.Mesh(dorsalGeo, finMat);
+      dorsal2.scale.set(0.32, 0.32, 0.32);
+      dorsal2.position.set(0, 0.45, 1.65);
+      g.add(dorsal2);
+
+      const pecGeo = makeFinShape([[0, 0], [1.9, -0.35], [2.05, -0.58], [0.95, -0.85], [0, -0.7]], 0.08);
+      pecGeo.rotateX(Math.PI / 2);
+      const leftPec = new THREE.Mesh(pecGeo, finMat);
+      leftPec.position.set(0.65, -0.42, -0.85);
+      leftPec.rotation.set(0.18, -0.25, -0.22);
+      g.add(leftPec);
+      const rightPec = new THREE.Mesh(pecGeo, finMat);
+      rightPec.scale.x = -1;
+      rightPec.position.set(-0.65, -0.42, -0.85);
+      rightPec.rotation.set(0.18, 0.25, 0.22);
+      g.add(rightPec);
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0, 2.75);
+      const tailGeo = makeFinShape([[0, 0.15], [0.95, 1.48], [1.18, 1.4], [0.58, 0.0], [0.98, -1.05], [0.75, -1.12], [0, -0.15]], 0.08);
+      tailGeo.rotateY(Math.PI / 2);
+      tailPivot.add(new THREE.Mesh(tailGeo, finMat));
+      g.add(tailPivot);
+      g.userData.tail = tailPivot;
+
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x05080d, roughness: 0.05, metalness: 0.3 });
+      [-0.54, 0.54].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), eyeMat);
+        eye.position.set(ex, 0.14, -2.02);
+        g.add(eye);
+      });
+
+      const mouthDark = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), new THREE.MeshBasicMaterial({ color: 0x1a0d12 }));
+      mouthDark.scale.set(1.1, 0.42, 0.9);
+      mouthDark.position.set(0, -0.34, -2.05);
+      g.add(mouthDark);
+
+      const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+      const toothGeo = new THREE.ConeGeometry(0.055, 0.17, 4);
+      for (let i = -3; i <= 3; i++) {
+        const t = new THREE.Mesh(toothGeo, toothMat);
+        const angle = i * 0.26;
+        t.position.set(Math.sin(angle) * 0.42, -0.25, -2.02 - Math.cos(angle) * 0.36);
+        t.rotation.x = Math.PI;
+        g.add(t);
+      }
+
+      const chin = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), bellyMat);
+      chin.scale.set(0.95, 0.35, 1.1);
+      chin.position.set(0, -0.52, -1.9);
+      g.add(chin);
+
+      g.userData.kind = 'Great White Shark';
+      return g;
+    }
+
+    function createSeaFish() {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ map: lionfishTex, roughness: 0.42 });
+      const spineMat = new THREE.MeshStandardMaterial({ map: lionfishSpineTex, roughness: 0.45 });
+      const webMat = new THREE.MeshStandardMaterial({
+        map: lionfishSpineTex,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide
+      });
+
+      const pts = [
+        new THREE.Vector2(0.01, -1.2),
+        new THREE.Vector2(0.45, -0.88),
+        new THREE.Vector2(0.75, -0.22),
+        new THREE.Vector2(0.68, 0.38),
+        new THREE.Vector2(0.32, 0.9),
+        new THREE.Vector2(0.12, 1.15)
+      ];
+      const bodyGeo = new THREE.LatheGeometry(pts, 18);
+      bodyGeo.rotateX(-Math.PI / 2);
+      bodyGeo.scale(0.32, 1.05, 1.0);
+      g.add(new THREE.Mesh(bodyGeo, bodyMat));
+
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        const len = 1.05 + Math.sin(t * Math.PI) * 0.6;
+        const spine = new THREE.Mesh(new THREE.ConeGeometry(0.04, len, 6), spineMat);
+        spine.position.set(0, 0.48 + len * 0.35, -0.55 + t * 1.4);
+        spine.rotation.x = -0.35 + t * 0.95;
+        g.add(spine);
+      }
+
+      [-1, 1].forEach(side => {
+        const fan = new THREE.Group();
+        fan.position.set(side * 0.22, -0.02, -0.22);
+        for (let r = 0; r < 7; r++) {
+          const rayLen = 1.2 + Math.sin((r / 6) * Math.PI) * 0.45;
+          const ray = new THREE.Mesh(new THREE.ConeGeometry(0.035, rayLen, 6), spineMat);
+          ray.rotation.z = -side * (Math.PI / 2 - 0.12);
+          ray.rotation.y = side * (-0.5 + (r / 6) * 1.05);
+          ray.rotation.x = -0.2 + (r / 6) * 0.45;
+          ray.position.set(side * rayLen * 0.42, (r - 3) * 0.11, (r - 2.5) * 0.14);
+          fan.add(ray);
+        }
+        const web = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12, -0.8, 1.7), webMat);
+        web.rotation.y = side > 0 ? 0.3 : Math.PI - 0.3;
+        web.position.set(side * 0.45, 0, 0.1);
+        fan.add(web);
+        g.add(fan);
+      });
+
+      // Full 3D Spotted Fanned Lionfish Tail with 7 3D Fin Rays!
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0, 1.08);
+      const tailWebMat = new THREE.MeshStandardMaterial({
+        map: lionfishTailTex,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        roughness: 0.45
+      });
+      const tailShape = new THREE.Shape();
+      tailShape.moveTo(0, 0.22);
+      tailShape.quadraticCurveTo(0.85, 0.92, 1.45, 0.72);
+      tailShape.quadraticCurveTo(1.7, 0.0, 1.45, -0.72);
+      tailShape.quadraticCurveTo(0.85, -0.92, 0, -0.22);
+      tailShape.closePath();
+      const tailGeo = new THREE.ShapeGeometry(tailShape, 12);
+      tailGeo.rotateY(-Math.PI / 2);
+      tailPivot.add(new THREE.Mesh(tailGeo, tailWebMat));
+
+      for (let r = -3; r <= 3; r++) {
+        const ang = r * 0.17;
+        const rayLen = 1.42 - Math.abs(r) * 0.08;
+        const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.028, rayLen, 5), spineMat);
+        ray.rotation.x = Math.PI / 2 + ang;
+        ray.position.set(0, -Math.sin(ang) * (rayLen * 0.5), Math.cos(ang) * (rayLen * 0.5));
+        tailPivot.add(ray);
+      }
+      g.add(tailPivot);
+      g.userData.tail = tailPivot;
+
+      const eyeW = new THREE.MeshBasicMaterial({ color: 0xffe8c2 });
+      const eyeB = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      [-0.19, 0.19].forEach(ex => {
+        const e = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), eyeW);
+        e.position.set(ex, 0.22, -0.72);
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), eyeB);
+        p.position.set(ex * 1.22, 0.22, -0.76);
+        g.add(e, p);
+      });
+
+      g.userData.kind = 'Lionfish';
+      return g;
+    }
+
+    // =========================================================================
+    // ⚡ MEGA ELECTRIC SHARK + 2 LIONFISH + 2 OCTOPUSES + ELECTRIC POLE LINES BOSS! ⚡
+    // =========================================================================
+    function createElectricSeaBoss() {
+      const bossGroup = new THREE.Group();
+
+      // 1. GIANT 3D Great White Shark in the center!
+      const giantShark = createShark();
+      giantShark.scale.setScalar(2.15);
+      bossGroup.add(giantShark);
+
+      // 2. TWO 3D Lionfish SQUISHED tight right onto BOTH sides of the Giant Shark!
+      const leftLion = createSeaFish();
+      leftLion.scale.set(0.85, 1.3, 1.3);
+      leftLion.position.set(-1.55, 0.05, -0.35);
+      leftLion.rotation.z = 0.12;
+      bossGroup.add(leftLion);
+
+      const rightLion = createSeaFish();
+      rightLion.scale.set(0.85, 1.3, 1.3);
+      rightLion.position.set(1.55, 0.05, -0.35);
+      rightLion.rotation.z = -0.12;
+      bossGroup.add(rightLion);
+
+      // 3. TWO 3D Reef Octopuses SQUISHED tight covering BOTH Lionfish and stuck right onto the Giant Shark!
+      const leftOcto = createOctopus();
+      leftOcto.scale.set(1.15, 0.85, 1.2);
+      leftOcto.position.set(-1.25, 0.95, -0.35);
+      leftOcto.rotation.z = 0.62;
+      leftOcto.rotation.x = 0.22;
+      bossGroup.add(leftOcto);
+
+      const rightOcto = createOctopus();
+      rightOcto.scale.set(1.15, 0.85, 1.2);
+      rightOcto.position.set(1.25, 0.95, -0.35);
+      rightOcto.rotation.z = -0.62;
+      rightOcto.rotation.x = 0.22;
+      bossGroup.add(rightOcto);
+
+      // 4. Invisible electric wire anchor points (you CANNOT see the wires — only pure crackling electricity!)
+      const zapPoints = [
+        new THREE.Vector3(-1.55, 0.1, -0.35), // Left squished Lionfish
+        new THREE.Vector3(1.55, 0.1, -0.35),  // Right squished Lionfish
+        new THREE.Vector3(-1.25, 1.15, -0.35),// Left squished Octopus
+        new THREE.Vector3(1.25, 1.15, -0.35), // Right squished Octopus
+        new THREE.Vector3(0, 1.45, -3.2),     // Shark nose
+        new THREE.Vector3(0, 1.1, 3.4),       // Shark tail
+        new THREE.Vector3(0, 2.4, -0.3),      // Top shark dorsal fin
+        new THREE.Vector3(0, -0.9, -0.5)      // Shark belly
+      ];
+
+      // 5. SUPER BRIGHT THICK 3D ELECTRIC LIGHTNING BOLTS + SPARKS electrocuting ALL of them!
+      const bolts = [];
+      const boltPairs = [
+        [zapPoints[6], zapPoints[0]],
+        [zapPoints[6], zapPoints[1]],
+        [zapPoints[6], zapPoints[2]],
+        [zapPoints[6], zapPoints[3]],
+        [zapPoints[0], zapPoints[2]],
+        [zapPoints[1], zapPoints[3]],
+        [zapPoints[2], zapPoints[4]],
+        [zapPoints[3], zapPoints[4]],
+        [zapPoints[0], zapPoints[5]],
+        [zapPoints[1], zapPoints[5]],
+        [zapPoints[4], zapPoints[7]],
+        [zapPoints[2], zapPoints[3]],
+        [zapPoints[0], zapPoints[4]],
+        [zapPoints[1], zapPoints[4]],
+        [zapPoints[2], zapPoints[5]],
+        [zapPoints[3], zapPoints[5]]
+      ];
+
+      const cyanBoltMat = new THREE.MeshBasicMaterial({ color: 0x38f9ff });
+      const yellowBoltMat = new THREE.MeshBasicMaterial({ color: 0xfff033 });
+      const whiteBoltMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const segGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 5);
+
+      boltPairs.forEach((pair, idx) => {
+        const segMeshes = [];
+        const mat = idx % 3 === 0 ? yellowBoltMat : (idx % 3 === 1 ? cyanBoltMat : whiteBoltMat);
+        for (let s = 0; s < 5; s++) {
+          const seg = new THREE.Mesh(segGeo, mat);
+          bossGroup.add(seg);
+          segMeshes.push(seg);
+        }
+        bolts.push({ segMeshes, start: pair[0], end: pair[1] });
+      });
+
+      // Glowing electric aura shell & pulsing zap rings around the whole boss!
+      const electricAura = new THREE.Mesh(
+        new THREE.SphereGeometry(3.5, 16, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.2,
+          wireframe: true
+        })
+      );
+      electricAura.scale.set(0.9, 0.72, 1.45);
+      bossGroup.add(electricAura);
+
+      // Glowing electric point light around the boss!
+      const electricLight = new THREE.PointLight(0x38bdf8, 6.0, 28);
+      electricLight.position.set(0, 3.2, 0);
+      bossGroup.add(electricLight);
+
+      bossGroup.userData = {
+        kind: 'MEGA ELECTRIC BOSS',
+        giantShark,
+        leftLion,
+        rightLion,
+        leftOcto,
+        rightOcto,
+        bolts,
+        electricAura,
+        electricLight
+      };
+      return bossGroup;
+    }
+
+    // =========================================================================
+    // 🔥 LEVEL 2: WEIRD SKEWED LAVA-FACE GUYS (Little One + HUGE Big Boss!) 🔥
+    // NO witch hats — chunky, weird, skewed volcanic obsidian monster guys with glowing lava faces!
+    // =========================================================================
+    function createObsidianFireWizard(isBoss = false) {
+      const g = new THREE.Group();
+      const obsidianMat = new THREE.MeshStandardMaterial({
+        map: obsidianFireTex,
+        roughness: 0.35,
+        metalness: 0.42
+      });
+      const lavaFaceMat = new THREE.MeshStandardMaterial({
+        map: lavaFaceTex,
+        emissive: 0xff4500,
+        emissiveIntensity: 0.45,
+        roughness: 0.4
+      });
+      const glowOrange = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+      const glowYellow = new THREE.MeshBasicMaterial({ color: 0xffdd33 });
+      const glowRed = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+
+      // Weird, lopsided, SKEWED chunky obsidian monster body (leaning sideways & twisted!)
+      const bodyPivot = new THREE.Group();
+      bodyPivot.rotation.z = 0.16; // Skewed weird tilt!
+      bodyPivot.rotation.x = 0.08;
+      g.add(bodyPivot);
+
+      const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), obsidianMat);
+      torso.scale.set(1.25, 1.15, 0.9);
+      torso.position.set(0.12, 1.65, 0);
+      bodyPivot.add(torso);
+
+      // Lopsided huge obsidian hunch/shoulder spikes (one way bigger than the other!)
+      const bigShoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), obsidianMat);
+      bigShoulder.position.set(-1.05, 2.35, -0.05);
+      bigShoulder.rotation.set(0.4, 0.2, 0.5);
+      bodyPivot.add(bigShoulder);
+
+      const smallShoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), obsidianMat);
+      smallShoulder.position.set(1.0, 1.95, 0.1);
+      bodyPivot.add(smallShoulder);
+
+      // Weird skewed jagged obsidian crystals jutting off his back!
+      for (let s = 0; s < 4; s++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95 + (s % 2) * 0.45, 5), obsidianMat);
+        spike.position.set((s - 1.5) * 0.42, 2.4 + (s % 2) * 0.25, 0.55);
+        spike.rotation.x = 0.45;
+        spike.rotation.z = (s - 1.5) * 0.25;
+        bodyPivot.add(spike);
+      }
+
+      // BIG GLOWING SKEWED LAVA FACE HEAD! (Front of face points toward -Z!)
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 0.95), [
+        obsidianMat, obsidianMat, obsidianMat, obsidianMat,
+        obsidianMat, // +Z back of head
+        lavaFaceMat  // -Z front GLOWING LAVA FACE!
+      ]);
+      head.position.set(-0.08, 2.65, -0.35);
+      head.rotation.z = -0.18; // Crooked skewed head!
+      head.rotation.y = 0.08;
+      bodyPivot.add(head);
+
+      // Glowing magma cracks / flame crest on top of the lava head
+      const fireFlames = [];
+      for (let f = 0; f < 3; f++) {
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55 + (f === 1 ? 0.25 : 0), 6), f === 1 ? glowYellow : glowOrange);
+        fl.position.set(-0.3 + f * 0.26, 3.35, -0.35);
+        fl.rotation.z = (f - 1) * 0.22;
+        bodyPivot.add(fl);
+        fireFlames.push(fl);
+      }
+
+      // Weird skewed mismatched monster arms (one super long heavy smash arm, one crooked claw arm!)
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.55, 0.45), obsidianMat);
+      armL.position.set(-1.28, 1.35, -0.2);
+      armL.rotation.z = 0.28;
+      armL.rotation.x = -0.25;
+      const fistL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), glowOrange);
+      fistL.position.set(-1.48, 0.55, -0.38);
+      bodyPivot.add(armL, fistL);
+
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.15, 0.36), obsidianMat);
+      armR.position.set(1.18, 1.45, -0.15);
+      armR.rotation.z = -0.35;
+      armR.rotation.x = -0.18;
+      const fistR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), glowYellow);
+      fistR.position.set(1.38, 0.9, -0.28);
+      bodyPivot.add(armR, fistR);
+
+      // Crooked chunky STOMPING WALKING legs!
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.95, 0.5), obsidianMat);
+      legL.position.set(-0.48, 0.48, 0.05);
+      legL.rotation.z = 0.1;
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.85, 0.52), obsidianMat);
+      legR.position.set(0.52, 0.42, -0.05);
+      legR.rotation.z = -0.14;
+      g.add(legL, legR);
+
+      // Little ones are big chunky walkers (scale 1.25); BIG BOSS is MASSIVELY HUGE (scale 5.2 — tall as a volcano!)
+      let fireRing = null;
+      let fireLight = null;
+      if (isBoss) {
+        g.scale.setScalar(5.2);
+        fireRing = new THREE.Group();
+        fireRing.position.y = 2.0;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const f = new THREE.Group();
+          const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.95, 7), i % 2 === 0 ? glowOrange : glowYellow);
+          const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.72, 7), glowRed);
+          f2.position.y = -0.12;
+          f.add(f2, f1);
+          f.position.set(Math.cos(ang) * 1.65, Math.sin(i) * 0.3, Math.sin(ang) * 1.65);
+          fireRing.add(f);
+          fireFlames.push(f);
+        }
+        g.add(fireRing);
+
+        fireLight = new THREE.PointLight(0xff5500, 7.5, 36);
+        fireLight.position.set(0, 3.6, 0);
+        g.add(fireLight);
+      } else {
+        g.scale.setScalar(1.25);
+      }
+
+      g.userData = {
+        kind: 'Lava-Face Guy',
+        fireFlames,
+        fireRing,
+        fireLight,
+        bodyPivot,
+        legL,
+        legR
+      };
+      return g;
+    }
+
+    // =========================================================================
+    // 🌋🐍 LEVEL 2 BOSS: HUGE 3D LAVA GEYSER EEL WITH GIANT HORN! 🐍🔥
+    // Bursts up out of the land in a lava geyser and lunges to hit you with its giant horn!
+    // =========================================================================
+    function createLavaGeyserEelBoss() {
+      const root = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({
+        map: obsidianFireTex,
+        emissive: 0x7c1d00,
+        emissiveIntensity: 0.45,
+        roughness: 0.35,
+        metalness: 0.3
+      });
+      const lavaGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+      const brightYellowMat = new THREE.MeshBasicMaterial({ color: 0xffee33 });
+      const hornMat = new THREE.MeshStandardMaterial({
+        color: 0xffbb22,
+        emissive: 0xff4500,
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+        metalness: 0.5
+      });
+
+      // Erupting Lava Geyser Crater Ring on the ground!
+      const geyserBase = new THREE.Group();
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(4.2, 18), lavaGlowMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.y = 0.12;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.55, 8, 20), bodyMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.25;
+      geyserBase.add(pool, ring);
+      root.add(geyserBase);
+
+      // HUGE Serpentine 3D Lava Eel rising out of the geyser!
+      const eelPivot = new THREE.Group();
+      root.add(eelPivot);
+
+      const segments = [];
+      const segCount = 11;
+      for (let i = 0; i < segCount; i++) {
+        const t = i / (segCount - 1);
+        const radius = 2.0 - t * 0.45;
+        const seg = new THREE.Group();
+
+        const body = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 12), bodyMat);
+        body.scale.set(0.95, 1.15, 1.05);
+        seg.add(body);
+
+        // Glowing dorsal lava fin ridge along the eel's back!
+        const fin = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.38, radius * 1.45, 5), i % 2 === 0 ? lavaGlowMat : brightYellowMat);
+        fin.position.set(0, 0, radius * 0.95);
+        fin.rotation.x = Math.PI / 2;
+        seg.add(fin);
+
+        seg.position.set(0, i * 1.55, 0);
+        eelPivot.add(seg);
+        segments.push(seg);
+      }
+
+      // HUGE Fierce Lava Eel Head at the top segment!
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, segCount * 1.55, -0.4);
+
+      const skull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.5, 4.2), bodyMat);
+      headGroup.add(skull);
+
+      // Glowing yellow fierce eel eyes!
+      [-1.3, 1.3].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), brightYellowMat);
+        eye.position.set(ex, 0.45, -1.65);
+        headGroup.add(eye);
+      });
+
+      // Open glowing molten jaw + sharp lava teeth!
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 3.4), bodyMat);
+      jaw.position.set(0, -1.35, -0.5);
+      jaw.rotation.x = 0.25;
+      headGroup.add(jaw);
+
+      for (let t = -2; t <= 2; t++) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.65, 4), brightYellowMat);
+        tooth.position.set(t * 0.52, -0.95, -2.0);
+        tooth.rotation.x = Math.PI;
+        headGroup.add(tooth);
+      }
+
+      // MASSIVE SHARP GLOWING HORN on the Lava Eel's head to hit you when it bursts out!
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.8, 8), hornMat);
+      horn.position.set(0, 1.15, -3.6);
+      horn.rotation.x = -Math.PI / 2 + 0.22;
+      headGroup.add(horn);
+
+      eelPivot.add(headGroup);
+
+      const eelLight = new THREE.PointLight(0xff4500, 8.0, 38);
+      eelLight.position.set(0, 8, 0);
+      root.add(eelLight);
+
+      root.userData = {
+        kind: 'HUGE LAVA GEYSER EEL BOSS',
+        eelPivot,
+        geyserBase,
+        segments,
+        headGroup,
+        horn,
+        eelLight
+      };
+      return root;
+    }
+
+    // Glowing 3D Lava Crates & Ground Lava Cracks in Level 2!
+    let lavaCrates = [];
+    let lavaCracks = [];
+
+    function spawnLavaCrack(x, z) {
+      const crackGroup = new THREE.Group();
+      const outerMat = new THREE.MeshBasicMaterial({ color: 0xff3d00, side: THREE.DoubleSide });
+      const innerMat = new THREE.MeshBasicMaterial({ color: 0xffee33, side: THREE.DoubleSide });
+
+      // Jagged branching glowing molten lava cracks right in the ground!
+      for (let b = 0; b < 6; b++) {
+        const ang = (b / 6) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const len = 3.2 + Math.random() * 2.8;
+        const outer = new THREE.Mesh(new THREE.PlaneGeometry(0.55, len), outerMat);
+        outer.rotation.x = -Math.PI / 2;
+        outer.rotation.z = ang;
+        outer.position.set(Math.sin(ang) * (len * 0.42), 0.08, Math.cos(ang) * (len * 0.42));
+
+        const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.22, len * 0.9), innerMat);
+        inner.rotation.x = -Math.PI / 2;
+        inner.rotation.z = ang;
+        inner.position.set(Math.sin(ang) * (len * 0.42), 0.1, Math.cos(ang) * (len * 0.42));
+
+        crackGroup.add(outer, inner);
+      }
+
+      // Glowing molten impact center crater!
+      const center = new THREE.Mesh(new THREE.CircleGeometry(1.15, 10), outerMat);
+      center.rotation.x = -Math.PI / 2;
+      center.position.y = 0.09;
+      crackGroup.add(center);
+
+      crackGroup.position.set(x, getTerrainHeight(x, z) + 0.05, z);
+      scene.add(crackGroup);
+      lavaCracks.push(crackGroup);
+    }
+    function spawnLavaCrates() {
+      lavaCrates.forEach(c => scene.remove(c));
+      lavaCrates = [];
+      const frameMat = new THREE.MeshStandardMaterial({ map: obsidianFireTex, roughness: 0.55 });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xff6a00 });
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.25;
+        const dist = 10 + (i % 3) * 8;
+        const crate = new THREE.Group();
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), frameMat);
+        const core = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.9, 0.9), coreMat);
+        const core2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.58, 0.9), coreMat);
+        crate.add(box, core, core2);
+        const cx = Math.cos(ang) * dist, cz = Math.sin(ang) * dist;
+        crate.position.set(cx, getTerrainHeight(cx, cz) + 0.78, cz);
+        scene.add(crate);
+        lavaCrates.push(crate);
+      }
+    }
+
+    function explodeLavaCrate(crateIdx) {
+      const crate = lavaCrates[crateIdx];
+      const pos = crate.position.clone();
+      scene.remove(crate);
+      lavaCrates.splice(crateIdx, 1);
+      sfxZap();
+      // Floating fiery lava crate chunks drifting up into the air!
+      for (let k = 0; k < 14; k++) {
+        const chunk = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.45, 0.45),
+          new THREE.MeshBasicMaterial({ color: k % 2 === 0 ? 0xff5500 : 0xffdd33 })
+        );
+        chunk.position.copy(pos);
+        scene.add(chunk);
+        particles.push({
+          mesh: chunk,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 9, 4.5 + Math.random() * 6, (Math.random() - 0.5) * 9),
+          life: 1.4
+        });
+      }
+    }
+
+    // --- Game State ---
+    let gameRunning = false;
+    let hearts = 5;
+    let invincibleTimer = 0;
+    let wasSwimming = false;
+    let enemies = [];
+    let boss = null;
+    let bossProjectiles = [];
+    let bubbles = [];
+    let particles = [];
+    let shootCooldown = 0;
+
+    let camYaw = 0;
+    let camPitch = 0.36;
+    let isDragging = false;
+    let lastMouseX = null;
+    let lastMouseY = null;
+
+    const crosshair = document.getElementById('crosshair');
+    const mouseGlow = document.getElementById('mouse-glow');
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space' && gameRunning) {
+        e.preventDefault();
+        fireBubble();
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // Press and drag the mouse to move the camera!
+    window.addEventListener('mousedown', (e) => {
+      if (!gameRunning) return;
+      isDragging = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+    window.addEventListener('mouseleave', () => {
+      isDragging = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      mouseGlow.style.display = 'block';
+      mouseGlow.style.left = e.clientX + 'px';
+      mouseGlow.style.top = e.clientY + 'px';
+      if (!gameRunning || !isDragging) return;
+      if (lastMouseX !== null) {
+        const dx = e.clientX - lastMouseX;
+        const dy = e.clientY - lastMouseY;
+        camYaw -= dx * 0.007;
+        camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, 0.12, 0.95);
+      }
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+
+    const heartsPill = document.getElementById('hearts-pill');
+    const enemiesPill = document.getElementById('enemies-pill');
+    const levelPill = document.getElementById('level-pill');
+    const bossBarWrap = document.getElementById('boss-bar-wrap');
+    const bossBarTitle = document.getElementById('boss-bar-title');
+    const bossBarFill = document.getElementById('boss-bar-fill');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayText = document.getElementById('overlay-text');
+    const startBtn = document.getElementById('start-btn');
+    const nextLvl2Btn = document.getElementById('next-lvl2-btn');
+    const chipLvl1 = document.getElementById('chip-lvl1');
+    const chipLvl2 = document.getElementById('chip-lvl2');
+    let level2Unlocked = false;
+    const toast = document.getElementById('toast');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1100);
+    }
+
+    function updateHUD() {
+      heartsPill.textContent = '❤️'.repeat(Math.max(0, hearts)) + '🖤'.repeat(Math.max(0, 5 - hearts));
+      if (boss) {
+        if (currentLevel === 2) {
+          bossBarTitle.textContent = '🌋🐍 HUGE LAVA GEYSER EEL BOSS 🐍🔥';
+          enemiesPill.textContent = `🐍 EEL BOSS HP: ${boss.hp} / ${boss.maxHp}`;
+        } else {
+          bossBarTitle.textContent = '⚡ MEGA ELECTRIC SHARK-OCTOPUS-LIONFISH BOSS ⚡';
+          enemiesPill.textContent = `⚡ BOSS HP: ${boss.hp} / ${boss.maxHp}`;
+        }
+        bossBarWrap.style.display = 'block';
+        bossBarFill.style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+      } else {
+        bossBarWrap.style.display = 'none';
+        enemiesPill.textContent = currentLevel === 2
+          ? `🌋 Little Lava-Face Guys Left: ${enemies.length}`
+          : `🐙 Sea Creatures Left: ${enemies.length}`;
+      }
+    }
+
+    function spawnBoss() {
+      if (boss) scene.remove(boss.mesh);
+      if (currentLevel === 2) {
+        const mesh = createLavaGeyserEelBoss();
+        mesh.position.set(0, 0, -20);
+        scene.add(mesh);
+        boss = {
+          mesh,
+          hp: 25,
+          maxHp: 25,
+          phase: 'warning',   // 'warning' -> 'erupting' -> 'submerging'
+          phaseTimer: 1.5,
+          hitFlash: 0,
+          isEelBoss: true
+        };
+        sfxZap();
+        updateHUD();
+        showToast('🌋🐍 WATCH OUT!! THE HUGE LAVA GEYSER EEL BOSS IS BURSTING OUT!!');
+      } else {
+        const mesh = createElectricSeaBoss();
+        mesh.position.set(0, 0.4, -24);
+        scene.add(mesh);
+        boss = {
+          mesh,
+          hp: 20,
+          maxHp: 20,
+          angle: -Math.PI / 2,
+          attackTimer: 2.2,
+          hitFlash: 0,
+          isEelBoss: false
+        };
+        sfxZap();
+        updateHUD();
+        showToast('⚡ WATCH OUT!! THE MEGA ELECTRIC BOSS IS HERE!! ⚡');
+      }
+    }
+
+    function spawnEnemies() {
+      enemies.forEach(e => scene.remove(e.mesh));
+      enemies = [];
+
+      if (currentLevel === 2) {
+        // Little Lava-Face Guys (5) AND HUGE Big Lava-Face Guys as big as the giant one (3)! No Level 2 Boss yet!
+        spawnLavaCrates();
+        lavaCracks.forEach(c => scene.remove(c));
+        lavaCracks = [];
+
+        const sizes = ['big', 'big', 'big', 'little', 'little', 'little', 'little', 'little'];
+        sizes.forEach((sz, idx) => {
+          const isBig = sz === 'big';
+          const mesh = createObsidianFireWizard(false);
+          const baseScale = isBig ? 4.6 : 1.25;
+          mesh.scale.setScalar(baseScale);
+          mesh.userData.kind = isBig ? 'HUGE Lava-Face Guy' : 'Little Lava-Face Guy';
+
+          const ang = (idx / sizes.length) * Math.PI * 2 + 0.25;
+          const dist = isBig ? 24 : (14 + Math.random() * 14);
+          mesh.position.set(Math.cos(ang) * dist, getTerrainHeight(Math.cos(ang) * dist, Math.sin(ang) * dist), Math.sin(ang) * dist);
+          scene.add(mesh);
+          enemies.push({
+            mesh,
+            type: isBig ? 'big_lava_guy' : 'little_lava_guy',
+            baseScale,
+            hp: isBig ? 6 : 3,
+            speed: isBig ? 2.6 : 3.4,
+            phase: Math.random() * Math.PI * 2,
+            patrolAngle: ang,
+            patrolRadius: dist,
+            patrolDir: idx % 2 === 0 ? 1 : -1,
+            aggro: false,
+            floatingAway: false,
+            hitFlash: 0
+          });
+        });
+        updateHUD();
+        return;
+      } else {
+        lavaCrates.forEach(c => scene.remove(c));
+        lavaCrates = [];
+        lavaCracks.forEach(c => scene.remove(c));
+        lavaCracks = [];
+      }
+
+      const types = [
+        'octopus', 'octopus', 'octopus', 'octopus',
+        'shark', 'shark', 'shark', 'shark',
+        'fish', 'fish', 'fish', 'fish'
+      ];
+
+      types.forEach((t, idx) => {
+        let mesh;
+        let hp = 2;
+        let speed = 3.2;
+        if (t === 'octopus') { mesh = createOctopus(); hp = 2; speed = 2.6; }
+        else if (t === 'shark') { mesh = createShark(); hp = 3; speed = 4.0; }
+        else { mesh = createSeaFish(); hp = 2; speed = 3.7; }
+
+        const ang = (idx / types.length) * Math.PI * 2 + Math.random() * 0.4;
+        const dist = 20 + Math.random() * 28;
+        mesh.position.set(Math.cos(ang) * dist, -0.45, Math.sin(ang) * dist);
+        scene.add(mesh);
+
+        enemies.push({
+          mesh,
+          type: t,
+          hp,
+          speed,
+          phase: Math.random() * Math.PI * 2,
+          patrolAngle: ang,
+          patrolRadius: dist,
+          patrolDir: idx % 2 === 0 ? 1 : -1,
+          aggro: false,
+          hitFlash: 0
+        });
+      });
+      updateHUD();
+    }
+
+    function fireBubble() {
+      if (shootCooldown > 0) return;
+      ensureAudio();
+      sfxShoot();
+      shootCooldown = 0.22;
+
+      const bMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 12),
+        new THREE.MeshStandardMaterial({
+          color: 0x7ef2ff,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.7,
+          roughness: 0.1
+        })
+      );
+      bMesh.position.copy(player.position);
+      bMesh.position.y += wasSwimming ? 0.25 : 1.3;
+
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      dir.normalize();
+      player.rotation.y = Math.atan2(-dir.x, -dir.z);
+
+      let bestTarget = null;
+      let bestScore = 999;
+      const targets = boss ? [...enemies, boss] : enemies;
+      for (const e of targets) {
+        const aimPos = e.mesh.position.clone();
+        if (e.baseScale && e.baseScale > 2) aimPos.y += e.baseScale * 1.4;
+        else if (currentLevel === 2) aimPos.y += 1.6;
+        const toE = new THREE.Vector3().subVectors(aimPos, bMesh.position);
+        const dist = toE.length();
+        if (dist < 54) {
+          toE.normalize();
+          const dot = dir.dot(toE);
+          if (dot > 0.72 && dist < bestScore) {
+            bestScore = dist;
+            bestTarget = toE;
+          }
+        }
+      }
+      if (bestTarget) dir.lerp(bestTarget, 0.75).normalize();
+
+      bMesh.position.addScaledVector(dir, 1.3);
+      scene.add(bMesh);
+      bubbles.push({ mesh: bMesh, dir, life: 2.4 });
+    }
+
+    function spawnPopParticles(pos, color = 0x7ef2ff) {
+      for (let i = 0; i < 12; i++) {
+        const p = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 6, 6),
+          new THREE.MeshBasicMaterial({ color })
+        );
+        p.position.copy(pos);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 9,
+          (Math.random() - 0.5) * 9,
+          (Math.random() - 0.5) * 9
+        );
+        scene.add(p);
+        particles.push({ mesh: p, vel, life: 0.55 });
+      }
+    }
+
+    function startGame(levelNum = 1) {
+      ensureAudio();
+      currentLevel = levelNum;
+      hearts = 5;
+      invincibleTimer = 0;
+      wasSwimming = false;
+      camYaw = 0;
+      camPitch = 0.32;
+      lastMouseX = null;
+      lastMouseY = null;
+
+      if (currentLevel === 2) {
+        waterWorldGroup.visible = false;
+        fireWorldGroup.visible = true;
+        scene.background = new THREE.Color(0x2a0904);
+        scene.fog = new THREE.FogExp2(0x3a0d05, 0.011);
+        levelPill.textContent = '🔥 LEVEL 2: FIRE REALM';
+        player.position.set(0, getTerrainHeight(0, 0), 0);
+      } else {
+        waterWorldGroup.visible = true;
+        fireWorldGroup.visible = false;
+        scene.background = new THREE.Color(0x52a8e8);
+        scene.fog = new THREE.FogExp2(0x52a8e8, 0.0055);
+        levelPill.textContent = '🏝️ LEVEL 1: WATER';
+        player.position.set(0, getTerrainHeight(0, 2.8), 2.8);
+      }
+
+      player.rotation.set(0, 0, 0);
+      bubbles.forEach(b => scene.remove(b.mesh));
+      bubbles = [];
+      bossProjectiles.forEach(p => scene.remove(p.mesh));
+      bossProjectiles = [];
+      if (boss) { scene.remove(boss.mesh); boss = null; }
+      enemies.forEach(e => scene.remove(e.mesh));
+      enemies = [];
+
+      spawnEnemies();
+      showToast(currentLevel === 2
+        ? '🌋 Watch out! Lava-Face Guys crush crates and float away! Look at the GIANT ONE!'
+        : '🖱️ Press & Drag Mouse to Move Camera! Beat all 12 to summon the Boss!');
+      gameRunning = true;
+      overlay.classList.add('hidden');
+      crosshair.style.display = 'block';
+    }
+
+    startBtn.addEventListener('click', () => startGame(1));
+    nextLvl2Btn.addEventListener('click', () => {
+      if (level2Unlocked) startGame(2);
+    });
+    chipLvl1.addEventListener('click', () => startGame(1));
+    chipLvl2.addEventListener('click', () => {
+      if (level2Unlocked) startGame(2);
+      else showToast('🔒 Beat Level 1: Water first to unlock Level 2: Fire!');
+    });
+
+    // --- Main Animation Loop ---
+    const clock = new THREE.Clock();
+    let totalTime = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      totalTime += dt;
+
+      // Sway 3D palm crowns & roll 3D ocean waves (Level 1) or float glowing fire embers (Level 2)!
+      if (currentLevel === 1) {
+        palmCrowns.forEach((crown, i) => {
+          crown.rotation.z = Math.sin(totalTime * 1.4 + i) * 0.05;
+        });
+        oceanWaterTex.offset.x = totalTime * 0.015;
+        oceanWaterTex.offset.y = totalTime * 0.01;
+        const wPos = waterGeo.attributes.position;
+        for (let i = 0; i < wPos.count; i++) {
+          const wx = wPos.getX(i);
+          const wz = wPos.getZ(i);
+          wPos.setY(i, Math.sin(wx * 0.14 + totalTime * 1.8) * 0.15 + Math.cos(wz * 0.12 + totalTime * 1.5) * 0.13);
+        }
+        wPos.needsUpdate = true;
+      } else {
+        for (const em of fireEmbers) {
+          em.position.y += em.userData.speed * dt;
+          em.rotation.y += dt * 3;
+          if (em.position.y > em.userData.src.y + 12) {
+            em.position.set(
+              em.userData.src.x + (Math.random() - 0.5) * 3.5,
+              em.userData.src.y,
+              em.userData.src.z + (Math.random() - 0.5) * 3.5
+            );
+          }
+        }
+      }
+
+      if (gameRunning) {
+        if (shootCooldown > 0) shootCooldown -= dt;
+        if (invincibleTimer > 0) {
+          invincibleTimer -= dt;
+          player.visible = Math.floor(invincibleTimer * 14) % 2 === 0;
+        } else {
+          player.visible = true;
+        }
+
+        const moveSpeed = 13.5;
+        const camForward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+        const camRight = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+        const moveVec = new THREE.Vector3(0, 0, 0);
+
+        if (keys['ArrowUp'] || keys['KeyW']) moveVec.add(camForward);
+        if (keys['ArrowDown'] || keys['KeyS']) moveVec.sub(camForward);
+        if (keys['ArrowRight'] || keys['KeyD']) moveVec.add(camRight);
+        if (keys['ArrowLeft'] || keys['KeyA']) moveVec.sub(camRight);
+
+        const moving = moveVec.lengthSq() > 0.001;
+        if (moving) {
+          moveVec.normalize();
+          player.position.addScaledVector(moveVec, moveSpeed * dt);
+          const targetYaw = Math.atan2(-moveVec.x, -moveVec.z);
+          let diff = targetYaw - player.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          player.rotation.y += diff * Math.min(1, dt * 12);
+        }
+
+        const maxR = 64;
+        const r = Math.hypot(player.position.x, player.position.z);
+        if (r > maxR) {
+          player.position.x = (player.position.x / r) * maxR;
+          player.position.z = (player.position.z / r) * maxR;
+        }
+
+        const groundY = getTerrainHeight(player.position.x, player.position.z);
+        const isSwimming = currentLevel === 1 && groundY < -0.35;
+
+        if (isSwimming && !wasSwimming) {
+          sfxSplash();
+          spawnPopParticles(new THREE.Vector3(player.position.x, 0.2, player.position.z), 0xe0faff);
+          showToast('🏊 SPLASH! You are swimming!');
+          levelPill.textContent = '🏊 SWIMMING IN THE 3D SEA';
+        } else if (!isSwimming && wasSwimming) {
+          levelPill.textContent = '🏝️ ON THE 3D ISLAND';
+        }
+        wasSwimming = isSwimming;
+
+        const { bodyPivot, armL, armR, legL, legR } = player.userData;
+        if (isSwimming) {
+          player.position.y = THREE.MathUtils.lerp(player.position.y, -0.15 + Math.sin(totalTime * 4) * 0.12, 0.15);
+          bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, -Math.PI / 2 + 0.15, 0.14);
+          bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 0.1, 0.14);
+          const stroke = moving ? totalTime * 9.5 : totalTime * 3.5;
+          armL.rotation.x = Math.sin(stroke) * 1.25 - 0.8;
+          armR.rotation.x = Math.sin(stroke + Math.PI) * 1.25 - 0.8;
+          legL.rotation.x = Math.sin(stroke * 1.6) * 0.55;
+          legR.rotation.x = -Math.sin(stroke * 1.6) * 0.55;
+        } else {
+          player.position.y = THREE.MathUtils.lerp(player.position.y, groundY, 0.25);
+          bodyPivot.rotation.x = THREE.MathUtils.lerp(bodyPivot.rotation.x, 0, 0.16);
+          bodyPivot.position.y = THREE.MathUtils.lerp(bodyPivot.position.y, 0, 0.16);
+          const walk = moving ? Math.sin(totalTime * 11) : 0;
+          armL.rotation.x = walk * 0.65;
+          armR.rotation.x = -walk * 0.65;
+          legL.rotation.x = -walk * 0.7;
+          legR.rotation.x = walk * 0.7;
+        }
+
+        // Update Water Blast Bubbles
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+          const b = bubbles[i];
+          b.mesh.position.addScaledVector(b.dir, 30 * dt);
+          b.life -= dt;
+
+          let hit = false;
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            const scCheck = e.baseScale || 1.0;
+            const targetCenter = e.mesh.position.clone();
+            if (currentLevel === 2) targetCenter.y += scCheck * 1.4;
+            const hitDist = scCheck > 3 ? 7.2 : 3.0;
+            if (b.mesh.position.distanceTo(targetCenter) < hitDist) {
+              hit = true;
+              e.hp -= 1;
+              e.aggro = true;
+              e.hitFlash = 0.16;
+              spawnPopParticles(b.mesh.position, 0x7ef2ff);
+              sfxPop();
+              if (e.hp > 0) showToast(`💥 HIT! ${e.mesh.userData.kind} HP: ${e.hp}`);
+
+              if (e.hp <= 0) {
+                spawnPopParticles(e.mesh.position, 0xffeb55);
+                showToast(`💥 Got a ${e.mesh.userData.kind}!`);
+                scene.remove(e.mesh);
+                enemies.splice(j, 1);
+                updateHUD();
+
+                if (enemies.length === 0 && !boss) {
+                  spawnBoss();
+                }
+              }
+              break;
+            }
+          }
+
+          // Check Bubble hit on the Boss!
+          if (!hit && boss) {
+            const bossTarget = boss.mesh.position.clone();
+            if (boss.isEelBoss) bossTarget.y += 7.0;
+            const bossHitR = boss.isEelBoss ? 7.5 : 4.6;
+            const canHitBoss = !boss.isEelBoss || boss.phase === 'erupting';
+            if (canHitBoss && b.mesh.position.distanceTo(bossTarget) < bossHitR) {
+              hit = true;
+              boss.hp -= 1;
+              boss.hitFlash = 0.16;
+              spawnPopParticles(b.mesh.position, 0xffeb55);
+              sfxPop();
+              updateHUD();
+
+              if (boss.hp <= 0) {
+                const wasEel = boss.isEelBoss;
+                spawnPopParticles(bossTarget, wasEel ? 0xff5500 : 0xffeb55);
+                spawnPopParticles(bossTarget, wasEel ? 0xffdd33 : 0x38bdf8);
+                scene.remove(boss.mesh);
+                boss = null;
+                bossProjectiles.forEach(p => scene.remove(p.mesh));
+                bossProjectiles = [];
+                updateHUD();
+                gameRunning = false;
+                crosshair.style.display = 'none';
+                sfxWin();
+                if (wasEel) {
+                  overlayTitle.textContent = '🏆 YOU BEAT LEVEL 2: FIRE!! 🏆';
+                  overlayText.innerHTML =
+                    'LEGENDARY!! You defeated the <b>HUGE Lava Geyser Eel Boss</b>!!<br/>Next up: <b>Level 3: 🌿 NATURE!</b>';
+                } else {
+                  level2Unlocked = true;
+                  chipLvl2.classList.add('fire-active');
+                  chipLvl2.textContent = '2. 🔥 Fire (UNLOCKED!)';
+                  nextLvl2Btn.style.display = 'inline-block';
+                  overlayTitle.textContent = '🏆 YOU BEAT LEVEL 1: WATER!! 🏆';
+                  overlayText.innerHTML =
+                    'WHOA!! You defeated the <b>Mega Electric Sea Boss</b> and UNLOCKED <b>Level 2: 🔥 FIRE</b>!!';
+                }
+                overlay.classList.remove('hidden');
+              }
+            }
+          }
+
+          if (hit || b.life <= 0) {
+            scene.remove(b.mesh);
+            bubbles.splice(i, 1);
+          }
+        }
+
+        // Update LEVEL 1 (Electric Sea Boss) OR LEVEL 2 (HUGE LAVA GEYSER EEL BOSS)!
+        if (boss) {
+          const ud = boss.mesh.userData;
+
+          if (boss.isEelBoss) {
+            boss.phaseTimer -= dt;
+
+            // Continuously erupt lava geyser sparks from the ground hole!
+            if (Math.random() < 0.55) {
+              const sp = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.4, 0),
+                new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xff5500 : 0xffdd33 })
+              );
+              sp.position.copy(boss.mesh.position).add(new THREE.Vector3((Math.random() - 0.5) * 4.5, 0.5, (Math.random() - 0.5) * 4.5));
+              scene.add(sp);
+              particles.push({ mesh: sp, vel: new THREE.Vector3((Math.random() - 0.5) * 5, 8 + Math.random() * 9, (Math.random() - 0.5) * 5), life: 0.65 });
+            }
+
+            if (boss.phase === 'warning') {
+              // Rumbling lava geyser under/near the player before the Eel bursts out!
+              ud.eelPivot.position.y = -22;
+              ud.geyserBase.scale.setScalar(0.85 + Math.sin(totalTime * 22) * 0.2);
+              if (boss.phaseTimer <= 0) {
+                boss.phase = 'erupting';
+                boss.phaseTimer = 4.2;
+                sfxZap();
+                spawnLavaCrack(boss.mesh.position.x, boss.mesh.position.z);
+                showToast('🌋🐍 LOOK OUT!! LAVA GEYSER EEL HORN STRIKE!!');
+              }
+            } else if (boss.phase === 'erupting') {
+              // BURST UP OUT OF THE LAND & LUNGE FORWARD WITH ITS GIANT HORN!
+              ud.eelPivot.position.y = THREE.MathUtils.lerp(ud.eelPivot.position.y, 0.0, 0.14);
+              const toP = new THREE.Vector3().subVectors(player.position, boss.mesh.position);
+              boss.mesh.rotation.y = Math.atan2(toP.x, toP.z) + Math.PI;
+
+              // Undulate serpentine segments + arch forward to try to hit you with its horn!
+              const lunge = Math.sin(totalTime * 4.2) * 0.45 + 0.35;
+              ud.eelPivot.rotation.x = -lunge;
+              ud.segments.forEach((seg, idx) => {
+                seg.position.x = Math.sin(totalTime * 6 + idx * 0.6) * 0.7;
+              });
+
+              // Check if the giant horn strikes the player!
+              const hornWorld = new THREE.Vector3();
+              ud.horn.getWorldPosition(hornWorld);
+              const hornDist = hornWorld.distanceTo(player.position);
+              const baseDist = Math.hypot(player.position.x - boss.mesh.position.x, player.position.z - boss.mesh.position.z);
+              if ((hornDist < 4.5 || baseDist < 4.2) && invincibleTimer <= 0) {
+                hearts -= 1;
+                invincibleTimer = 1.6;
+                sfxOuch();
+                updateHUD();
+                showToast('🦄🔥 OUCH!! Hit by the Lava Eel\'s Giant Horn!');
+                if (hearts <= 0) {
+                  gameRunning = false;
+                  crosshair.style.display = 'none';
+                  overlayTitle.textContent = '🌋 Good Try! 🌋';
+                  overlayText.innerHTML = 'Watch out for the Lava Geyser Eel\'s Giant Horn!';
+                  overlay.classList.remove('hidden');
+                }
+              }
+
+              if (boss.phaseTimer <= 0) {
+                boss.phase = 'submerging';
+                boss.phaseTimer = 1.2;
+              }
+            } else {
+              // Dive back down into the lava land, then pop up near the player!
+              ud.eelPivot.position.y = THREE.MathUtils.lerp(ud.eelPivot.position.y, -24, 0.12);
+              if (boss.phaseTimer <= 0) {
+                const ang = Math.random() * Math.PI * 2;
+                const offset = 7 + Math.random() * 5;
+                const nx = THREE.MathUtils.clamp(player.position.x + Math.cos(ang) * offset, -45, 45);
+                const nz = THREE.MathUtils.clamp(player.position.z + Math.sin(ang) * offset, -45, 45);
+                boss.mesh.position.set(nx, getTerrainHeight(nx, nz), nz);
+                boss.phase = 'warning';
+                boss.phaseTimer = 1.5;
+                showToast('🌋 Ground is rumbling... the Lava Eel is coming up!');
+              }
+            }
+
+            if (boss.hitFlash > 0) {
+              boss.hitFlash -= dt;
+              ud.eelPivot.scale.setScalar(1.08);
+            } else {
+              ud.eelPivot.scale.setScalar(1.0);
+            }
+          } else {
+            boss.angle += 0.34 * dt;
+            const bossDist = 22;
+            const bx = Math.cos(boss.angle) * bossDist;
+            const bz = Math.sin(boss.angle) * bossDist;
+            boss.mesh.position.x = THREE.MathUtils.lerp(boss.mesh.position.x, bx, 0.04);
+            boss.mesh.position.z = THREE.MathUtils.lerp(boss.mesh.position.z, bz, 0.04);
+            boss.mesh.position.y = 0.35 + Math.sin(totalTime * 2.2) * 0.4;
+
+            const toP = new THREE.Vector3().subVectors(player.position, boss.mesh.position);
+            boss.mesh.rotation.y = Math.atan2(toP.x, toP.z) + Math.PI;
+
+            if (ud.giantShark.userData.tail) ud.giantShark.userData.tail.rotation.y = Math.sin(totalTime * 6) * 0.35;
+            if (ud.leftLion.userData.tail) ud.leftLion.userData.tail.rotation.y = Math.sin(totalTime * 8) * 0.4;
+            if (ud.rightLion.userData.tail) ud.rightLion.userData.tail.rotation.y = Math.cos(totalTime * 8) * 0.4;
+            [ud.leftOcto, ud.rightOcto].forEach(octo => {
+              if (octo.userData.tentacles) {
+                octo.userData.tentacles.forEach(arm => {
+                  arm.segments.forEach((seg, sIdx) => {
+                    seg.rotation.x = Math.sin(totalTime * 7 + arm.phase - sIdx * 0.7) * 0.32;
+                  });
+                });
+              }
+            });
+
+            const upVec = new THREE.Vector3(0, 1, 0);
+            ud.bolts.forEach((b) => {
+              const pts = [];
+              for (let k = 0; k <= 5; k++) {
+                const t = k / 5;
+                const p = new THREE.Vector3().lerpVectors(b.start, b.end, t);
+                if (k > 0 && k < 5) {
+                  p.x += (Math.random() - 0.5) * 1.15;
+                  p.y += (Math.random() - 0.5) * 1.15;
+                  p.z += (Math.random() - 0.5) * 1.15;
+                }
+                pts.push(p);
+              }
+              for (let s = 0; s < 5; s++) {
+                const seg = b.segMeshes[s];
+                const a = pts[s], c = pts[s + 1];
+                const diff = new THREE.Vector3().subVectors(c, a);
+                const len = diff.length();
+                seg.position.copy(a).add(c).multiplyScalar(0.5);
+                seg.scale.set(0.8 + Math.random() * 0.7, Math.max(0.05, len), 0.8 + Math.random() * 0.7);
+                seg.quaternion.setFromUnitVectors(upVec, diff.normalize());
+              }
+            });
+
+            if (ud.electricAura) {
+              ud.electricAura.rotation.y += dt * 2.4;
+              ud.electricAura.rotation.z = Math.sin(totalTime * 18) * 0.12;
+              ud.electricAura.material.opacity = 0.16 + Math.random() * 0.24;
+              ud.electricAura.material.color.setHex(Math.random() > 0.45 ? 0x38f9ff : 0xfff033);
+            }
+            ud.electricLight.intensity = 4.5 + Math.random() * 5.0;
+
+            if (Math.random() < 0.45) {
+              const sparkPos = boss.mesh.position.clone().add(
+                new THREE.Vector3((Math.random() - 0.5) * 5.5, (Math.random() - 0.2) * 3.5, (Math.random() - 0.5) * 6.5)
+              );
+              const sp = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.28, 0),
+                new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xfff033 : 0x38f9ff })
+              );
+              sp.position.copy(sparkPos);
+              scene.add(sp);
+              particles.push({
+                mesh: sp,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 10, 2 + Math.random() * 7, (Math.random() - 0.5) * 10),
+                life: 0.35
+              });
+            }
+
+            if (boss.hitFlash > 0) {
+              boss.hitFlash -= dt;
+              boss.mesh.scale.setScalar(1.08);
+            } else {
+              boss.mesh.scale.setScalar(1.0);
+            }
+
+            boss.attackTimer -= dt;
+            if (boss.attackTimer <= 0) {
+              boss.attackTimer = 2.4;
+              sfxZap();
+              const orb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.75, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0xffeb55 })
+              );
+              orb.position.copy(boss.mesh.position);
+              orb.position.y += 1.2;
+              const bDir = new THREE.Vector3().subVectors(player.position, orb.position).normalize();
+              scene.add(orb);
+              bossProjectiles.push({ mesh: orb, dir: bDir, life: 4.0 });
+            }
+
+            const bDist = Math.hypot(player.position.x - boss.mesh.position.x, player.position.z - boss.mesh.position.z);
+            if (bDist < 4.5 && invincibleTimer <= 0) {
+              hearts -= 1;
+              invincibleTimer = 1.5;
+              sfxOuch();
+              updateHUD();
+              showToast('⚡ ZAP! Watch out for the Electric Boss!');
+              if (hearts <= 0) {
+                gameRunning = false;
+                crosshair.style.display = 'none';
+                overlayTitle.textContent = '⚡ Good Try! ⚡';
+                overlayText.innerHTML = 'That Electric Boss is super strong! Want to try again?';
+                overlay.classList.remove('hidden');
+              }
+            }
+          }
+        }
+
+        // Update Boss Electric Lightning Balls
+        for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+          const p = bossProjectiles[i];
+          p.mesh.position.addScaledVector(p.dir, 14 * dt);
+          p.life -= dt;
+          p.mesh.scale.setScalar(0.9 + Math.sin(totalTime * 25) * 0.2);
+
+          if (p.mesh.position.distanceTo(player.position) < 1.8 && invincibleTimer <= 0) {
+            hearts -= 1;
+            invincibleTimer = 1.5;
+            sfxOuch();
+            updateHUD();
+            spawnPopParticles(p.mesh.position, 0xffeb55);
+            showToast('⚡ ZAPPED by Boss Lightning!');
+            scene.remove(p.mesh);
+            bossProjectiles.splice(i, 1);
+            if (hearts <= 0) {
+              gameRunning = false;
+              crosshair.style.display = 'none';
+              overlayTitle.textContent = '⚡ Good Try! ⚡';
+              overlayText.innerHTML = 'That Electric Boss is super strong! Want to try again?';
+              startBtn.textContent = '▶ TRY AGAIN!';
+              overlay.classList.remove('hidden');
+            }
+            continue;
+          }
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            bossProjectiles.splice(i, 1);
+          }
+        }
+
+        // Update Level 1 Sea Creatures OR Level 2 Walking Lava-Face Guys!
+        for (let idxE = enemies.length - 1; idxE >= 0; idxE--) {
+          const e = enemies[idxE];
+
+          // If a Level 2 Lava-Face Guy crushed & exploded a crate, he floats up briefly then drops back down — you MUST shoot him to beat him!
+          if (e.floatingAway) {
+            e.floatTimer = (e.floatTimer || 0) + dt;
+            if (e.floatTimer < 1.8) {
+              e.mesh.position.y += 4.5 * dt;
+              e.mesh.rotation.y += 2.2 * dt;
+            } else {
+              e.mesh.position.y -= 5.5 * dt;
+              const groundH = getTerrainHeight(e.mesh.position.x, e.mesh.position.z);
+              if (e.mesh.position.y <= groundH) {
+                e.mesh.position.y = groundH;
+                e.floatingAway = false;
+                e.floatTimer = 0;
+              }
+            }
+            continue;
+          }
+
+          const toPlayer = new THREE.Vector3().subVectors(player.position, e.mesh.position);
+          toPlayer.y = 0;
+          const dist = toPlayer.length();
+
+          if (currentLevel === 2) {
+            if (dist < 14) e.aggro = true;
+            if (dist > 28) e.aggro = false;
+          } else {
+            if (isSwimming && dist < 13.5) e.aggro = true;
+            if (!isSwimming || dist > 28) e.aggro = false;
+          }
+
+          if (e.aggro && dist > 0.1) {
+            toPlayer.normalize();
+            const nextX = e.mesh.position.x + toPlayer.x * e.speed * dt;
+            const nextZ = e.mesh.position.z + toPlayer.z * e.speed * dt;
+            if (currentLevel === 2 || Math.hypot(nextX, nextZ) > ISLAND_RADIUS + 1.5) {
+              e.mesh.position.x = nextX;
+              e.mesh.position.z = nextZ;
+            }
+            e.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z) + Math.PI;
+          } else {
+            e.patrolAngle += e.patrolDir * (e.speed * 0.65 / Math.max(14, e.patrolRadius)) * dt;
+            const targetX = Math.cos(e.patrolAngle) * e.patrolRadius;
+            const targetZ = Math.sin(e.patrolAngle) * e.patrolRadius;
+            const dx = targetX - e.mesh.position.x;
+            const dz = targetZ - e.mesh.position.z;
+            const dLen = Math.hypot(dx, dz);
+            if (dLen > 0.05) {
+              const step = Math.min(dLen, e.speed * 0.7 * dt);
+              e.mesh.position.x += (dx / dLen) * step;
+              e.mesh.position.z += (dz / dLen) * step;
+              e.mesh.rotation.y = Math.atan2(dx, dz) + Math.PI;
+            }
+          }
+
+          if (currentLevel === 2) {
+            e.mesh.position.y = getTerrainHeight(e.mesh.position.x, e.mesh.position.z);
+            // Big stomping walking animation!
+            if (e.mesh.userData.legL && e.mesh.userData.legR) {
+              const w = Math.sin(totalTime * 6.5 + e.phase) * 0.45;
+              e.mesh.userData.legL.rotation.x = w;
+              e.mesh.userData.legR.rotation.x = -w;
+            }
+            if (e.mesh.userData.fireFlames) {
+              e.mesh.userData.fireFlames.forEach(f => {
+                f.scale.setScalar(0.85 + Math.sin(totalTime * 14 + e.phase) * 0.25);
+              });
+            }
+          } else {
+            e.mesh.position.y = -0.5 + Math.sin(totalTime * 2.8 + e.phase) * 0.25;
+          }
+
+          if (e.mesh.userData.tentacles) {
+            e.mesh.userData.tentacles.forEach((arm) => {
+              arm.segments.forEach((seg, sIdx) => {
+                seg.rotation.x = Math.sin(totalTime * 4.5 + arm.phase - sIdx * 0.7) * 0.28;
+                seg.rotation.y = Math.cos(totalTime * 3.8 + arm.phase - sIdx * 0.6) * 0.22;
+              });
+            });
+          }
+
+          if (e.mesh.userData.tail) {
+            e.mesh.userData.tail.rotation.y = Math.sin(totalTime * 7.5 + e.phase) * 0.38;
+          }
+
+          const sc = e.baseScale || 1.0;
+          if (e.hitFlash > 0) {
+            e.hitFlash -= dt;
+            e.mesh.scale.setScalar(sc * 1.12);
+          } else {
+            e.mesh.scale.setScalar(sc);
+          }
+
+          const crushDist = sc > 3 ? 5.2 : 2.6;
+          if (dist < crushDist && (currentLevel === 2 || isSwimming) && invincibleTimer <= 0) {
+            hearts -= 1;
+            invincibleTimer = 1.5;
+            sfxOuch();
+            updateHUD();
+            if (currentLevel === 2) {
+              // CRUSH! Make a glowing LAVA CRACK right in the ground, explode nearby lava crates, & FLOAT AWAY!
+              spawnLavaCrack(e.mesh.position.x, e.mesh.position.z);
+              for (let c = lavaCrates.length - 1; c >= 0; c--) {
+                if (lavaCrates[c].position.distanceTo(e.mesh.position) < 14) {
+                  explodeLavaCrate(c);
+                }
+              }
+              e.floatingAway = true;
+              showToast('💥 CRUSH!! Lava crack split the ground & crates exploded!!');
+            } else {
+              showToast('🫧 Ouch! Swim away or jump back on land!');
+            }
+            if (hearts <= 0) {
+              gameRunning = false;
+              crosshair.style.display = 'none';
+              overlayTitle.textContent = '🫧 Good Try! 🫧';
+              overlayText.innerHTML = 'Want to try again?';
+              overlay.classList.remove('hidden');
+            }
+          }
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.life -= dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.8));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      // Mouse-aimed 3rd-person orbit camera
+      const camDist = 11.5;
+      const horizDist = Math.cos(camPitch) * camDist;
+      const desiredCamPos = new THREE.Vector3(
+        player.position.x + Math.sin(camYaw) * horizDist,
+        player.position.y + 1.8 + Math.sin(camPitch) * camDist,
+        player.position.z + Math.cos(camYaw) * horizDist
+      );
+      camera.position.lerp(desiredCamPos, 0.14);
+      camera.lookAt(player.position.x, player.position.y + 1.3, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+  <script src="../touch-controls.js" data-touch-game="element-adventure"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-game="golden-shark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Golden Shark 3D Boss Battle</title>
+  <script defer src="../telemetry.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: #00204a; font-family: system-ui, sans-serif; color: #fff; user-select: none; }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .hud { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 12px; }
+    .box { background: rgba(6, 18, 42, 0.82); border: 2px solid #ffd700; border-radius: 14px; padding: 10px 14px; }
+    .bar-bg { width: 320px; max-width: 50vw; height: 16px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b); width: 100%; transition: width 0.15s; }
+    .btn { pointer-events: auto; background: #ffd700; color: #0b162a; border: none; border-radius: 12px; padding: 10px 16px; font-weight: 900; cursor: pointer; }
+    .bottom { position: absolute; bottom: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    #splash-overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, rgba(1, 46, 102, 0.88), rgba(0, 16, 40, 0.96)); padding: 16px; }
+    #splash-overlay.hidden { display: none; }
+    .splash-card { max-width: 440px; width: 100%; background: rgba(6, 22, 52, 0.94); border: 3px solid #ffd700; border-radius: 22px; padding: 24px 20px; text-align: center; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); }
+    .splash-card h1 { margin: 0 0 8px; font-size: 28px; color: #fde047; }
+    .splash-card p { margin: 0 0 18px; color: #bae6fd; font-size: 15px; line-height: 1.45; }
+    #btn-start-game { background: linear-gradient(135deg, #fde047, #f59e0b); color: #0b162a; border: none; border-radius: 999px; padding: 13px 30px; font-size: 18px; font-weight: 900; cursor: pointer; }
+    .splash-back { display: inline-block; margin-top: 14px; color: #7dd3fc; font-weight: 800; font-size: 14px; text-decoration: none; }
+    @media (max-width: 900px), (pointer: coarse) {
+      .hud { top: max(40px, env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; flex-wrap: wrap; }
+      .box { padding: 6px 8px; border-radius: 10px; }
+      .bar-bg { width: 135px; height: 10px; }
+      .btn { padding: 6px 10px; font-size: 11px; }
+      .bottom { display: none; }
+    }
+    @media (max-height: 460px) and (orientation: landscape) {
+      .hud { top: max(6px, env(safe-area-inset-top)); left: 82px; right: 106px; flex-wrap: nowrap; }
+    }
+  </style>
+</head>
+<body>
+  <div id="splash-overlay">
+    <div class="splash-card">
+      <h1>🦈 Golden Shark 3D</h1>
+      <p>Pilot your 3D yellow submarine through the deep ocean and blast the Giant 3D Golden Shark boss with your Bubble Blaster!</p>
+      <button id="btn-start-game" type="button">▶ DIVE &amp; BATTLE!</button><br />
+      <a class="splash-back" href="../">← Back to Blake Games</a>
+    </div>
+  </div>
+  <div class="hud">
+    <div class="box" style="border-color:#38bdf8">
+      <div style="font-size:11px;color:#7dd3fc;font-weight:800">3D SUBMARINE</div>
+      <div id="heartsText" style="font-size:20px;color:#fb7185;font-weight:900">♥♥♥♥♥</div>
+    </div>
+    <div class="box">
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:#fde047">
+        <span>BOSS 1: THE GIANT 3D GOLDEN SHARK</span>
+        <span id="bossHpText">120 / 120</span>
+      </div>
+      <div class="bar-bg"><div id="bossHpBar" class="bar-fill"></div></div>
+    </div>
+    <button class="btn" id="restartBtn">RESTART (R)</button>
+  </div>
+  <canvas id="glCanvas"></canvas>
+  <div class="bottom">
+    <div class="box" style="border-color:#38bdf8;font-size:13px"><b>WASD / Arrows</b>: Drive 3D &nbsp;|&nbsp; <b>E / Q</b>: Up / Down &nbsp;|&nbsp; <b>Space / Click</b>: Bubble Blaster!</div>
+    <button class="btn" id="fireBtn" style="background:#38bdf8">SHOOT BUBBLE!</button>
+  </div>
+  <script>
+    const canvas = document.getElementById('glCanvas');
+    const gl = canvas.getContext('webgl', { antialias: true });
+    const heartsText = document.getElementById('heartsText');
+    const bossHpBar = document.getElementById('bossHpBar');
+    const bossHpText = document.getElementById('bossHpText');
+    const vsSrc = `attribute vec3 aPos; attribute vec3 aNorm; uniform mat4 uProj, uView, uModel; varying vec3 vWP, vN; void main(){ vec4 wp = uModel * vec4(aPos,1.0); vWP = wp.xyz; vN = normalize(mat3(uModel)*aNorm); gl_Position = uProj * uView * wp; }`;
+    const fsSrc = `precision mediump float; varying vec3 vWP, vN; uniform vec3 uCol, uEm, uCam; uniform float uShine, uMet; void main(){ vec3 N = normalize(vN), L = normalize(vec3(0.35,1.0,0.25)), V = normalize(uCam - vWP), H = normalize(L+V); float d = max(dot(N,L),0.0), sp = pow(max(dot(N,H),0.0), uShine); vec3 col = uCol*(0.35 + d*0.85) + mix(vec3(1.0),uCol*1.2,uMet)*sp*(0.35+uMet*0.9) + uEm; float fog = clamp((length(uCam-vWP)-18.0)/72.0,0.0,0.88); gl_FragColor = vec4(mix(col, vec3(0.015,0.26,0.52), fog), 1.0); }`;
+    function sh(t, s){ const o = gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); return o; }
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vsSrc)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fsSrc)); gl.linkProgram(p); gl.useProgram(p);
+    const L = { aPos: gl.getAttribLocation(p,'aPos'), aNorm: gl.getAttribLocation(p,'aNorm'), uProj: gl.getUniformLocation(p,'uProj'), uView: gl.getUniformLocation(p,'uView'), uModel: gl.getUniformLocation(p,'uModel'), uCol: gl.getUniformLocation(p,'uCol'), uEm: gl.getUniformLocation(p,'uEm'), uCam: gl.getUniformLocation(p,'uCam'), uShine: gl.getUniformLocation(p,'uShine'), uMet: gl.getUniformLocation(p,'uMet') };
+    const M4 = {
+      ident: () => new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+      mul: (a,b) => { const o = new Float32Array(16); for(let c=0;c<4;c++) for(let r=0;r<4;r++) o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]; return o; },
+      persp: (f,a,n,fa) => { const s=1/Math.tan(f/2), nf=1/(n-fa); return new Float32Array([s/a,0,0,0, 0,s,0,0, 0,0,(fa+n)*nf,-1, 0,0,2*fa*n*nf,0]); },
+      lookAt: (ex,ey,ez,tx,ty,tz) => { let zx=ex-tx,zy=ey-ty,zz=ez-tz,zl=Math.hypot(zx,zy,zz)||1; zx/=zl;zy/=zl;zz/=zl; let xx=zz,xy=0,xz=-zx,xl=Math.hypot(xx,xy,xz)||1; xx/=xl;xz/=xl; let yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx; return new Float32Array([xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*ex+xy*ey+xz*ez),-(yx*ex+yy*ey+yz*ez),-(zx*ex+zy*ey+zz*ez),1]); },
+      tr: (x,y,z) => new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]),
+      sc: (x,y,z) => new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]),
+      rx: a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]); },
+      ry: a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]); },
+      rz: a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]); }
+    };
+    function up(pos,norm,idx){ const pb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,pb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW); const nb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,nb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(norm),gl.STATIC_DRAW); const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW); return {pb,nb,ib,c:idx.length}; }
+    function sph(){ const pos=[],n=[],idx=[]; for(let y=0;y<=12;y++){ const th=y/12*Math.PI; for(let x=0;x<=16;x++){ const ph=x/16*Math.PI*2; const nx=Math.sin(th)*Math.cos(ph),ny=Math.cos(th),nz=Math.sin(th)*Math.sin(ph); pos.push(nx,ny,nz); n.push(nx,ny,nz); }} for(let y=0;y<12;y++) for(let x=0;x<16;x++){ const a=y*17+x,b=a+17; idx.push(a,b,a+1,b,b+1,a+1); } return up(pos,n,idx); }
+    function fin(){ return up([0.15,0,-0.5, 0.15,0,0.5, 0,1,0.28, -0.15,0,0.5, -0.15,0,-0.5, 0,1,0.28],[1,0.2,0,1,0.2,0,1,0.2,0,-1,0.2,0,-1,0.2,0,-1,0.2,0],[0,1,2,3,4,5]); }
+    const mSph = sph(), mFin = fin();
+    function draw(m,mat,col,em=[0,0,0],sh=48,met=0){ gl.bindBuffer(gl.ARRAY_BUFFER,m.pb); gl.enableVertexAttribArray(L.aPos); gl.vertexAttribPointer(L.aPos,3,gl.FLOAT,false,0,0); gl.bindBuffer(gl.ARRAY_BUFFER,m.nb); gl.enableVertexAttribArray(L.aNorm); gl.vertexAttribPointer(L.aNorm,3,gl.FLOAT,false,0,0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib); gl.uniformMatrix4fv(L.uModel,false,mat); gl.uniform3fv(L.uCol,col); gl.uniform3fv(L.uEm,em); gl.uniform1f(L.uShine,sh); gl.uniform1f(L.uMet,met); gl.drawElements(gl.TRIANGLES,m.c,gl.UNSIGNED_SHORT,0); }
+    function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; gl.viewport(0,0,canvas.width,canvas.height); }
+    window.addEventListener('resize',resize); resize();
+    const keys={}; window.addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='KeyR') reset(); if(e.code==='Space'||e.code==='KeyF') shoot(); }); window.addEventListener('keyup',e=>keys[e.code]=false);
+    canvas.addEventListener('pointerdown', shoot); document.getElementById('fireBtn').addEventListener('click', shoot); document.getElementById('restartBtn').addEventListener('click', reset);
+    let pl, bs, torps, t=0, cd=0;
+    function reset(){ pl={x:0,y:5,z:22,yaw:0,hp:5}; bs={x:0,y:6,z:-15,yaw:0,hp:120,a:0,fl:0}; torps=[]; updHUD(); }
+    function updHUD(){ heartsText.textContent='♥'.repeat(pl.hp); bossHpBar.style.width=(bs.hp/120*100)+'%'; bossHpText.textContent=bs.hp+' / 120'; }
+    function shoot(){ if(cd>0) return; cd=0.22; torps.push({x:pl.x-Math.sin(pl.yaw)*2,y:pl.y,z:pl.z-Math.cos(pl.yaw)*2,dx:-Math.sin(pl.yaw),dz:-Math.cos(pl.yaw),life:2.6}); }
+    function frame(){
+      const dt=0.016; t+=dt; if(cd>0) cd-=dt; if(bs.fl>0) bs.fl-=dt;
+      if(keys['ArrowLeft']||keys['KeyA']) pl.yaw+=2.3*dt; if(keys['ArrowRight']||keys['KeyD']) pl.yaw-=2.3*dt;
+      const fwd=(keys['ArrowUp']||keys['KeyW']?1:0)-(keys['ArrowDown']||keys['KeyS']?0.65:0);
+      pl.x+=-Math.sin(pl.yaw)*fwd*14*dt; pl.z+=-Math.cos(pl.yaw)*fwd*14*dt;
+      if(keys['KeyE']) pl.y=Math.min(16,pl.y+8*dt); if(keys['KeyQ']) pl.y=Math.max(2,pl.y-8*dt);
+      bs.a+=dt*0.65; const tx=Math.cos(bs.a)*16, tz=Math.sin(bs.a)*16; bs.yaw=Math.atan2(-(tx-bs.x),-(tz-bs.z)); bs.x+=(tx-bs.x)*dt*1.3; bs.z+=(tz-bs.z)*dt*1.3;
+      for(let i=torps.length-1;i>=0;i--){ const b=torps[i]; b.x+=b.dx*34*dt; b.z+=b.dz*34*dt; b.life-=dt; if(Math.hypot(b.x-bs.x,b.z-bs.z)<4.8&&bs.hp>0){ bs.hp=Math.max(0,bs.hp-10); bs.fl=0.2; torps.splice(i,1); updHUD(); continue; } if(b.life<=0) torps.splice(i,1); }
+      gl.enable(gl.DEPTH_TEST); gl.clearColor(0.015,0.26,0.52,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      const cx=pl.x+Math.sin(pl.yaw)*11.5, cy=pl.y+4.6, cz=pl.z+Math.cos(pl.yaw)*11.5;
+      gl.uniformMatrix4fv(L.uProj,false,M4.persp(Math.PI/3,canvas.width/canvas.height,0.3,180));
+      gl.uniformMatrix4fv(L.uView,false,M4.lookAt(cx,cy,cz,pl.x-Math.sin(pl.yaw)*6,pl.y+0.5,pl.z-Math.cos(pl.yaw)*6));
+      gl.uniform3fv(L.uCam,[cx,cy,cz]);
+      draw(mSph, M4.mul(M4.tr(0,-30,0), M4.sc(70,30,70)), [0.85,0.73,0.43], [0,0,0], 10, 0);
+      const bRoot=M4.mul(M4.tr(bs.x,bs.y,bs.z), M4.ry(bs.yaw));
+      const gCol=bs.fl>0?[1,1,0.85]:[1,0.8,0.12];
+      draw(mSph, M4.mul(bRoot, M4.sc(2.1,1.9,4.6)), gCol, [0.22,0.14,0], 96, 0.9);
+      draw(mFin, M4.mul(bRoot, M4.mul(M4.tr(0,1.5,0), M4.sc(1.6,3.3,3.2))), gCol, [0.22,0.14,0], 96, 0.9);
+      draw(mFin, M4.mul(bRoot, M4.mul(M4.tr(0,0.2,4.4), M4.mul(M4.ry(Math.sin(t*6)*0.3), M4.sc(1.2,3.4,2.2)))), gCol, [0.22,0.14,0], 96, 0.9);
+      const pRoot=M4.mul(M4.tr(pl.x,pl.y,pl.z), M4.ry(pl.yaw));
+      draw(mSph, M4.mul(pRoot, M4.sc(0.95,0.85,1.9)), [1,0.82,0.12], [0,0,0], 64, 0.35);
+      for(const b of torps) draw(mSph, M4.mul(M4.tr(b.x,b.y,b.z), M4.sc(0.65,0.65,0.65)), [0.45,0.98,1], [0.25,0.88,1], 96, 0);
+      requestAnimationFrame(frame);
+    }
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      document.getElementById('splash-overlay').classList.add('hidden');
+      reset();
+    });
+    reset(); requestAnimationFrame(frame);
+  </script>
+  <script src="../touch-controls.js" data-touch-game="golden-shark"></script>
+</body>
+</html>

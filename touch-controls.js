@@ -109,6 +109,39 @@
         { id: 'action', label: 'AHOY', key: ' ', code: 'Space', color: '#f59e0b', big: true }
       ]
     },
+    'we-ghost': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'vacuum', label: 'VACUUM', key: ' ', code: 'Space', color: '#14b8a6', big: true }
+      ]
+    },
+    'we-see-everything': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'shoot', label: 'SHOOT', key: ' ', code: 'Space', color: '#10b981', big: true },
+        { id: 'dash', label: 'DASH', key: 'Shift', code: 'ShiftLeft', color: '#6366f1' }
+      ]
+    },
+    'golden-shark': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'fire', label: 'BUBBLE', key: ' ', code: 'Space', color: '#38bdf8', big: true },
+        { id: 'up', label: 'UP', key: 'e', code: 'KeyE', color: '#f59e0b' }
+      ]
+    },
+    'presto-egg-tycoon': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'jump', label: 'JUMP', key: ' ', code: 'Space', color: '#22c55e', big: true },
+        { id: 'dash', label: 'DASH', key: 'Shift', code: 'ShiftLeft', color: '#a855f7' }
+      ]
+    },
+    'element-adventure': {
+      joystick: { up: ['w', 'KeyW'], down: ['s', 'KeyS'], left: ['a', 'KeyA'], right: ['d', 'KeyD'] },
+      buttons: [
+        { id: 'shoot', label: 'BLAST', key: ' ', code: 'Space', color: '#0ea5e9', big: true }
+      ]
+    },
     'default': {
       joystick: { up: ['ArrowUp', 'ArrowUp'], down: ['ArrowDown', 'ArrowDown'], left: ['ArrowLeft', 'ArrowLeft'], right: ['ArrowRight', 'ArrowRight'] },
       buttons: [
